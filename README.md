@@ -70,8 +70,13 @@
 ## 下载与运行
 
 1. 打开 [Releases](https://github.com/caozhaojie94-jpg/xianqu/releases/latest)；
-2. 下载 `闲趣桌面版-Windows.zip` 并完整解压到一个文件夹；
+2. 下载 `Xianqu-Desktop-v1.4.0-Windows.zip` 并完整解压到一个文件夹；
 3. 双击 `闲趣.exe`。
+
+直接下载：
+
+- [Xianqu-Desktop-v1.4.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.4.0/Xianqu-Desktop-v1.4.0-Windows.zip)
+- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.4.0/Xianqu.exe)
 
 压缩包内只有两个文件：
 
