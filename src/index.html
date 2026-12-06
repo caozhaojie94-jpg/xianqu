@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f4f6fa">
+  <title>闲趣 · 游戏与阅读</title>
+  <script>
+    if (window.chrome && window.chrome.webview) {
+      document.documentElement.classList.add('desktop-app');
+    }
+  </script>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDI0IDEwMjQiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0i6Zey6Laj5bqU55So5Zu+5qCHIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0ieGlCZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMwQTg0RkYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIwLjUyIiBzdG9wLWNvbG9yPSIjMkM2QkZGIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzc2NUNGRiIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0ieGlHbG93IiBjeD0iMC4yNiIgY3k9IjAuMTYiIHI9IjAuNzgiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZmZmZmYiIHN0b3Atb3BhY2l0eT0iMC40Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC41NSIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIgc3RvcC1vcGFjaXR5PSIwLjA3Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIgc3RvcC1vcGFjaXR5PSIwIi8+CiAgICA8L3JhZGlhbEdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJ4aVdvb2QiIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRjVFQUQ4Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC41IiBzdG9wLWNvbG9yPSIjRUREQ0MyIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI0RGQzZBMCIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0id2hpdGVTdG9uZSIgY3g9IjAuMzUiIGN5PSIwLjI4IiByPSIwLjgiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNGRkZGRkYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIwLjYiIHN0b3AtY29sb3I9IiNGMkYyRjQiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjQzlDOUQyIi8+CiAgICA8L3JhZGlhbEdyYWRpZW50PgogICAgPHJhZGlhbEdyYWRpZW50IGlkPSJ4aVN0b25lIiBjeD0iMC4zNSIgY3k9IjAuMjgiIHI9IjAuOCI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzcwNzA3NyIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjAuMyIgc3RvcC1jb2xvcj0iIzM0MzQzQSIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwNzA3MDgiLz4KICAgIDwvcmFkaWFsR3JhZGllbnQ+CiAgICA8ZmlsdGVyIGlkPSJ4aUJvYXJkU2hhZG93IiB4PSItMzAlIiB5PSItMzAlIiB3aWR0aD0iMTYwJSIgaGVpZ2h0PSIxNjAlIj4KICAgICAgPGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjIyIiBzdGREZXZpYXRpb249IjI0IiBmbG9vZC1jb2xvcj0iIzA4MjM1QyIgZmxvb2Qtb3BhY2l0eT0iMC40MiIvPgogICAgPC9maWx0ZXI+CiAgICA8Y2xpcFBhdGggaWQ9InhpU3F1aXJjbGUiPgogICAgICA8cmVjdCB4PSI0MCIgeT0iNDAiIHdpZHRoPSI5NDQiIGhlaWdodD0iOTQ0IiByeD0iMjMyIi8+CiAgICA8L2NsaXBQYXRoPgogICAgPGNsaXBQYXRoIGlkPSJ4aUJvYXJkQ2xpcCI+CiAgICAgIDxyZWN0IHg9IjE2MiIgeT0iMTYyIiB3aWR0aD0iNzAwIiBoZWlnaHQ9IjcwMCIgcng9IjE1MCIvPgogICAgPC9jbGlwUGF0aD4KICA8L2RlZnM+CgogIDxnIGNsaXAtcGF0aD0idXJsKCN4aVNxdWlyY2xlKSI+CiAgICA8cmVjdCB4PSI0MCIgeT0iNDAiIHdpZHRoPSI5NDQiIGhlaWdodD0iOTQ0IiBmaWxsPSJ1cmwoI3hpQmcpIi8+CiAgICA8cmVjdCB4PSI0MCIgeT0iNDAiIHdpZHRoPSI5NDQiIGhlaWdodD0iOTQ0IiBmaWxsPSJ1cmwoI3hpR2xvdykiLz4KCiAgICA8ZyB0cmFuc2Zvcm09InJvdGF0ZSgtNCA1MTIgNTEyKSIgZmlsdGVyPSJ1cmwoI3hpQm9hcmRTaGFkb3cpIj4KICAgICAgPHJlY3QgeD0iMTYyIiB5PSIxNjIiIHdpZHRoPSI3MDAiIGhlaWdodD0iNzAwIiByeD0iMTUwIiBmaWxsPSJ1cmwoI3hpV29vZCkiLz4KICAgICAgPGcgY2xpcC1wYXRoPSJ1cmwoI3hpQm9hcmRDbGlwKSI+CiAgICAgICAgPGcgc3Ryb2tlPSIjNkI0QTI0IiBzdHJva2Utb3BhY2l0eT0iMC4yMiIgc3Ryb2tlLXdpZHRoPSI1Ij4KICAgICAgICAgIDxwYXRoIGQ9Ik0yNDggMjQ0SDc3Nk0yNDggMzMySDc3Nk0yNDggNDIwSDc3Nk0yNDggNTA4SDc3Nk0yNDggNTk2SDc3Nk0yNDggNjg0SDc3Nk0yNDggNzcySDc3NiIvPgogICAgICAgICAgPHBhdGggZD0iTTI0NCAyNDhWNzc2TTMzMiAyNDhWNzc2TTQyMCAyNDhWNzc2TTUwOCAyNDhWNzc2TTU5NiAyNDhWNzc2TTY4NCAyNDhWNzc2TTc3MiAyNDhWNzc2Ii8+CiAgICAgICAgPC9nPgogICAgICAgIDxnIGZpbGw9IiM1QjNDMTgiIG9wYWNpdHk9IjAuNTUiPgogICAgICAgICAgPGNpcmNsZSBjeD0iMzMyIiBjeT0iMzMyIiByPSIxMCIvPgogICAgICAgICAgPGNpcmNsZSBjeD0iNjkyIiBjeT0iMzMyIiByPSIxMCIvPgogICAgICAgICAgPGNpcmNsZSBjeD0iNTEyIiBjeT0iNTEyIiByPSIxMCIvPgogICAgICAgICAgPGNpcmNsZSBjeD0iMzMyIiBjeT0iNjkyIiByPSIxMCIvPgogICAgICAgICAgPGNpcmNsZSBjeD0iNjkyIiBjeT0iNjkyIiByPSIxMCIvPgogICAgICAgIDwvZz4KICAgICAgPC9nPgogICAgICA8cmVjdCB4PSIxNjIiIHk9IjE2MiIgd2lkdGg9IjcwMCIgaGVpZ2h0PSI3MDAiIHJ4PSIxNTAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLW9wYWNpdHk9IjAuMzYiIHN0cm9rZS13aWR0aD0iMyIvPgogICAgPC9nPgoKCiAgICA8cGF0aCBkPSJNMzg4IDM5MEMzODggMzEwIDQ1MCAyNzAgNTMwIDI3MEM2MTggMjcwIDY3NSAzMjQgNjc1IDQwN0M2NzUgNDc4IDYzNCA1MTUgNTc1IDU1NUM1MzggNTgwIDUyNiA2MDkgNTI2IDY0NCIKICAgICAgICAgIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzFFMjg0NiIgc3Ryb2tlLXdpZHRoPSI4OCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgICA8Y2lyY2xlIGN4PSI1MjYiIGN5PSI3NDQiIHI9IjU2IiBmaWxsPSJ1cmwoI3hpU3RvbmUpIi8+CiAgICA8Y2lyY2xlIGN4PSI1MjYiIGN5PSI3NDQiIHI9IjU2IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS1vcGFjaXR5PSIwLjU1IiBzdHJva2Utd2lkdGg9IjUiLz4KICAgIDxlbGxpcHNlIGN4PSI1MDciIGN5PSI3MjQiIHJ4PSIxOSIgcnk9IjEzIiBmaWxsPSIjZmZmZmZmIiBvcGFjaXR5PSIwLjMiIHRyYW5zZm9ybT0icm90YXRlKC0yOCA1MDcgNzI0KSIvPgoKICAgIDxyZWN0IHg9IjQwIiB5PSI0MCIgd2lkdGg9Ijk0NCIgaGVpZ2h0PSI5NDQiIHJ4PSIyMzIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLW9wYWNpdHk9IjAuMTgiIHN0cm9rZS13aWR0aD0iMyIvPgogIDwvZz4KPC9zdmc+">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="ambient ambient-a" aria-hidden="true"></div>
+  <div class="ambient ambient-b" aria-hidden="true"></div>
+  <div class="ambient ambient-c" aria-hidden="true"></div>
+
+  <main class="app-shell" aria-label="闲趣小游戏">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="闲趣应用图标">
+            <defs>
+              <linearGradient id="xiBg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#0A84FF"/>
+                <stop offset="0.52" stop-color="#2C6BFF"/>
+                <stop offset="1" stop-color="#765CFF"/>
+              </linearGradient>
+              <radialGradient id="xiGlow" cx="0.26" cy="0.16" r="0.78">
+                <stop offset="0" stop-color="#ffffff" stop-opacity="0.4"/>
+                <stop offset="0.55" stop-color="#ffffff" stop-opacity="0.07"/>
+                <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="xiWood" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#F5EAD8"/>
+                <stop offset="0.5" stop-color="#EDDCC2"/>
+                <stop offset="1" stop-color="#DFC6A0"/>
+              </linearGradient>
+              <radialGradient id="whiteStone" cx="0.35" cy="0.28" r="0.8">
+                <stop offset="0" stop-color="#FFFFFF"/>
+                <stop offset="0.6" stop-color="#F2F2F4"/>
+                <stop offset="1" stop-color="#C9C9D2"/>
+              </radialGradient>
+              <radialGradient id="xiStone" cx="0.35" cy="0.28" r="0.8">
+                <stop offset="0" stop-color="#707077"/>
+                <stop offset="0.3" stop-color="#34343A"/>
+                <stop offset="1" stop-color="#070708"/>
+              </radialGradient>
+              <filter id="xiBoardShadow" x="-30%" y="-30%" width="160%" height="160%">
+                <feDropShadow dx="0" dy="22" stdDeviation="24" flood-color="#08235C" flood-opacity="0.42"/>
+              </filter>
+              <clipPath id="xiSquircle">
+                <rect x="40" y="40" width="944" height="944" rx="232"/>
+              </clipPath>
+              <clipPath id="xiBoardClip">
+                <rect x="162" y="162" width="700" height="700" rx="150"/>
+              </clipPath>
+            </defs>
+          
+            <g clip-path="url(#xiSquircle)">
+              <rect x="40" y="40" width="944" height="944" fill="url(#xiBg)"/>
+              <rect x="40" y="40" width="944" height="944" fill="url(#xiGlow)"/>
+          
+              <g transform="rotate(-4 512 512)" filter="url(#xiBoardShadow)">
+                <rect x="162" y="162" width="700" height="700" rx="150" fill="url(#xiWood)"/>
+                <g clip-path="url(#xiBoardClip)">
+                  <g stroke="#6B4A24" stroke-opacity="0.22" stroke-width="5">
+                    <path d="M248 244H776M248 332H776M248 420H776M248 508H776M248 596H776M248 684H776M248 772H776"/>
+                    <path d="M244 248V776M332 248V776M420 248V776M508 248V776M596 248V776M684 248V776M772 248V776"/>
+                  </g>
+                  <g fill="#5B3C18" opacity="0.55">
+                    <circle cx="332" cy="332" r="10"/>
+                    <circle cx="692" cy="332" r="10"/>
+                    <circle cx="512" cy="512" r="10"/>
+                    <circle cx="332" cy="692" r="10"/>
+                    <circle cx="692" cy="692" r="10"/>
+                  </g>
+                </g>
+                <rect x="162" y="162" width="700" height="700" rx="150" fill="none" stroke="#ffffff" stroke-opacity="0.36" stroke-width="3"/>
+              </g>
+          
+          
+              <path d="M388 390C388 310 450 270 530 270C618 270 675 324 675 407C675 478 634 515 575 555C538 580 526 609 526 644"
+                    fill="none" stroke="#1E2846" stroke-width="88" stroke-linecap="round"/>
+              <circle cx="526" cy="744" r="56" fill="url(#xiStone)"/>
+              <circle cx="526" cy="744" r="56" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="5"/>
+              <ellipse cx="507" cy="724" rx="19" ry="13" fill="#ffffff" opacity="0.3" transform="rotate(-28 507 724)"/>
+          
+              <rect x="40" y="40" width="944" height="944" rx="232" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="3"/>
+            </g>
+          </svg>
+        </span>
+        <div class="brand-copy">
+          <h1>闲趣</h1>
+          <p>Leisure Club</p>
+        </div>
+      </div>
+
+      <p class="nav-label">游戏</p>
+      <nav class="game-nav" aria-label="选择游戏">
+        <button class="nav-item is-active" type="button" data-game="guess" aria-pressed="true">
+          <span class="nav-icon nav-icon-guess" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+              <path d="M9 3.8L7.6 20.2M16.4 3.8L15 20.2M4.2 9h15.6M3.4 15h15.6"/>
+            </svg>
+          </span>
+          <span class="nav-copy">
+            <strong>猜数字</strong>
+            <small>1 – 100 的直觉游戏</small>
+          </span>
+          <svg class="nav-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M6 3.8L10.2 8 6 12.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <button class="nav-item" type="button" data-game="gomoku" aria-pressed="false">
+          <span class="nav-icon nav-icon-gomoku" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <circle cx="7" cy="7" r="2.3" fill="currentColor"/>
+              <circle cx="17" cy="7" r="2.3" fill="currentColor" opacity=".38"/>
+              <circle cx="12" cy="12" r="2.3" fill="currentColor" opacity=".72"/>
+              <circle cx="7" cy="17" r="2.3" fill="currentColor" opacity=".38"/>
+              <circle cx="17" cy="17" r="2.3" fill="currentColor"/>
+            </svg>
+          </span>
+          <span class="nav-copy">
+            <strong>五子棋</strong>
+            <small>和「小白」对弈一局</small>
+          </span>
+          <svg class="nav-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M6 3.8L10.2 8 6 12.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <button class="nav-item" type="button" data-game="tiles" aria-pressed="false">
+          <span class="nav-icon nav-icon-tiles" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <rect x="3.6" y="3.6" width="7.4" height="7.4" rx="2" fill="currentColor"/>
+              <rect x="13" y="3.6" width="7.4" height="7.4" rx="2" fill="currentColor" opacity=".42"/>
+              <rect x="3.6" y="13" width="7.4" height="7.4" rx="2" fill="currentColor" opacity=".42"/>
+              <rect x="13" y="13" width="7.4" height="7.4" rx="2" fill="currentColor" opacity=".8"/>
+            </svg>
+          </span>
+          <span class="nav-copy">
+            <strong>2048</strong>
+            <small>滑动合成数字方块</small>
+          </span>
+          <svg class="nav-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M6 3.8L10.2 8 6 12.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <button class="nav-item" type="button" data-game="mines" aria-pressed="false">
+          <span class="nav-icon nav-icon-mines" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+              <path d="M12 3.8v3.1M12 17.1v3.1M3.8 12h3.1M17.1 12h3.1M6.2 6.2l2.2 2.2M15.6 15.6l2.2 2.2M17.8 6.2l-2.2 2.2M8.4 15.6l-2.2 2.2"/>
+              <circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/>
+            </svg>
+          </span>
+          <span class="nav-copy">
+            <strong>扫雷</strong>
+            <small>排雷与逻辑推理</small>
+          </span>
+          <svg class="nav-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M6 3.8L10.2 8 6 12.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <button class="nav-item" type="button" data-game="puzzle" aria-pressed="false">
+          <span class="nav-icon nav-icon-puzzle" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <rect x="3.5" y="3.5" width="17" height="17" rx="4.2" stroke="currentColor" stroke-width="1.7"/>
+              <path d="M9 3.8v16.4M15 3.8v16.4M3.8 9h16.4M3.8 15h16.4" stroke="currentColor" stroke-width="1.2" opacity=".55"/>
+              <rect x="9.8" y="9.8" width="4.4" height="4.4" rx="1.3" fill="currentColor"/>
+            </svg>
+          </span>
+          <span class="nav-copy">
+            <strong>数字华容道</strong>
+            <small>滑动数字归位</small>
+          </span>
+          <svg class="nav-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M6 3.8L10.2 8 6 12.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <button class="nav-item" type="button" data-game="pool" aria-pressed="false">
+          <span class="nav-icon nav-icon-pool" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="7.3" fill="currentColor"/>
+              <circle cx="12" cy="12" r="3.1" fill="rgba(255,255,255,.94)"/>
+              <path d="M10.5 9.3h3v1.3h-1.8v.8h1.5v1.2h-1.5v.9h1.9v1.3h-3.1z" fill="#24352d"/>
+              <path d="M3.4 20.6l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>
+            </svg>
+          </span>
+          <span class="nav-copy">
+            <strong>台球</strong>
+            <small>中八 · 九球 · 斯诺克</small>
+          </span>
+          <svg class="nav-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M6 3.8L10.2 8 6 12.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </nav>
+
+      <div class="nav-divider" aria-hidden="true"></div>
+      <p class="nav-label nav-label-reading">阅读</p>
+      <button class="nav-item nav-item-reader" type="button" data-game="reader" aria-pressed="false">
+        <span class="nav-icon nav-icon-reader" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4.4 5.5c2.7-1.1 5.1-1 7.6.3v12.4c-2.5-1.3-4.9-1.4-7.6-.3z" fill="currentColor" fill-opacity=".2"/>
+            <path d="M19.6 5.5c-2.7-1.1-5.1-1-7.6.3v12.4c2.5-1.3 4.9-1.4 7.6-.3z"/>
+            <path d="M12 5.8v12.4"/>
+          </svg>
+        </span>
+        <span class="nav-copy">
+          <strong>小说阅读</strong>
+          <small>导入 TXT · 本地书架</small>
+        </span>
+        <svg class="nav-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M6 3.8L10.2 8 6 12.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+
+      <div class="sidebar-spacer"></div>
+
+      <div class="offline-card">
+        <span class="offline-dot" aria-hidden="true"></span>
+        <div>
+          <strong>完全离线</strong>
+          <small>无需联网，数据只保存在本机</small>
+        </div>
+      </div>
+
+      <footer class="sidebar-foot">
+        <button class="sound-row" id="soundToggle" type="button" aria-pressed="true">
+          <span class="sound-label">
+            <span class="sound-icon" id="soundIcon" aria-hidden="true">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3.5 7.8h2.7L10 4.7v10.6L6.2 12.2H3.5z"/>
+                <path d="M13 7.2a4 4 0 010 5.6M15.4 5a7 7 0 010 10"/>
+              </svg>
+            </span>
+            <span class="sound-text">
+              <strong>音效</strong>
+              <small id="soundLabel">已开启</small>
+            </span>
+          </span>
+          <span class="switch" aria-hidden="true"><span></span></span>
+        </button>
+        <p class="shortcut-hint" data-desktop-only>
+          <span class="shortcut-keys"><kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>H</kbd></span>
+          快速收起
+        </p>
+        <p class="version">闲趣 for Desktop · 1.4</p>
+      </footer>
+    </aside>
+
+    <section class="stage">
+      <header class="stage-header">
+        <div class="stage-title" id="stageTitle">
+          <span class="eyebrow" id="eyebrow">NUMBER GUESSING</span>
+          <h2 id="pageTitle">猜数字</h2>
+          <p id="pageSubtitle">1 到 100 之间，藏着一个只属于本局的小秘密。</p>
+        </div>
+        <div class="header-actions">
+          <span class="meta-pill" id="headerBadge">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M6 4h8v3.2a4 4 0 01-8 0V4z" stroke="currentColor" stroke-width="1.4"/>
+              <path d="M6 5.4H4.2v1.3A2.8 2.8 0 007 9.5M14 5.4h1.8v1.3a2.8 2.8 0 01-2.8 2.8M10 11.2V15M7.4 16.2h5.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+            <span id="headerBadgeText">等待首次挑战</span>
+          </span>
+          <button class="icon-button hide-button" id="hideButton" type="button" data-desktop-only aria-label="快速收起" title="快速收起 (Ctrl+Shift+H)">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M10 3.8v8.1M6.7 8.7L10 12l3.3-3.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M4.4 15.6h11.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <button class="icon-button" id="helpButton" type="button" aria-label="查看玩法" title="查看玩法">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M8.1 7.7a2 2 0 113.2 1.63c-.8.57-1.3.98-1.3 1.97" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <circle cx="10" cy="13.8" r=".9" fill="currentColor"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="views">
+        <!-- 猜数字 -->
+        <section class="view guess-view is-active" id="guessView" aria-labelledby="pageTitle">
+          <div class="guess-layout">
+            <section class="card guess-card">
+              <div class="guess-topline">
+                <span class="status-pill" id="guessStatus">
+                  <span class="status-dot"></span>
+                  游戏进行中
+                </span>
+                <div class="guess-top-actions">
+                  <span class="round-info">第 <b id="roundNumber">1</b> 次猜测</span>
+                  <button class="ghost-icon-button" id="resetGuess" type="button" title="重新开始" aria-label="重新开始猜数字">
+                    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <path d="M16.1 8.2A6.4 6.4 0 103.7 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                      <path d="M16.5 4.4v4.1h-4.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="guess-main">
+                <div class="orb" id="guessOrb" aria-hidden="true">
+                  <span class="orb-label">我的猜测</span>
+                  <span class="orb-number" id="guessNumber">?</span>
+                  <span class="orb-hint">1 — 100</span>
+                </div>
+
+                <div class="feedback" id="feedback" role="status" aria-live="polite">
+                  <span class="feedback-icon" id="feedbackIcon" aria-hidden="true">
+                    <svg viewBox="0 0 22 22" fill="none">
+                      <path d="M11 4.2v13.6M4.2 11h13.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    </svg>
+                  </span>
+                  <span class="feedback-copy">
+                    <strong id="feedbackTitle">输入一个数字</strong>
+                    <span id="feedbackText">看看你能不能一次猜中。</span>
+                  </span>
+                </div>
+
+                <form class="guess-form" id="guessForm" autocomplete="off" novalidate>
+                  <label class="visually-hidden" for="guessInput">输入 1 到 100 之间的数字</label>
+                  <div class="number-field">
+                    <input id="guessInput" type="number" min="1" max="100" step="1" inputmode="numeric" placeholder="输入 1 – 100" autocomplete="off">
+                    <span class="field-suffix" id="rangeSuffix">1 – 100</span>
+                  </div>
+                  <button class="primary-button guess-submit" id="guessButton" type="submit">
+                    猜一下
+                    <kbd>↵</kbd>
+                  </button>
+                </form>
+              </div>
+
+              <div class="range-wrap">
+                <div class="range-caption">
+                  <span>当前可能范围</span>
+                  <strong id="rangeLabel">1 – 100</strong>
+                </div>
+                <div class="range-bar" aria-hidden="true">
+                  <span class="range-fill" id="rangeFill"></span>
+                </div>
+              </div>
+
+              <div class="win-overlay" id="winOverlay" role="dialog" aria-modal="true" aria-labelledby="winTitle" tabindex="-1" hidden>
+                <div class="confetti" id="confettiLayer" aria-hidden="true"></div>
+                <div class="win-content">
+                  <span class="win-check" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none">
+                      <path d="M5.5 12.5l4.2 4.2L18.8 7.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </span>
+                  <span class="win-eyebrow">BINGO</span>
+                  <h3 id="winTitle">猜中了</h3>
+                  <span class="win-number" id="winNumber">42</span>
+                  <p class="win-summary" id="winSummary">用了 6 次猜测</p>
+                  <span class="record-pill" id="recordPill">新的最佳成绩</span>
+                  <button class="primary-button win-button" id="playAgainButton" type="button">再来一局</button>
+                </div>
+              </div>
+            </section>
+
+            <aside class="guess-side">
+              <section class="card stats-card">
+                <div class="card-heading">
+                  <h3>本局数据</h3>
+                  <span class="mini-label">LOCAL</span>
+                </div>
+                <div class="stat-grid">
+                  <div class="stat-block">
+                    <b id="attemptStat">0</b>
+                    <small>尝试次数</small>
+                  </div>
+                  <div class="stat-block">
+                    <b id="bestStat">—</b>
+                    <small>最佳成绩</small>
+                  </div>
+                </div>
+
+                <div class="history-heading">
+                  <h3>猜测记录</h3>
+                  <span class="history-count" id="historyCount">0</span>
+                </div>
+                <div class="history-list" id="historyList" aria-live="polite">
+                  <div class="empty-state" id="historyEmpty">
+                    <span class="empty-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+                        <path d="M5 5.5h14v13H5z" opacity=".45"/>
+                        <path d="M8 9.5h8M8 13h5"/>
+                      </svg>
+                    </span>
+                    <p>还没有猜测<br><span>第一个数字，会是什么？</span></p>
+                  </div>
+                </div>
+              </section>
+
+              <section class="card tip-card">
+                <span class="tip-icon" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" fill="none">
+                    <path d="M7.1 12.2a4.4 4.4 0 114.9.1c-.9.7-1.3 1.3-1.3 2.2H9.4c0-.9-.4-1.5-1.3-2.2a5.6 5.6 0 00-1-.1z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                    <path d="M8.8 16.6h2.4M10 2.2v.9M3.8 5.1l.7.7M16.2 5.1l-.7.7M2.4 11.5h1M16.6 11.5h1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <div>
+                  <strong>二分法小提示</strong>
+                  <p>每次都猜范围的正中间，7 次以内几乎一定能猜中。</p>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </section>
+
+        <!-- 五子棋 -->
+        <section class="view gomoku-view" id="gomokuView" aria-labelledby="pageTitle" hidden>
+          <div class="gomoku-layout">
+            <section class="card board-card">
+              <div class="board-topline">
+                <span class="turn-badge" id="turnBadge">
+                  <span class="mini-stone black" id="turnStone"></span>
+                  <span id="boardStatus">你的回合</span>
+                </span>
+                <span class="move-badge" id="moveBadge">第 1 手</span>
+              </div>
+
+              <div class="board-frame" id="boardFrame">
+                <canvas id="gomokuBoard" width="600" height="600" aria-label="五子棋棋盘，点击交叉点落子"></canvas>
+                <div class="thinking-chip" id="thinkingChip" hidden>
+                  <span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                  小白思考中
+                </div>
+                <div class="board-banner" id="boardBanner" hidden>
+                  <span class="banner-symbol" id="bannerSymbol" aria-hidden="true">✦</span>
+                  <span class="banner-copy">
+                    <strong id="bannerTitle">五子连珠</strong>
+                    <small id="bannerText">你赢下了这一局</small>
+                  </span>
+                  <button class="mini-button" id="bannerAgain" type="button">再来一局</button>
+                </div>
+              </div>
+
+              <div class="board-foot">
+                <span class="board-tip"><span class="mini-stone black"></span>你执黑先行</span>
+                <span class="board-tip muted">横 · 竖 · 斜，先连五子者胜</span>
+              </div>
+            </section>
+
+            <aside class="gomoku-side">
+              <section class="card players-card">
+                <div class="card-heading">
+                  <h3>对局双方</h3>
+                  <span class="mini-label">LOCAL AI</span>
+                </div>
+
+                <div class="player-row is-active" id="humanRow">
+                  <span class="player-avatar avatar-black" aria-hidden="true">你</span>
+                  <span class="player-copy">
+                    <strong>你</strong>
+                    <small>黑棋 · 先手</small>
+                  </span>
+                  <span class="turn-label" id="humanTurnLabel">落子中</span>
+                </div>
+
+                <div class="player-row" id="aiRow">
+                  <span class="player-avatar avatar-white" aria-hidden="true">AI</span>
+                  <span class="player-copy">
+                    <strong>小白</strong>
+                    <small>白棋 · 电脑</small>
+                  </span>
+                  <span class="turn-label" id="aiTurnLabel">等待</span>
+                </div>
+
+                <div class="difficulty">
+                  <div class="difficulty-heading">
+                    <span>难度</span>
+                    <small id="difficultyHint">攻守平衡</small>
+                  </div>
+                  <div class="segmented" id="difficultyControl" role="group" aria-label="AI 难度">
+                    <button type="button" data-level="easy" aria-pressed="false">轻松</button>
+                    <button type="button" data-level="normal" class="is-active" aria-pressed="true">标准</button>
+                    <button type="button" data-level="hard" aria-pressed="false">挑战</button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="card control-card">
+                <div class="card-heading">
+                  <h3>本局</h3>
+                  <span class="result-badge" id="resultBadge">进行中</span>
+                </div>
+                <p class="match-status" id="matchStatus">轮到你落子，执黑先行。</p>
+
+                <div class="match-stats">
+                  <div class="match-stat">
+                    <b id="moveStat">0</b>
+                    <small>已落子</small>
+                  </div>
+                  <span class="match-divider" aria-hidden="true"></span>
+                  <div class="match-stat">
+                    <b id="winStat">0</b>
+                    <small>今日胜局</small>
+                  </div>
+                </div>
+
+                <div class="action-stack">
+                  <button class="primary-button full-button" id="restartGomoku" type="button">
+                    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <path d="M16.1 8.2A6.4 6.4 0 103.7 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                      <path d="M16.5 4.4v4.1h-4.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    新对局
+                  </button>
+                  <button class="secondary-button full-button" id="undoGomoku" type="button" disabled>
+                    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <path d="M7.2 6.2L3.6 9.8l3.6 3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M3.9 9.8h7a4.4 4.4 0 014.4 4.4v1.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                    </svg>
+                    悔棋
+                  </button>
+                </div>
+                <p class="control-hint">切换难度会立即开始一局新棋。</p>
+              </section>
+            </aside>
+          </div>
+        </section>
+
+        <!-- 2048 -->
+        <section class="view tiles-view" id="tilesView" aria-labelledby="pageTitle" hidden>
+          <div class="tiles-layout">
+            <section class="card board-card game-board-card">
+              <div class="board-topline">
+                <span class="turn-badge">
+                  <span class="game-dot game-dot-amber" aria-hidden="true"></span>
+                  <span id="tilesStatus">滑动开始</span>
+                </span>
+                <span class="score-badge" id="tilesScoreBadge">得分 <b>0</b></span>
+              </div>
+              <div class="game-stage">
+                <div class="tiles-board" id="tilesBoard" tabindex="0" role="application" aria-label="2048 棋盘，使用方向键移动数字"></div>
+                <div class="mini-result" id="tilesResult" hidden></div>
+              </div>
+              <div class="board-foot">
+                <span class="board-tip"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 或 WASD 移动</span>
+                <span class="board-tip muted">合并相同数字</span>
+              </div>
+            </section>
+
+            <aside class="game-side">
+              <section class="card control-card">
+                <div class="card-heading">
+                  <h3>本局</h3>
+                  <span class="result-badge" id="tilesStateBadge">进行中</span>
+                </div>
+                <p class="match-status" id="tilesHint">把相同数字合并，朝 2048 前进。</p>
+                <div class="big-score">
+                  <b id="tilesScore">0</b>
+                  <small>当前得分</small>
+                </div>
+                <div class="stat-grid">
+                  <div class="stat-block">
+                    <b id="tilesBest">0</b>
+                    <small>最佳得分</small>
+                  </div>
+                  <div class="stat-block">
+                    <b id="tilesMoves">0</b>
+                    <small>移动次数</small>
+                  </div>
+                </div>
+                <div class="action-stack">
+                  <button class="primary-button full-button" id="tilesNew" type="button">新一局</button>
+                </div>
+                <p class="control-hint">键盘方向键或 W A S D 都能操作。</p>
+              </section>
+              <section class="card tip-card">
+                <span class="tip-icon" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" fill="none">
+                    <path d="M7.1 12.2a4.4 4.4 0 114.9.1c-.9.7-1.3 1.3-1.3 2.2H9.4c0-.9-.4-1.5-1.3-2.2a5.6 5.6 0 00-1-.1z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                    <path d="M8.8 16.6h2.4M10 2.2v.9M3.8 5.1l.7.7M16.2 5.1l-.7.7M2.4 11.5h1M16.6 11.5h1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <div>
+                  <strong>占住一个角落</strong>
+                  <p>把最大的数字固定在一个角落，少做上下交替的滑动。</p>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </section>
+
+        <!-- 扫雷 -->
+        <section class="view mines-view" id="minesView" aria-labelledby="pageTitle" hidden>
+          <div class="mines-layout">
+            <section class="card board-card game-board-card">
+              <div class="board-topline">
+                <span class="turn-badge">
+                  <span class="game-dot game-dot-red" aria-hidden="true"></span>
+                  <span id="minesStatus">等待第一格</span>
+                </span>
+                <span class="timer-badge" id="minesTimer">00:00</span>
+              </div>
+              <div class="game-stage">
+                <div class="mines-board" id="minesBoard" role="grid" aria-label="扫雷棋盘"></div>
+                <div class="mini-result" id="minesResult" hidden></div>
+              </div>
+              <div class="board-foot">
+                <span class="board-tip">左键翻开</span>
+                <span class="board-tip muted">右键插旗 · 数字上再点一次可展开</span>
+              </div>
+            </section>
+
+            <aside class="game-side">
+              <section class="card control-card">
+                <div class="card-heading">
+                  <h3>扫雷</h3>
+                  <span class="result-badge" id="minesStateBadge">等待开始</span>
+                </div>
+                <div class="difficulty">
+                  <div class="difficulty-heading">
+                    <span>难度</span>
+                    <small id="minesLevelHint">9 × 9 · 10 雷</small>
+                  </div>
+                  <div class="segmented" id="minesDifficulty" role="group" aria-label="扫雷难度">
+                    <button type="button" data-level="easy" class="is-active" aria-pressed="true">轻松</button>
+                    <button type="button" data-level="normal" aria-pressed="false">标准</button>
+                    <button type="button" data-level="hard" aria-pressed="false">挑战</button>
+                  </div>
+                </div>
+                <div class="match-stats">
+                  <div class="match-stat">
+                    <b id="minesRemaining">10</b>
+                    <small>剩余雷数</small>
+                  </div>
+                  <span class="match-divider" aria-hidden="true"></span>
+                  <div class="match-stat">
+                    <b id="minesBest">—</b>
+                    <small>最佳用时</small>
+                  </div>
+                </div>
+                <div class="action-stack">
+                  <button class="primary-button full-button" id="minesNew" type="button">新一局</button>
+                </div>
+                <p class="control-hint">第一次点击一定安全。</p>
+              </section>
+              <section class="card tip-card">
+                <span class="tip-icon" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" fill="none">
+                    <path d="M7.1 12.2a4.4 4.4 0 114.9.1c-.9.7-1.3 1.3-1.3 2.2H9.4c0-.9-.4-1.5-1.3-2.2a5.6 5.6 0 00-1-.1z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                    <path d="M8.8 16.6h2.4M10 2.2v.9M3.8 5.1l.7.7M16.2 5.1l-.7.7M2.4 11.5h1M16.6 11.5h1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <div>
+                  <strong>先找空白区</strong>
+                  <p>数字表示周围八格的地雷数，把旗子插在确定的位置。</p>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </section>
+
+        <!-- 数字华容道 -->
+        <section class="view puzzle-view" id="puzzleView" aria-labelledby="pageTitle" hidden>
+          <div class="puzzle-layout">
+            <section class="card board-card game-board-card">
+              <div class="board-topline">
+                <span class="turn-badge">
+                  <span class="game-dot game-dot-teal" aria-hidden="true"></span>
+                  <span id="puzzleStatus">准备开始</span>
+                </span>
+                <span class="timer-badge" id="puzzleTimer">00:00</span>
+              </div>
+              <div class="game-stage">
+                <div class="puzzle-board" id="puzzleBoard" role="grid" aria-label="数字华容道棋盘"></div>
+                <div class="mini-result" id="puzzleResult" hidden></div>
+              </div>
+              <div class="board-foot">
+                <span class="board-tip">点击空格旁的数字</span>
+                <span class="board-tip muted">方向键移动空格</span>
+              </div>
+            </section>
+
+            <aside class="game-side">
+              <section class="card control-card">
+                <div class="card-heading">
+                  <h3>数字华容道</h3>
+                  <span class="result-badge" id="puzzleStateBadge">进行中</span>
+                </div>
+                <div class="difficulty">
+                  <div class="difficulty-heading">
+                    <span>棋盘</span>
+                    <small id="puzzleSizeHint">4 × 4 · 15 数字</small>
+                  </div>
+                  <div class="segmented segmented-two" id="puzzleSizeControl" role="group" aria-label="棋盘尺寸">
+                    <button type="button" data-size="3" aria-pressed="false">3 × 3</button>
+                    <button type="button" data-size="4" class="is-active" aria-pressed="true">4 × 4</button>
+                  </div>
+                </div>
+                <div class="match-stats">
+                  <div class="match-stat">
+                    <b id="puzzleMoves">0</b>
+                    <small>移动步数</small>
+                  </div>
+                  <span class="match-divider" aria-hidden="true"></span>
+                  <div class="match-stat">
+                    <b id="puzzleBest">—</b>
+                    <small>最佳步数</small>
+                  </div>
+                </div>
+                <div class="action-stack">
+                  <button class="primary-button full-button" id="puzzleNew" type="button">重新打乱</button>
+                </div>
+                <p class="control-hint">把数字按 1、2、3… 排好，右下角留空。</p>
+              </section>
+              <section class="card tip-card">
+                <span class="tip-icon" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" fill="none">
+                    <path d="M7.1 12.2a4.4 4.4 0 114.9.1c-.9.7-1.3 1.3-1.3 2.2H9.4c0-.9-.4-1.5-1.3-2.2a5.6 5.6 0 00-1-.1z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                    <path d="M8.8 16.6h2.4M10 2.2v.9M3.8 5.1l.7.7M16.2 5.1l-.7.7M2.4 11.5h1M16.6 11.5h1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <div>
+                  <strong>一行一行来</strong>
+                  <p>先完成第一行，再逐行向下，最后处理右下角的小区域。</p>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </section>
+
+        <!-- 台球 -->
+        <section class="view pool-view" id="poolView" aria-labelledby="pageTitle" hidden>
+          <div class="pool-layout">
+            <section class="card pool-card">
+              <div class="pool-topbar">
+                <div class="segmented pool-mode" id="poolModeControl" role="group" aria-label="台球模式">
+                  <button type="button" data-mode="eight" class="is-active" aria-pressed="true">中八</button>
+                  <button type="button" data-mode="nine" aria-pressed="false">九球</button>
+                  <button type="button" data-mode="snooker" aria-pressed="false">斯诺克</button>
+                </div>
+                <div class="pool-top-actions">
+                  <div class="segmented pool-difficulty" id="poolDifficulty" role="group" aria-label="AI 难度">
+                    <button type="button" data-level="easy" aria-pressed="false">轻松</button>
+                    <button type="button" data-level="normal" class="is-active" aria-pressed="true">标准</button>
+                    <button type="button" data-level="hard" aria-pressed="false">挑战</button>
+                  </div>
+                  <button class="secondary-button pool-new" id="poolNew" type="button">新一局</button>
+                </div>
+              </div>
+
+              <div class="pool-scoreboard">
+                <div class="pool-player is-active" id="poolHuman">
+                  <span class="pool-avatar">你</span>
+                  <span class="pool-player-copy">
+                    <strong>你</strong>
+                    <small id="poolHumanDetail">准备开球</small>
+                  </span>
+                  <b class="pool-score" id="poolHumanScore">0</b>
+                </div>
+                <span class="pool-vs" aria-hidden="true">VS</span>
+                <div class="pool-player" id="poolAi">
+                  <span class="pool-avatar ai">AI</span>
+                  <span class="pool-player-copy">
+                    <strong>小白</strong>
+                    <small id="poolAiDetail">等待中</small>
+                  </span>
+                  <b class="pool-score" id="poolAiScore">0</b>
+                </div>
+              </div>
+
+              <div class="pool-table-wrap" id="poolTableWrap">
+                <canvas id="poolCanvas" width="1000" height="520" aria-label="台球桌：移动鼠标瞄准，按住左键蓄力，松开击球" title="移动鼠标瞄准；按住左键蓄力，松开击球"></canvas>
+                <div class="thinking-chip pool-thinking" id="poolThinking" hidden>
+                  <span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                  小白正在计算球路
+                </div>
+                <div class="mini-result pool-result" id="poolResult" hidden></div>
+              </div>
+
+              <div class="pool-controls">
+                <span class="pool-status" id="poolStatus">轮到你开球</span>
+                <div class="pool-power">
+                  <span>力度</span>
+                  <input id="poolPower" type="range" min="18" max="100" value="55" aria-label="击球力度">
+                  <b id="poolPowerValue">55</b>
+                </div>
+                <button class="primary-button pool-shoot" id="poolShoot" type="button">击球</button>
+              </div>
+              <p class="pool-hint" id="poolHint">移动鼠标瞄准；按住鼠标左键蓄力，松开击球。犯规后点击球桌放置母球。</p>
+            </section>
+          </div>
+        </section>
+
+        <!-- 小说阅读 -->
+        <section class="view reader-view" id="readerView" aria-labelledby="pageTitle" hidden>
+          <div class="reader-layout">
+            <section class="card reader-shelf-card">
+              <div class="reader-shelf-head">
+                <div class="reader-shelf-title">
+                  <span class="eyebrow">LOCAL LIBRARY</span>
+                  <h3>我的书架</h3>
+                  <p>导入本机 TXT，给自己留一段安静的阅读时间。</p>
+                </div>
+                <button class="primary-button reader-import-button" id="readerImportButton" type="button">
+                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M10 3.8v8.4M6.7 8.9L10 12.2l3.3-3.3M4.4 15.7h11.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  导入 TXT
+                </button>
+                <input id="readerFileInput" type="file" accept=".txt,text/plain" hidden>
+              </div>
+
+              <div class="reader-dropzone" id="readerDropzone">
+                <div class="reader-books" id="readerBooks"></div>
+                <div class="reader-empty" id="readerEmpty">
+                  <span class="reader-empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M9 11.5c5.4-2.1 10.2-1.8 15 .7v25c-4.8-2.5-9.6-2.8-15-.7z" fill="currentColor" fill-opacity=".08"/>
+                      <path d="M39 11.5c-5.4-2.1-10.2-1.8-15 .7v25c4.8-2.5 9.6-2.8 15-.7z"/>
+                      <path d="M24 12.2v25M14.5 17.5c2.1-.2 4 .2 5.4 1M14.5 22.5c2.1-.2 4 .2 5.4 1M33.5 17.5c-2.1-.2-4 .2-5.4 1M33.5 22.5c-2.1-.2-4 .2-5.4 1"/>
+                    </svg>
+                  </span>
+                  <h4>书架还是空的</h4>
+                  <p>导入一个 TXT 文档，支持 UTF-8、GBK 等常见中文编码。</p>
+                  <button class="secondary-button" id="readerEmptyImport" type="button">选择 TXT 文件</button>
+                </div>
+              </div>
+              <p class="reader-drop-hint">也可以直接把 TXT 文件拖进这个区域</p>
+            </section>
+
+            <aside class="reader-side">
+              <section class="card reader-info-card">
+                <div class="card-heading">
+                  <h3>本机书架</h3>
+                  <span class="mini-label">LOCAL</span>
+                </div>
+                <div class="reader-metric">
+                  <b id="readerBookCount">0</b>
+                  <small>本书</small>
+                </div>
+                <div class="reader-last-read">
+                  <span>最近阅读</span>
+                  <strong id="readerLastBook">—</strong>
+                </div>
+                <p class="reader-note">文件只保存在本机应用数据里，不会上传到任何服务器。</p>
+              </section>
+              <section class="card tip-card">
+                <span class="tip-icon" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" fill="none">
+                    <path d="M7.1 12.2a4.4 4.4 0 114.9.1c-.9.7-1.3 1.3-1.3 2.2H9.4c0-.9-.4-1.5-1.3-2.2a5.6 5.6 0 00-1-.1z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                    <path d="M8.8 16.6h2.4M10 2.2v.9M3.8 5.1l.7.7M16.2 5.1l-.7.7M2.4 11.5h1M16.6 11.5h1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <div>
+                  <strong>阅读小提示</strong>
+                  <p>支持 UTF-8、UTF-16、GBK / GB18030；如果出现乱码，可以在阅读器里换编码重新打开。</p>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <!-- 沉浸式阅读器 -->
+  <div class="reader-overlay theme-paper" id="readerOverlay" hidden>
+    <header class="reader-toolbar">
+      <button class="reader-tool reader-back" id="readerBack" type="button">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M12.5 4.5L7 10l5.5 5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        书架
+      </button>
+      <div class="reader-title-block">
+        <strong id="readerTitle">书名</strong>
+        <small id="readerChapterTitle">章节</small>
+      </div>
+      <div class="reader-tools">
+        <button class="reader-tool" id="readerTocToggle" type="button">目录</button>
+        <button class="reader-tool" id="readerSettingsToggle" type="button">排版</button>
+      </div>
+    </header>
+
+    <div class="reader-body">
+      <aside class="reader-toc" id="readerToc" hidden>
+        <div class="reader-panel-head">
+          <span>目录</span>
+          <button class="reader-panel-close" id="readerTocClose" type="button" aria-label="关闭目录">×</button>
+        </div>
+        <div class="reader-toc-list" id="readerTocList"></div>
+      </aside>
+
+      <div class="reader-content-wrap" id="readerContentWrap">
+        <article class="reader-paper" id="readerContent"></article>
+      </div>
+
+      <aside class="reader-settings" id="readerSettings" hidden>
+        <div class="reader-panel-head">
+          <span>排版</span>
+          <button class="reader-panel-close" id="readerSettingsClose" type="button" aria-label="关闭排版设置">×</button>
+        </div>
+        <label class="reader-setting">
+          <span>字号 <b id="readerFontSizeValue">19</b></span>
+          <input id="readerFontSize" type="range" min="15" max="26" step="1" value="19">
+        </label>
+        <label class="reader-setting">
+          <span>行距 <b id="readerLineHeightValue">1.9</b></span>
+          <input id="readerLineHeight" type="range" min="1.5" max="2.4" step="0.05" value="1.9">
+        </label>
+        <label class="reader-setting">
+          <span>版心宽度 <b id="readerWidthValue">720</b></span>
+          <input id="readerWidth" type="range" min="540" max="900" step="10" value="720">
+        </label>
+        <label class="reader-setting reader-encoding-row">
+          <span>文本编码</span>
+          <select id="readerEncoding">
+            <option value="auto">自动识别</option>
+            <option value="utf-8">UTF-8</option>
+            <option value="gb18030">GBK / GB18030</option>
+            <option value="utf-16le">UTF-16 LE</option>
+            <option value="utf-16be">UTF-16 BE</option>
+          </select>
+        </label>
+        <div class="reader-theme-row">
+          <span>背景</span>
+          <div class="reader-theme-buttons" id="readerThemeButtons">
+            <button type="button" data-theme="paper" class="is-active">纸张</button>
+            <button type="button" data-theme="white">白纸</button>
+            <button type="button" data-theme="dark">夜间</button>
+          </div>
+        </div>
+        <button class="secondary-button reader-reimport" id="readerReimport" type="button">按所选编码重新解析</button>
+      </aside>
+    </div>
+
+    <footer class="reader-footer">
+      <button class="reader-page-button" id="readerPrev" type="button">上一章</button>
+      <div class="reader-progress">
+        <div class="reader-progress-bar"><i id="readerProgressBar"></i></div>
+        <span id="readerProgressText">第 1 / 1 章 · 0%</span>
+      </div>
+      <button class="reader-page-button" id="readerNext" type="button">下一章</button>
+    </footer>
+  </div>
+
+  <div class="modal-backdrop" id="helpModal" hidden>
+    <section class="help-modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <button class="modal-close" id="closeHelp" type="button" aria-label="关闭玩法说明">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <span class="eyebrow">HOW TO PLAY</span>
+      <h3 id="helpTitle">猜数字</h3>
+      <div class="help-body" id="helpBody"></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <span class="toast-icon" id="toastIcon">✓</span>
+    <span id="toastText"></span>
+  </div>
+
+  <noscript>
+    <p class="noscript-note">需要启用 JavaScript 才能运行游戏。</p>
+  </noscript>
+
+  <script src="core.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

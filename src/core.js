@@ -1,0 +1,2062 @@
+/*
+ * 闲趣 · 游戏核心
+ * 纯逻辑，不依赖 DOM；浏览器中挂在 window.LeisureCore，Node 中可 require。
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.LeisureCore = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  /* ------------------------------------------------------------------ */
+  /* 猜数字                                                              */
+  /* ------------------------------------------------------------------ */
+
+  class GuessGame {
+    constructor(options) {
+      const opts = options || {};
+      this.min = Number.isInteger(opts.min) ? opts.min : 1;
+      this.max = Number.isInteger(opts.max) ? opts.max : 100;
+      this.random = typeof opts.random === 'function' ? opts.random : Math.random;
+      this.reset();
+    }
+
+    reset() {
+      const span = this.max - this.min + 1;
+      const value = Math.floor(Math.max(0, Math.min(0.999999999, this.random())) * span);
+      this.secret = this.min + value;
+      this.low = this.min;
+      this.high = this.max;
+      this.attempts = [];
+      this.finished = false;
+      return this;
+    }
+
+    guess(rawValue) {
+      if (this.finished) {
+        return { ok: false, error: '本局已经结束，再来一局吧。' };
+      }
+
+      const value = typeof rawValue === 'number' ? rawValue : Number(rawValue);
+      if (!Number.isFinite(value) || !Number.isInteger(value)) {
+        return { ok: false, error: '请输入一个整数。' };
+      }
+      if (value < this.min || value > this.max) {
+        return { ok: false, error: `请输入 ${this.min} 到 ${this.max} 之间的整数。` };
+      }
+      if (this.attempts.some((item) => item.value === value)) {
+        return { ok: false, error: '这个数字已经猜过了，换一个试试。' };
+      }
+
+      let status;
+      if (value === this.secret) {
+        status = 'correct';
+      } else if (value > this.secret) {
+        status = 'high';
+        this.high = Math.min(this.high, value - 1);
+      } else {
+        status = 'low';
+        this.low = Math.max(this.low, value + 1);
+      }
+
+      const attempt = {
+        value,
+        status,
+        number: this.attempts.length + 1
+      };
+      this.attempts.push(attempt);
+
+      if (status === 'correct') this.finished = true;
+
+      return {
+        ok: true,
+        status,
+        value,
+        attempt,
+        attempts: this.attempts.length,
+        low: this.low,
+        high: this.high,
+        finished: this.finished
+      };
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 五子棋                                                              */
+  /* ------------------------------------------------------------------ */
+
+  const SIZE = 15;
+  const EMPTY = 0;
+  const BLACK = 1;
+  const WHITE = 2;
+  const DIRECTIONS = [
+    [0, 1],
+    [1, 0],
+    [1, 1],
+    [1, -1]
+  ];
+
+  const TYPE = {
+    none: 0,
+    one: 1,
+    two: 2,
+    openTwo: 3,
+    three: 4,
+    openThree: 5,
+    four: 6,
+    openFour: 7,
+    five: 8
+  };
+
+  const PATTERNS = [
+    { type: TYPE.five, score: 10000000, re: /11111/ },
+    { type: TYPE.openFour, score: 1000000, re: /011110/ },
+    { type: TYPE.four, score: 100000, re: /11110|01111|11011|10111|11101/ },
+    { type: TYPE.openThree, score: 12000, re: /011100|001110|010110|011010/ },
+    { type: TYPE.three, score: 900, re: /11100|00111|11010|01011|10110|01101|11001|10011/ },
+    { type: TYPE.openTwo, score: 340, re: /001100|010100|001010|010010/ },
+    { type: TYPE.two, score: 75, re: /11000|00011|10100|00101|10010|01001/ },
+    { type: TYPE.one, score: 8, re: /10000|00001|01000|00010/ }
+  ];
+
+  function createBoard() {
+    return Array.from({ length: SIZE }, function () {
+      return new Array(SIZE).fill(EMPTY);
+    });
+  }
+
+  function inBounds(row, col) {
+    return row >= 0 && row < SIZE && col >= 0 && col < SIZE;
+  }
+
+  function cloneBoard(board) {
+    return board.map(function (row) {
+      return row.slice();
+    });
+  }
+
+  /**
+   * 检查落子后是否形成五连。
+   * 返回 { winner, line: [[r,c], ...] } 或 null。
+   */
+  function checkWin(board, row, col, player) {
+    if (!inBounds(row, col) || board[row][col] !== player) return null;
+
+    for (let d = 0; d < DIRECTIONS.length; d += 1) {
+      const dr = DIRECTIONS[d][0];
+      const dc = DIRECTIONS[d][1];
+      const line = [[row, col]];
+
+      for (let step = 1; step < SIZE; step += 1) {
+        const r = row + dr * step;
+        const c = col + dc * step;
+        if (!inBounds(r, c) || board[r][c] !== player) break;
+        line.push([r, c]);
+      }
+
+      for (let step = 1; step < SIZE; step += 1) {
+        const r = row - dr * step;
+        const c = col - dc * step;
+        if (!inBounds(r, c) || board[r][c] !== player) break;
+        line.unshift([r, c]);
+      }
+
+      if (line.length >= 5) {
+        return { winner: player, line };
+      }
+    }
+
+    return null;
+  }
+
+  function isBoardFull(board) {
+    for (let r = 0; r < SIZE; r += 1) {
+      for (let c = 0; c < SIZE; c += 1) {
+        if (board[r][c] === EMPTY) return false;
+      }
+    }
+    return true;
+  }
+
+  function lineString(board, row, col, dr, dc, player) {
+    let result = '';
+    for (let offset = -4; offset <= 4; offset += 1) {
+      if (offset === 0) {
+        result += '1';
+        continue;
+      }
+      const r = row + dr * offset;
+      const c = col + dc * offset;
+      if (!inBounds(r, c)) {
+        result += '2';
+      } else if (board[r][c] === player) {
+        result += '1';
+      } else if (board[r][c] === EMPTY) {
+        result += '0';
+      } else {
+        result += '2';
+      }
+    }
+    return result;
+  }
+
+  function scoreLine(text) {
+    for (let i = 0; i < PATTERNS.length; i += 1) {
+      const pattern = PATTERNS[i];
+      if (pattern.re.test(text)) {
+        return { type: pattern.type, score: pattern.score };
+      }
+    }
+    return { type: TYPE.none, score: 0 };
+  }
+
+  /**
+   * 评估在空位 (row, col) 落子的棋形强度。
+   * 假设该点已经放下 player 的棋子。
+   */
+  function analyzePoint(board, row, col, player) {
+    let total = 0;
+    let maxType = TYPE.none;
+    let threats = 0;
+    const lines = [];
+
+    for (let d = 0; d < DIRECTIONS.length; d += 1) {
+      const text = lineString(board, row, col, DIRECTIONS[d][0], DIRECTIONS[d][1], player);
+      const info = scoreLine(text);
+      total += info.score;
+      if (info.type > maxType) maxType = info.type;
+      if (info.type >= TYPE.openThree) threats += 1;
+      lines.push({ text: text, type: info.type, score: info.score });
+    }
+
+    return {
+      score: total,
+      maxType: maxType,
+      threats: threats,
+      five: maxType === TYPE.five,
+      openFour: maxType === TYPE.openFour,
+      lines: lines
+    };
+  }
+
+  function getCandidates(board) {
+    const stones = [];
+    for (let r = 0; r < SIZE; r += 1) {
+      for (let c = 0; c < SIZE; c += 1) {
+        if (board[r][c] !== EMPTY) stones.push([r, c]);
+      }
+    }
+
+    if (stones.length === 0) return [[7, 7]];
+
+    const marked = new Set();
+    const candidates = [];
+    for (let s = 0; s < stones.length; s += 1) {
+      const sr = stones[s][0];
+      const sc = stones[s][1];
+      for (let dr = -2; dr <= 2; dr += 1) {
+        for (let dc = -2; dc <= 2; dc += 1) {
+          const r = sr + dr;
+          const c = sc + dc;
+          if (!inBounds(r, c) || board[r][c] !== EMPTY) continue;
+          const key = r * SIZE + c;
+          if (marked.has(key)) continue;
+          marked.add(key);
+          candidates.push([r, c]);
+        }
+      }
+    }
+    return candidates;
+  }
+
+  function rankMoves(board, player, randomFn) {
+    const opponent = player === BLACK ? WHITE : BLACK;
+    const rng = randomFn || Math.random;
+    const candidates = getCandidates(board);
+
+    return candidates
+      .map(function (cell) {
+        const attack = analyzePoint(board, cell[0], cell[1], player);
+        const defense = analyzePoint(board, cell[0], cell[1], opponent);
+        let score = attack.score * 1.08 + defense.score * 0.92;
+
+        if (attack.five) score += 1e12;
+        else if (defense.five) score += 5e11;
+
+        if (attack.openFour) score += 5e9;
+        if (defense.openFour) score += 2e9;
+        if (attack.threats >= 2) score += 5e7;
+        if (defense.threats >= 2) score += 3e7;
+
+        // 轻微偏好中央，让开局更自然。
+        score += (14 - Math.abs(cell[0] - 7) - Math.abs(cell[1] - 7)) * 0.35;
+        score += rng() * 4;
+
+        return {
+          row: cell[0],
+          col: cell[1],
+          score: score,
+          attack: attack,
+          defense: defense
+        };
+      })
+      .sort(function (a, b) {
+        return b.score - a.score;
+      });
+  }
+
+  function immediateWinningCells(board, player) {
+    const result = [];
+    const candidates = getCandidates(board);
+    for (let i = 0; i < candidates.length; i += 1) {
+      const cell = candidates[i];
+      if (analyzePoint(board, cell[0], cell[1], player).five) {
+        result.push(cell);
+      }
+    }
+    return result;
+  }
+
+  /**
+   * 快速扫描某个玩家在当前棋盘上的最大威胁。
+   * 供「挑战」难度的一步前瞻使用。
+   */
+  function scanThreats(board, player) {
+    const candidates = getCandidates(board);
+    const wins = [];
+    let bestType = TYPE.none;
+    let bestScore = 0;
+    let doubleThreats = 0;
+
+    for (let i = 0; i < candidates.length; i += 1) {
+      const cell = candidates[i];
+      const info = analyzePoint(board, cell[0], cell[1], player);
+      if (info.five) wins.push(cell);
+      if (info.maxType > bestType || (info.maxType === bestType && info.score > bestScore)) {
+        bestType = info.maxType;
+        bestScore = info.score;
+      }
+      if (info.threats >= 2) doubleThreats += 1;
+    }
+
+    return {
+      wins: wins,
+      bestType: bestType,
+      bestScore: bestScore,
+      doubleThreats: doubleThreats
+    };
+  }
+
+  function chooseMove(board, player, difficulty, randomFn) {
+    const level = difficulty || 'normal';
+    const rng = randomFn || Math.random;
+    const ranked = rankMoves(board, player, rng);
+    if (ranked.length === 0) return null;
+
+    const winningMove = ranked.find(function (move) {
+      return move.attack.five;
+    });
+    if (winningMove) return { row: winningMove.row, col: winningMove.col };
+
+    // 对方下一手就能成五，必须堵。除非自己能赢（上面已处理）。
+    const blocks = ranked.filter(function (move) {
+      return move.defense.five;
+    });
+    if (blocks.length > 0) {
+      return { row: blocks[0].row, col: blocks[0].col };
+    }
+
+    if (level === 'easy') {
+      const poolSize = Math.min(6, ranked.length);
+      const pool = ranked.slice(0, poolSize);
+      // 偏向排名靠前的选择，但保留变化。
+      const index = Math.min(pool.length - 1, Math.floor(Math.pow(rng(), 1.8) * pool.length));
+      return { row: pool[index].row, col: pool[index].col };
+    }
+
+    if (level === 'normal') {
+      return { row: ranked[0].row, col: ranked[0].col };
+    }
+
+    // 挑战难度：在候选点中做一步前瞻，避免走出让对手直接成五的位置。
+    const opponent = player === BLACK ? WHITE : BLACK;
+    const shortlist = ranked.slice(0, Math.min(8, ranked.length));
+    let best = shortlist[0];
+    let bestScore = -Infinity;
+
+    for (let i = 0; i < shortlist.length; i += 1) {
+      const move = shortlist[i];
+      board[move.row][move.col] = player;
+      const opponentThreats = scanThreats(board, opponent);
+      const myThreats = scanThreats(board, player);
+      board[move.row][move.col] = EMPTY;
+
+      let value = move.score;
+      if (opponentThreats.wins.length > 0) {
+        value -= 2e10 * opponentThreats.wins.length;
+      } else if (opponentThreats.bestType >= TYPE.openFour) {
+        value -= 4e8;
+      } else if (opponentThreats.doubleThreats > 0) {
+        value -= 8e7;
+      }
+
+      if (myThreats.wins.length >= 2) value += 4e9;
+      else if (myThreats.wins.length === 1) value += 8e7;
+      else if (myThreats.bestType >= TYPE.openFour) value += 2e7;
+
+      if (value > bestScore) {
+        bestScore = value;
+        best = move;
+      }
+    }
+
+    return { row: best.row, col: best.col };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 2048                                                                */
+  /* ------------------------------------------------------------------ */
+
+  class Game2048 {
+    constructor(options) {
+      const opts = options || {};
+      this.size = opts.size || 4;
+      this.random = typeof opts.random === 'function' ? opts.random : Math.random;
+      this.reset();
+    }
+
+    reset() {
+      this.board = [];
+      for (let row = 0; row < this.size; row += 1) {
+        this.board.push(new Array(this.size).fill(0));
+      }
+      this.score = 0;
+      this.moves = 0;
+      this.won = false;
+      this.over = false;
+      this.spawn();
+      this.spawn();
+      return this;
+    }
+
+    emptyCells() {
+      const cells = [];
+      for (let row = 0; row < this.size; row += 1) {
+        for (let col = 0; col < this.size; col += 1) {
+          if (this.board[row][col] === 0) cells.push([row, col]);
+        }
+      }
+      return cells;
+    }
+
+    spawn() {
+      const empty = this.emptyCells();
+      if (empty.length === 0) return null;
+      const cell = empty[Math.floor(this.random() * empty.length)];
+      const value = this.random() < 0.9 ? 2 : 4;
+      this.board[cell[0]][cell[1]] = value;
+      return { row: cell[0], col: cell[1], value: value };
+    }
+
+    canMove() {
+      for (let row = 0; row < this.size; row += 1) {
+        for (let col = 0; col < this.size; col += 1) {
+          if (this.board[row][col] === 0) return true;
+          if (col + 1 < this.size && this.board[row][col] === this.board[row][col + 1]) return true;
+          if (row + 1 < this.size && this.board[row][col] === this.board[row + 1][col]) return true;
+        }
+      }
+      return false;
+    }
+
+    move(direction) {
+      const dir = direction;
+      if (!['left', 'right', 'up', 'down'].includes(dir) || this.over) {
+        return { moved: false, gained: 0, score: this.score, over: this.over, won: this.won };
+      }
+
+      const before = this.board.map(function (row) {
+        return row.slice();
+      });
+      const next = [];
+      for (let row = 0; row < this.size; row += 1) {
+        next.push(new Array(this.size).fill(0));
+      }
+
+      let gained = 0;
+      for (let line = 0; line < this.size; line += 1) {
+        const values = [];
+        for (let step = 0; step < this.size; step += 1) {
+          let row;
+          let col;
+          if (dir === 'left') {
+            row = line;
+            col = step;
+          } else if (dir === 'right') {
+            row = line;
+            col = this.size - 1 - step;
+          } else if (dir === 'up') {
+            row = step;
+            col = line;
+          } else {
+            row = this.size - 1 - step;
+            col = line;
+          }
+          values.push(this.board[row][col]);
+        }
+
+        const compact = values.filter(function (value) {
+          return value !== 0;
+        });
+        const merged = [];
+        for (let index = 0; index < compact.length; index += 1) {
+          if (index + 1 < compact.length && compact[index] === compact[index + 1]) {
+            const value = compact[index] * 2;
+            merged.push(value);
+            gained += value;
+            index += 1;
+          } else {
+            merged.push(compact[index]);
+          }
+        }
+        while (merged.length < this.size) merged.push(0);
+
+        for (let step = 0; step < this.size; step += 1) {
+          let row;
+          let col;
+          if (dir === 'left') {
+            row = line;
+            col = step;
+          } else if (dir === 'right') {
+            row = line;
+            col = this.size - 1 - step;
+          } else if (dir === 'up') {
+            row = step;
+            col = line;
+          } else {
+            row = this.size - 1 - step;
+            col = line;
+          }
+          next[row][col] = merged[step];
+        }
+      }
+
+      let changed = false;
+      for (let row = 0; row < this.size && !changed; row += 1) {
+        for (let col = 0; col < this.size; col += 1) {
+          if (before[row][col] !== next[row][col]) {
+            changed = true;
+            break;
+          }
+        }
+      }
+      if (!changed) {
+        return { moved: false, gained: 0, score: this.score, over: this.over, won: this.won };
+      }
+
+      this.board = next;
+      this.score += gained;
+      this.moves += 1;
+      this.won = this.won || this.board.some(function (row) {
+        return row.some(function (value) {
+          return value >= 2048;
+        });
+      });
+
+      const spawned = this.spawn();
+      this.over = !this.canMove();
+
+      return {
+        moved: true,
+        gained: gained,
+        score: this.score,
+        moves: this.moves,
+        board: this.board.map(function (row) {
+          return row.slice();
+        }),
+        spawn: spawned,
+        won: this.won,
+        over: this.over
+      };
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 扫雷                                                                */
+  /* ------------------------------------------------------------------ */
+
+  const MINE_LEVELS = {
+    easy: { rows: 9, cols: 9, mines: 10, label: '轻松' },
+    normal: { rows: 12, cols: 12, mines: 24, label: '标准' },
+    hard: { rows: 16, cols: 16, mines: 40, label: '挑战' }
+  };
+
+  class Minesweeper {
+    constructor(options) {
+      const opts = options || {};
+      this.level = opts.level || 'easy';
+      const config = MINE_LEVELS[this.level] || MINE_LEVELS.easy;
+      this.rows = config.rows;
+      this.cols = config.cols;
+      this.mineCount = config.mines;
+      this.random = typeof opts.random === 'function' ? opts.random : Math.random;
+      this.reset();
+    }
+
+    reset() {
+      this.mines = Array.from({ length: this.rows }, function () {
+        return new Array(this.cols).fill(false);
+      }, this);
+      this.revealed = Array.from({ length: this.rows }, function () {
+        return new Array(this.cols).fill(false);
+      }, this);
+      this.flags = Array.from({ length: this.rows }, function () {
+        return new Array(this.cols).fill(false);
+      }, this);
+      this.started = false;
+      this.over = false;
+      this.won = false;
+      this.exploded = null;
+      this.revealedCount = 0;
+      this.flagCount = 0;
+      return this;
+    }
+
+    neighbors(row, col) {
+      const result = [];
+      for (let dr = -1; dr <= 1; dr += 1) {
+        for (let dc = -1; dc <= 1; dc += 1) {
+          if (dr === 0 && dc === 0) continue;
+          const r = row + dr;
+          const c = col + dc;
+          if (r >= 0 && r < this.rows && c >= 0 && c < this.cols) {
+            result.push([r, c]);
+          }
+        }
+      }
+      return result;
+    }
+
+    placeMines(safeRow, safeCol) {
+      const safe = new Set();
+      safe.add(safeRow * this.cols + safeCol);
+      this.neighbors(safeRow, safeCol).forEach((cell) => {
+        safe.add(cell[0] * this.cols + cell[1]);
+      });
+
+      let candidates = [];
+      for (let row = 0; row < this.rows; row += 1) {
+        for (let col = 0; col < this.cols; col += 1) {
+          const key = row * this.cols + col;
+          if (!safe.has(key)) candidates.push([row, col]);
+        }
+      }
+
+      if (candidates.length < this.mineCount) {
+        candidates = [];
+        for (let row = 0; row < this.rows; row += 1) {
+          for (let col = 0; col < this.cols; col += 1) {
+            if (row === safeRow && col === safeCol) continue;
+            candidates.push([row, col]);
+          }
+        }
+      }
+
+      for (let index = candidates.length - 1; index > 0; index -= 1) {
+        const swap = Math.floor(this.random() * (index + 1));
+        const temp = candidates[index];
+        candidates[index] = candidates[swap];
+        candidates[swap] = temp;
+      }
+
+      for (let index = 0; index < this.mineCount && index < candidates.length; index += 1) {
+        const cell = candidates[index];
+        this.mines[cell[0]][cell[1]] = true;
+      }
+      this.started = true;
+    }
+
+    adjacentMines(row, col) {
+      return this.neighbors(row, col).filter((cell) => this.mines[cell[0]][cell[1]]).length;
+    }
+
+    neighborFlags(row, col) {
+      return this.neighbors(row, col).filter((cell) => this.flags[cell[0]][cell[1]]).length;
+    }
+
+    reveal(row, col) {
+      if (this.over || this.revealed[row][col] || this.flags[row][col]) {
+        return { ok: false, status: this.won ? 'won' : this.over ? 'lost' : 'idle' };
+      }
+      if (!this.started) this.placeMines(row, col);
+
+      if (this.mines[row][col]) {
+        this.over = true;
+        this.exploded = [row, col];
+        return { ok: true, status: 'lost', mine: true };
+      }
+
+      this.floodReveal(row, col);
+      this.checkWin();
+      return { ok: true, status: this.won ? 'won' : 'playing', mine: false };
+    }
+
+    floodReveal(row, col) {
+      const stack = [[row, col]];
+      while (stack.length > 0) {
+        const cell = stack.pop();
+        const r = cell[0];
+        const c = cell[1];
+        if (r < 0 || r >= this.rows || c < 0 || c >= this.cols) continue;
+        if (this.revealed[r][c] || this.flags[r][c] || this.mines[r][c]) continue;
+        this.revealed[r][c] = true;
+        this.revealedCount += 1;
+        if (this.adjacentMines(r, c) === 0) {
+          this.neighbors(r, c).forEach(function (next) {
+            if (!this.revealed[next[0]][next[1]]) stack.push(next);
+          }, this);
+        }
+      }
+    }
+
+    toggleFlag(row, col) {
+      if (this.over || this.revealed[row][col]) {
+        return { ok: false, flagged: this.flags[row][col] };
+      }
+      if (!this.flags[row][col] && this.flagCount >= this.mineCount) {
+        return { ok: false, flagged: false, limit: true };
+      }
+      this.flags[row][col] = !this.flags[row][col];
+      this.flagCount += this.flags[row][col] ? 1 : -1;
+      return { ok: true, flagged: this.flags[row][col] };
+    }
+
+    chord(row, col) {
+      if (this.over || !this.revealed[row][col]) {
+        return { ok: false, status: this.over ? (this.won ? 'won' : 'lost') : 'idle' };
+      }
+      const count = this.adjacentMines(row, col);
+      if (count === 0 || this.neighborFlags(row, col) !== count) {
+        return { ok: false, status: 'idle' };
+      }
+      const targets = this.neighbors(row, col).filter(
+        (cell) => !this.revealed[cell[0]][cell[1]] && !this.flags[cell[0]][cell[1]]
+      );
+      for (let index = 0; index < targets.length; index += 1) {
+        const cell = targets[index];
+        if (this.mines[cell[0]][cell[1]]) {
+          this.over = true;
+          this.exploded = cell;
+          return { ok: true, status: 'lost', mine: true };
+        }
+        this.floodReveal(cell[0], cell[1]);
+      }
+      this.checkWin();
+      return { ok: true, status: this.won ? 'won' : 'playing', mine: false };
+    }
+
+    checkWin() {
+      if (this.revealedCount === this.rows * this.cols - this.mineCount) {
+        this.over = true;
+        this.won = true;
+        this.flags = this.mines.map(function (row) {
+          return row.slice();
+        });
+        this.flagCount = this.mineCount;
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 数字华容道                                                          */
+  /* ------------------------------------------------------------------ */
+
+  class SlidingPuzzle {
+    constructor(options) {
+      const opts = options || {};
+      this.size = opts.size || 4;
+      this.random = typeof opts.random === 'function' ? opts.random : Math.random;
+      this.reset();
+    }
+
+    reset() {
+      const total = this.size * this.size;
+      this.tiles = [];
+      for (let index = 1; index < total; index += 1) this.tiles.push(index);
+      this.tiles.push(0);
+      this.moves = 0;
+      this.started = false;
+      this.solved = false;
+      this.shuffle();
+      return this;
+    }
+
+    shuffle() {
+      const steps = this.size * this.size * 80;
+      let previousBlank = -1;
+      for (let step = 0; step < steps; step += 1) {
+        const blank = this.tiles.indexOf(0);
+        const options = this.neighborsOf(blank).filter(function (index) {
+          return index !== previousBlank;
+        });
+        if (options.length === 0) continue;
+        const target = options[Math.floor(this.random() * options.length)];
+        this.swap(blank, target);
+        previousBlank = blank;
+      }
+      this.moves = 0;
+      this.started = false;
+      this.solved = this.isSolved();
+      if (this.solved) this.shuffle();
+    }
+
+    neighborsOf(index) {
+      const row = Math.floor(index / this.size);
+      const col = index % this.size;
+      const result = [];
+      if (row > 0) result.push(index - this.size);
+      if (row + 1 < this.size) result.push(index + this.size);
+      if (col > 0) result.push(index - 1);
+      if (col + 1 < this.size) result.push(index + 1);
+      return result;
+    }
+
+    swap(first, second) {
+      const temp = this.tiles[first];
+      this.tiles[first] = this.tiles[second];
+      this.tiles[second] = temp;
+    }
+
+    isSolved() {
+      const total = this.size * this.size;
+      for (let index = 0; index < total - 1; index += 1) {
+        if (this.tiles[index] !== index + 1) return false;
+      }
+      return this.tiles[total - 1] === 0;
+    }
+
+    moveTile(index) {
+      if (this.solved) return { moved: false, solved: true, moves: this.moves };
+      const blank = this.tiles.indexOf(0);
+      if (!this.neighborsOf(blank).includes(index)) {
+        return { moved: false, solved: false, moves: this.moves };
+      }
+      this.swap(blank, index);
+      this.moves += 1;
+      this.started = true;
+      this.solved = this.isSolved();
+      return {
+        moved: true,
+        solved: this.solved,
+        moves: this.moves,
+        tiles: this.tiles.slice()
+      };
+    }
+
+    moveBlank(direction) {
+      const blank = this.tiles.indexOf(0);
+      const row = Math.floor(blank / this.size);
+      const col = blank % this.size;
+      let target = -1;
+      if (direction === 'up' && row > 0) target = blank - this.size;
+      else if (direction === 'down' && row + 1 < this.size) target = blank + this.size;
+      else if (direction === 'left' && col > 0) target = blank - 1;
+      else if (direction === 'right' && col + 1 < this.size) target = blank + 1;
+      if (target < 0) return { moved: false, solved: this.solved, moves: this.moves };
+      return this.moveTile(target);
+    }
+  }
+  /* ------------------------------------------------------------------ */
+  /* 台球                                                                */
+  /* ------------------------------------------------------------------ */
+
+  const POOL_WORLD = {
+    width: 1000,
+    height: 520,
+    left: 44,
+    right: 956,
+    top: 44,
+    bottom: 476
+  };
+
+  const POOL_MODES = {
+    eight: { label: '中八', ballRadius: 11.5, pocketRadius: 24 },
+    nine: { label: '九球', ballRadius: 11.5, pocketRadius: 24 },
+    snooker: { label: '斯诺克', ballRadius: 8.6, pocketRadius: 18 }
+  };
+
+  const POOL_COLORS = {
+    1: '#f0c52e',
+    2: '#2563d9',
+    3: '#d74134',
+    4: '#7a45b6',
+    5: '#e78324',
+    6: '#208b51',
+    7: '#8f302d',
+    8: '#17171a',
+    9: '#f0c52e',
+    10: '#2563d9',
+    11: '#d74134',
+    12: '#7a45b6',
+    13: '#e78324',
+    14: '#208b51',
+    15: '#8f302d'
+  };
+
+  const SNOOKER_COLORS = {
+    red: { value: 1, hex: '#c92b2f' },
+    yellow: { value: 2, hex: '#efc72a' },
+    green: { value: 3, hex: '#1f8c4f' },
+    brown: { value: 4, hex: '#7c4a2a' },
+    blue: { value: 5, hex: '#2458c7' },
+    pink: { value: 6, hex: '#ec7ea7' },
+    black: { value: 7, hex: '#111114' }
+  };
+
+  function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+
+  function pointSegmentDistance(px, py, ax, ay, bx, by) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lengthSq = dx * dx + dy * dy;
+    if (lengthSq === 0) return Math.hypot(px - ax, py - ay);
+    let t = ((px - ax) * dx + (py - ay) * dy) / lengthSq;
+    t = clamp(t, 0, 1);
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  }
+
+  class PoolGame {
+    constructor(mode, options) {
+      const opts = options || {};
+      this.mode = POOL_MODES[mode] ? mode : 'eight';
+      this.difficulty = opts.difficulty || 'normal';
+      this.random = typeof opts.random === 'function' ? opts.random : Math.random;
+      this.config = POOL_MODES[this.mode];
+      this.ballRadius = this.config.ballRadius;
+      this.pocketRadius = this.config.pocketRadius;
+      this.reset();
+    }
+
+    reset() {
+      const world = POOL_WORLD;
+      const centerX = (world.left + world.right) / 2;
+      const centerY = (world.top + world.bottom) / 2;
+      this.balls = [];
+      this.turn = 'human';
+      this.winner = null;
+      this.phase = 'aiming';
+      this.ballInHand = false;
+      this.breakShot = true;
+      this.message = '轮到你开球';
+      this.shot = null;
+      this.settleTime = 0;
+      this.rollingTime = 0;
+      this.groups = { human: null, ai: null };
+      this.snooker = {
+        redsRemaining: 15,
+        ballOn: 'red',
+        scores: [0, 0],
+        breaks: [0, 0],
+        currentBreak: 0,
+        colorOrder: ['yellow', 'green', 'brown', 'blue', 'pink', 'black'],
+        frameOver: false
+      };
+      this.pockets = [
+        { x: world.left, y: world.top },
+        { x: centerX, y: world.top },
+        { x: world.right, y: world.top },
+        { x: world.left, y: world.bottom },
+        { x: centerX, y: world.bottom },
+        { x: world.right, y: world.bottom }
+      ];
+      this.headSpot = {
+        x: world.left + (world.right - world.left) * 0.22,
+        y: centerY
+      };
+      this.spotX = {
+        pink: world.left + (world.right - world.left) * 0.75,
+        black: world.left + (world.right - world.left) * 0.9,
+        blue: centerX,
+        baulk: world.left + (world.right - world.left) * 0.2
+      };
+
+      if (this.mode === 'snooker') {
+        this.buildSnookerRack();
+      } else if (this.mode === 'nine') {
+        this.buildNineBallRack();
+      } else {
+        this.buildEightBallRack();
+      }
+      this.cueBall = this.balls.find(function (ball) {
+        return ball.id === 0;
+      });
+      return this;
+    }
+
+    addBall(ball) {
+      this.balls.push(ball);
+      return ball;
+    }
+
+    buildEightBallRack() {
+      const world = POOL_WORLD;
+      const centerY = (world.top + world.bottom) / 2;
+      const radius = this.ballRadius;
+      const apexX = world.left + (world.right - world.left) * 0.72;
+      const rowStep = Math.sqrt(3) * (radius + 1.2);
+      const values = [1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15];
+      let cursor = 0;
+      for (let row = 0; row < 5; row += 1) {
+        for (let index = 0; index <= row; index += 1) {
+          const value = values[cursor];
+          cursor += 1;
+          this.addBall({
+            id: value,
+            value: value,
+            color: value === 8 ? 'eight' : `pool-${value}`,
+            hex: POOL_COLORS[value],
+            stripe: value >= 9,
+            number: value,
+            x: apexX + row * rowStep,
+            y: centerY + (index - row / 2) * (radius * 2 + 2.4),
+            vx: 0,
+            vy: 0,
+            active: true
+          });
+        }
+      }
+      this.addBall({
+        id: 0,
+        value: 0,
+        color: 'cue',
+        hex: '#f5f2e9',
+        stripe: false,
+        number: null,
+        x: this.headSpot.x,
+        y: this.headSpot.y,
+        vx: 0,
+        vy: 0,
+        active: true
+      });
+    }
+
+    buildNineBallRack() {
+      const world = POOL_WORLD;
+      const centerY = (world.top + world.bottom) / 2;
+      const radius = this.ballRadius;
+      const apexX = world.left + (world.right - world.left) * 0.72;
+      const rowStep = Math.sqrt(3) * (radius + 1.2);
+      const rows = [1, 2, 3, 2, 1];
+      const values = [1, 2, 3, 4, 9, 5, 6, 7, 8];
+      let cursor = 0;
+      let rowIndex = 0;
+      rows.forEach((count, row) => {
+        for (let index = 0; index < count; index += 1) {
+          const value = values[cursor];
+          cursor += 1;
+          this.addBall({
+            id: value,
+            value: value,
+            color: `pool-${value}`,
+            hex: POOL_COLORS[value],
+            stripe: value >= 9,
+            number: value,
+            x: apexX + row * rowStep,
+            y: centerY + (index - (count - 1) / 2) * (radius * 2 + 2.4),
+            vx: 0,
+            vy: 0,
+            active: true
+          });
+        }
+        rowIndex += 1;
+      });
+      this.addBall({
+        id: 0,
+        value: 0,
+        color: 'cue',
+        hex: '#f5f2e9',
+        stripe: false,
+        number: null,
+        x: this.headSpot.x,
+        y: this.headSpot.y,
+        vx: 0,
+        vy: 0,
+        active: true
+      });
+    }
+
+    snookerSpot(name) {
+      const world = POOL_WORLD;
+      const centerY = (world.top + world.bottom) / 2;
+      const radius = this.ballRadius;
+      if (name === 'yellow') return { x: this.spotX.baulk, y: centerY - radius * 7.2 };
+      if (name === 'green') return { x: this.spotX.baulk, y: centerY + radius * 7.2 };
+      if (name === 'brown') return { x: this.spotX.baulk, y: centerY };
+      if (name === 'blue') return { x: this.spotX.blue, y: centerY };
+      if (name === 'pink') return { x: this.spotX.pink, y: centerY };
+      return { x: this.spotX.black, y: centerY };
+    }
+
+    buildSnookerRack() {
+      const world = POOL_WORLD;
+      const centerY = (world.top + world.bottom) / 2;
+      const radius = this.ballRadius;
+      const pinkX = this.spotX.pink;
+      const apexX = pinkX + radius * 2 + 12;
+      const rowStep = Math.sqrt(3) * (radius + 1.1);
+      let nextId = 1;
+      for (let row = 0; row < 5; row += 1) {
+        for (let index = 0; index <= row; index += 1) {
+          this.addBall({
+            id: nextId,
+            value: 1,
+            color: 'red',
+            hex: SNOOKER_COLORS.red.hex,
+            stripe: false,
+            number: null,
+            x: apexX + row * rowStep,
+            y: centerY + (index - row / 2) * (radius * 2 + 1.5),
+            vx: 0,
+            vy: 0,
+            active: true
+          });
+          nextId += 1;
+        }
+      }
+
+      ['yellow', 'green', 'brown', 'blue', 'pink', 'black'].forEach((name, index) => {
+        const spot = this.snookerSpot(name);
+        this.addBall({
+          id: 20 + index,
+          value: SNOOKER_COLORS[name].value,
+          color: name,
+          hex: SNOOKER_COLORS[name].hex,
+          stripe: false,
+          number: SNOOKER_COLORS[name].value,
+          x: spot.x,
+          y: spot.y,
+          vx: 0,
+          vy: 0,
+          active: true,
+          spot: spot
+        });
+      });
+
+      this.addBall({
+        id: 0,
+        value: 0,
+        color: 'cue',
+        hex: '#f5f2e9',
+        stripe: false,
+        number: null,
+        x: this.spotX.baulk - radius * 5.5,
+        y: centerY - radius * 4.2,
+        vx: 0,
+        vy: 0,
+        active: true
+      });
+    }
+
+    getBall(id) {
+      return this.balls.find(function (ball) {
+        return ball.id === id;
+      });
+    }
+
+    activeBalls() {
+      return this.balls.filter(function (ball) {
+        return ball.active;
+      });
+    }
+
+    activeObjectBalls() {
+      return this.activeBalls().filter(function (ball) {
+        return ball.id !== 0;
+      });
+    }
+
+    lowestBall() {
+      const objects = this.activeObjectBalls().filter(function (ball) {
+        return ball.id >= 1 && ball.id <= 9;
+      });
+      if (!objects.length) return null;
+      return objects.reduce(function (low, ball) {
+        return ball.id < low.id ? ball : low;
+      });
+    }
+
+    groupOf(ball) {
+      if (!ball || ball.id < 1) return null;
+      if (ball.id >= 1 && ball.id <= 7) return 'solids';
+      if (ball.id >= 9 && ball.id <= 15) return 'stripes';
+      return null;
+    }
+
+    remainingGroup(player) {
+      const group = this.groups[player];
+      if (!group) return 7;
+      const groupId = group === 'solids' ? 'solids' : 'stripes';
+      return this.activeObjectBalls().filter((ball) => this.groupOf(ball) === groupId).length;
+    }
+
+    snookerColorBall(name) {
+      return this.balls.find(function (ball) {
+        return ball.color === name;
+      });
+    }
+
+    activeSnookerColors() {
+      return ['yellow', 'green', 'brown', 'blue', 'pink', 'black']
+        .map((name) => this.snookerColorBall(name))
+        .filter((ball) => ball && ball.active);
+    }
+
+    nextSnookerColor() {
+      const colors = this.activeSnookerColors();
+      if (!colors.length) return null;
+      const order = ['yellow', 'green', 'brown', 'blue', 'pink', 'black'];
+      for (let index = 0; index < order.length; index += 1) {
+        const ball = this.snookerColorBall(order[index]);
+        if (ball && ball.active) return order[index];
+      }
+      return null;
+    }
+
+    legalTargets() {
+      if (this.mode === 'snooker') {
+        const balls = [];
+        if (this.snooker.ballOn === 'red') {
+          this.balls.forEach((ball) => {
+            if (ball.active && ball.color === 'red') balls.push(ball);
+          });
+        } else if (this.snooker.ballOn === 'color') {
+          this.activeSnookerColors().forEach((ball) => balls.push(ball));
+        } else {
+          const ball = this.snookerColorBall(this.snooker.ballOn);
+          if (ball && ball.active) balls.push(ball);
+        }
+        return balls;
+      }
+
+      if (this.mode === 'nine') {
+        const ball = this.lowestBall();
+        return ball ? [ball] : [];
+      }
+
+      const group = this.groups[this.turn];
+      if (!group) {
+        return this.activeObjectBalls().filter(function (ball) {
+          return ball.id !== 8;
+        });
+      }
+      if (this.remainingGroup(this.turn) === 0) {
+        const eight = this.getBall(8);
+        return eight && eight.active ? [eight] : [];
+      }
+      return this.activeObjectBalls().filter((ball) => this.groupOf(ball) === group);
+    }
+
+    shoot(angle, power) {
+      if (this.phase !== 'aiming' || !this.cueBall || !this.cueBall.active) return false;
+      const strength = clamp(Number(power) || 50, 1, 100);
+      const speed =
+        (this.mode === 'snooker' ? 235 : 285) +
+        (this.mode === 'snooker' ? 2100 : 2300) * Math.pow(strength / 100, 1.5);
+      this.cueBall.vx = Math.cos(angle) * speed;
+      this.cueBall.vy = Math.sin(angle) * speed;
+      this.phase = 'rolling';
+      this.ballInHand = false;
+      this.settleTime = 0;
+      this.rollingTime = 0;
+      this.shot = {
+        firstContact: null,
+        potted: [],
+        railAfterContact: false,
+        cuePotted: false,
+        railHits: 0,
+        lowestId: this.lowestBall() ? this.lowestBall().id : null
+      };
+      this.message = '击球中…';
+      return true;
+    }
+
+    placeCueBall(x, y) {
+      if (this.phase !== 'ball-in-hand') return false;
+      const r = this.ballRadius;
+      const world = POOL_WORLD;
+      if (x < world.left + r || x > world.right - r || y < world.top + r || y > world.bottom - r) {
+        return false;
+      }
+      if (this.mode === 'snooker') {
+        const baulk = this.spotX.baulk;
+        const centerY = (world.top + world.bottom) / 2;
+        if (x > baulk || Math.hypot(x - baulk, y - centerY) > 72) return false;
+      }
+      for (let index = 0; index < this.balls.length; index += 1) {
+        const ball = this.balls[index];
+        if (!ball.active || ball.id === 0) continue;
+        if (Math.hypot(ball.x - x, ball.y - y) < r * 2 + 2) return false;
+      }
+      this.cueBall.x = x;
+      this.cueBall.y = y;
+      this.cueBall.vx = 0;
+      this.cueBall.vy = 0;
+      this.cueBall.active = true;
+      this.ballInHand = false;
+      this.phase = 'aiming';
+      this.message = this.turn === 'human' ? '轮到你击球' : '小白准备击球';
+      return true;
+    }
+
+    canPlaceCueBall(x, y) {
+      if (this.phase !== 'ball-in-hand') return false;
+      const r = this.ballRadius;
+      const world = POOL_WORLD;
+      if (x < world.left + r || x > world.right - r || y < world.top + r || y > world.bottom - r) {
+        return false;
+      }
+      if (this.mode === 'snooker') {
+        const baulk = this.spotX.baulk;
+        const centerY = (world.top + world.bottom) / 2;
+        if (x > baulk || Math.hypot(x - baulk, y - centerY) > 72) return false;
+      }
+      for (let index = 0; index < this.balls.length; index += 1) {
+        const ball = this.balls[index];
+        if (!ball.active || ball.id === 0) continue;
+        if (Math.hypot(ball.x - x, ball.y - y) < r * 2 + 2) return false;
+      }
+      return true;
+    }
+
+    pocketCheck(ball) {
+      for (let index = 0; index < this.pockets.length; index += 1) {
+        const pocket = this.pockets[index];
+        if (Math.hypot(ball.x - pocket.x, ball.y - pocket.y) < this.pocketRadius) {
+          ball.active = false;
+          ball.vx = 0;
+          ball.vy = 0;
+          if (ball.id === 0) {
+            this.shot.cuePotted = true;
+          } else {
+            this.shot.potted.push(ball);
+          }
+          return true;
+        }
+      }
+      return false;
+    }
+
+    stepPhysics(dt) {
+      const world = POOL_WORLD;
+      const radius = this.ballRadius;
+      const friction = this.mode === 'snooker' ? 390 : 360;
+      const balls = this.balls;
+
+      for (let index = 0; index < balls.length; index += 1) {
+        const ball = balls[index];
+        if (!ball.active) continue;
+        const speed = Math.hypot(ball.vx, ball.vy);
+        if (speed > 0) {
+          const nextSpeed = Math.max(0, speed - friction * dt);
+          if (nextSpeed <= 2.2) {
+            ball.vx = 0;
+            ball.vy = 0;
+          } else {
+            const factor = nextSpeed / speed;
+            ball.vx *= factor;
+            ball.vy *= factor;
+          }
+        }
+        ball.x += ball.vx * dt;
+        ball.y += ball.vy * dt;
+
+        if (this.pocketCheck(ball)) continue;
+
+        if (ball.x - radius < world.left) {
+          ball.x = world.left + radius;
+          ball.vx = Math.abs(ball.vx) * 0.75;
+          this.markRail();
+        } else if (ball.x + radius > world.right) {
+          ball.x = world.right - radius;
+          ball.vx = -Math.abs(ball.vx) * 0.75;
+          this.markRail();
+        }
+        if (ball.y - radius < world.top) {
+          ball.y = world.top + radius;
+          ball.vy = Math.abs(ball.vy) * 0.75;
+          this.markRail();
+        } else if (ball.y + radius > world.bottom) {
+          ball.y = world.bottom - radius;
+          ball.vy = -Math.abs(ball.vy) * 0.75;
+          this.markRail();
+        }
+      }
+
+      for (let first = 0; first < balls.length; first += 1) {
+        const a = balls[first];
+        if (!a.active) continue;
+        for (let second = first + 1; second < balls.length; second += 1) {
+          const b = balls[second];
+          if (!b.active) continue;
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const distance = Math.hypot(dx, dy);
+          const minDistance = radius * 2;
+          if (distance === 0 || distance >= minDistance) continue;
+          const nx = dx / distance;
+          const ny = dy / distance;
+          const overlap = minDistance - distance;
+          a.x -= nx * overlap * 0.5;
+          a.y -= ny * overlap * 0.5;
+          b.x += nx * overlap * 0.5;
+          b.y += ny * overlap * 0.5;
+
+          const relative = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+          if (relative < 0) {
+            const impulse = (-(1 + 0.96) * relative) / 2;
+            a.vx -= impulse * nx;
+            a.vy -= impulse * ny;
+            b.vx += impulse * nx;
+            b.vy += impulse * ny;
+          }
+
+          if (this.shot && !this.shot.firstContact) {
+            if (a.id === 0) this.shot.firstContact = b;
+            else if (b.id === 0) this.shot.firstContact = a;
+          }
+        }
+      }
+    }
+
+    markRail() {
+      if (!this.shot) return;
+      this.shot.railHits += 1;
+      if (this.shot.firstContact) {
+        this.shot.railAfterContact = true;
+      }
+    }
+
+    allBallsStopped() {
+      return this.activeBalls().every(function (ball) {
+        return Math.hypot(ball.vx, ball.vy) < 2.4;
+      });
+    }
+
+    update(dt) {
+      if (this.phase !== 'rolling') return null;
+      const total = Math.min(0.05, Math.max(0, dt || 0.016));
+      const steps = Math.max(6, Math.ceil(total / (1 / 360)));
+      const step = total / steps;
+      for (let index = 0; index < steps; index += 1) {
+        this.stepPhysics(step);
+      }
+      this.rollingTime += total;
+
+      if (this.allBallsStopped()) {
+        this.settleTime += total;
+        if (this.settleTime > 0.12 || this.rollingTime > 9) {
+          const event = this.resolveShot();
+          return event;
+        }
+      } else {
+        this.settleTime = 0;
+      }
+      if (this.rollingTime > 9) {
+        this.balls.forEach(function (ball) {
+          ball.vx = 0;
+          ball.vy = 0;
+        });
+        const event = this.resolveShot();
+        return event;
+      }
+      return null;
+    }
+
+    markPot(ball) {
+      if (!ball) return;
+      ball.active = false;
+      ball.vx = 0;
+      ball.vy = 0;
+    }
+
+    respotSnookerColor(ball) {
+      if (!ball || ball.color === 'red') return;
+      const spot = ball.spot || this.snookerSpot(ball.color);
+      let x = spot.x;
+      let y = spot.y;
+      let found = false;
+      for (let attempt = 0; attempt < 24; attempt += 1) {
+        const angle = attempt * 2.399963;
+        const radius = attempt === 0 ? 0 : (this.ballRadius * 2.2) * Math.ceil(attempt / 6);
+        const px = x + Math.cos(angle) * radius;
+        const py = y + Math.sin(angle) * radius;
+        if (px < POOL_WORLD.left + this.ballRadius || px > POOL_WORLD.right - this.ballRadius) continue;
+        if (py < POOL_WORLD.top + this.ballRadius || py > POOL_WORLD.bottom - this.ballRadius) continue;
+        let blocked = false;
+        for (let index = 0; index < this.balls.length; index += 1) {
+          const other = this.balls[index];
+          if (!other.active || other === ball) continue;
+          if (Math.hypot(other.x - px, other.y - py) < this.ballRadius * 2 + 1.5) {
+            blocked = true;
+            break;
+          }
+        }
+        if (!blocked) {
+          x = px;
+          y = py;
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        x = spot.x;
+        y = spot.y;
+      }
+      ball.x = x;
+      ball.y = y;
+      ball.vx = 0;
+      ball.vy = 0;
+      ball.active = true;
+    }
+
+    switchTurn(foul, message) {
+      this.turn = this.turn === 'human' ? 'ai' : 'human';
+      this.phase = foul ? 'ball-in-hand' : 'aiming';
+      this.ballInHand = Boolean(foul);
+      if (foul) {
+        if (this.cueBall) {
+          this.cueBall.active = false;
+          this.cueBall.vx = 0;
+          this.cueBall.vy = 0;
+          this.cueBall.x = this.headSpot.x;
+          this.cueBall.y = this.headSpot.y;
+        }
+        if (this.mode === 'snooker') {
+          this.snooker.currentBreak = 0;
+        }
+      }
+      this.message = message;
+    }
+
+    resolveEightBallShot(shot) {
+      const shooter = this.turn;
+      const opponent = shooter === 'human' ? 'ai' : 'human';
+      const potted = shot.potted || [];
+      const pottedNumbers = potted.map((ball) => ball.id);
+      const first = shot.firstContact;
+      const group = this.groups[shooter];
+      const eight = this.getBall(8);
+      const remaining = group ? this.remainingGroup(shooter) : 7;
+      let legalFirst = false;
+      if (!group) {
+        legalFirst = Boolean(first && first.id !== 8);
+      } else {
+        legalFirst = Boolean(first && (first.id === 8 ? remaining === 0 : this.groupOf(first) === group));
+      }
+      const foul = Boolean(shot.cuePotted || !first || !legalFirst);
+      const eightPotted = pottedNumbers.indexOf(8) !== -1;
+
+      if (eightPotted) {
+        if (this.breakShot && !group) {
+          this.respotEight();
+          if (foul) {
+            this.switchTurn(
+              true,
+              shooter === 'human' ? '开球犯规，小白获得自由球' : '小白开球犯规，你获得自由球'
+            );
+          } else {
+            this.message = '开球打进黑 8，已重新摆回';
+            this.phase = 'aiming';
+          }
+        } else if (!foul && group && remaining === 0) {
+          this.phase = 'over';
+          this.winner = shooter;
+          this.message = shooter === 'human' ? '你打进黑 8，赢下这一局！' : '小白打进黑 8，赢下这一局';
+        } else {
+          this.phase = 'over';
+          this.winner = opponent;
+          this.message = shooter === 'human' ? '黑 8 提前落袋，这局输了' : '小白提前打进黑 8，你赢了！';
+        }
+        this.breakShot = false;
+        return { type: 'shot', foul: foul, winner: this.winner };
+      }
+
+      if (foul) {
+        this.switchTurn(
+          true,
+          shooter === 'human' ? '犯规，小白获得自由球' : '小白犯规，你获得自由球'
+        );
+        this.breakShot = false;
+        return { type: 'shot', foul: true };
+      }
+
+      if (!group) {
+        const pottedSolids = potted.filter((ball) => this.groupOf(ball) === 'solids').length;
+        const pottedStripes = potted.filter((ball) => this.groupOf(ball) === 'stripes').length;
+        if (pottedSolids > 0 || pottedStripes > 0) {
+          const chosen = pottedSolids >= pottedStripes ? 'solids' : 'stripes';
+          this.groups[shooter] = chosen;
+          this.groups[opponent] = chosen === 'solids' ? 'stripes' : 'solids';
+        }
+      }
+
+      const ownPotted = potted.filter((ball) => {
+        if (this.groups[shooter] && this.groupOf(ball) === this.groups[shooter]) return true;
+        return false;
+      }).length;
+      if (ownPotted > 0 || (!this.groups[shooter] && potted.length > 0)) {
+        this.phase = 'aiming';
+        this.message = shooter === 'human' ? '进球，继续击球' : '小白进球，继续击球';
+      } else {
+        this.switchTurn(false, shooter === 'human' ? '没有进球，轮到小白' : '小白没有进球，轮到你');
+      }
+      this.breakShot = false;
+      return { type: 'shot', foul: false };
+    }
+
+    respotEight() {
+      const eight = this.getBall(8);
+      if (!eight) return;
+      eight.x = this.spotX.blue;
+      eight.y = (POOL_WORLD.top + POOL_WORLD.bottom) / 2;
+      eight.vx = 0;
+      eight.vy = 0;
+      eight.active = true;
+      for (let index = 0; index < this.balls.length; index += 1) {
+        const other = this.balls[index];
+        if (!other.active || other === eight) continue;
+        if (Math.hypot(other.x - eight.x, other.y - eight.y) < this.ballRadius * 2 + 1.5) {
+          eight.x += this.ballRadius * 2.4;
+        }
+      }
+    }
+
+    resolveNineBallShot(shot) {
+      const shooter = this.turn;
+      const opponent = shooter === 'human' ? 'ai' : 'human';
+      const potted = shot.potted || [];
+      const first = shot.firstContact;
+      const lowest = this.lowestBall();
+      const legalFirst = Boolean(
+        first && shot.lowestId !== null && first.id === shot.lowestId
+      );
+      const foul = Boolean(shot.cuePotted || !first || !legalFirst);
+      const ninePotted = potted.some(function (ball) {
+        return ball.id === 9;
+      });
+
+      if (ninePotted && !foul) {
+        this.phase = 'over';
+        this.winner = shooter;
+        this.message = shooter === 'human' ? '你打进 9 号球，赢下这一局！' : '小白打进 9 号球，赢下这一局';
+        return { type: 'shot', foul: false, winner: this.winner };
+      }
+
+      if (ninePotted && foul) {
+        const nine = this.getBall(9);
+        if (nine) {
+          nine.active = true;
+          nine.x = this.spotX.blue;
+          nine.y = (POOL_WORLD.top + POOL_WORLD.bottom) / 2;
+          nine.vx = 0;
+          nine.vy = 0;
+        }
+      }
+
+      if (foul) {
+        this.switchTurn(
+          true,
+          shooter === 'human' ? '犯规，小白获得自由球' : '小白犯规，你获得自由球'
+        );
+        return { type: 'shot', foul: true };
+      }
+
+      if (potted.length > 0) {
+        this.phase = 'aiming';
+        this.message = shooter === 'human' ? '进球，继续击球' : '小白进球，继续击球';
+      } else {
+        this.switchTurn(false, shooter === 'human' ? '没有进球，轮到小白' : '小白没有进球，轮到你');
+      }
+      return { type: 'shot', foul: false };
+    }
+
+    snookerBallOnValue() {
+      if (this.snooker.ballOn === 'red') return 1;
+      if (this.snooker.ballOn === 'color') return 4;
+      const ball = this.snookerColorBall(this.snooker.ballOn);
+      return ball ? ball.value : 4;
+    }
+
+    snookerFoulValue(potted) {
+      let value = Math.max(4, this.snookerBallOnValue());
+      potted.forEach((ball) => {
+        value = Math.max(value, ball.value || 0);
+      });
+      return value;
+    }
+
+    scoreSnooker(player, points) {
+      const index = player === 'human' ? 0 : 1;
+      this.snooker.scores[index] += points;
+      this.snooker.currentBreak += points;
+      this.snooker.breaks[index] = Math.max(
+        this.snooker.breaks[index],
+        this.snooker.currentBreak
+      );
+    }
+
+    resolveSnookerShot(shot) {
+      const shooter = this.turn;
+      const opponent = shooter === 'human' ? 'ai' : 'human';
+      const opponentIndex = opponent === 'human' ? 0 : 1;
+      const potted = shot.potted || [];
+      const first = shot.firstContact;
+      const ballOn = this.snooker.ballOn;
+      let legalFirst = false;
+      if (ballOn === 'red') {
+        legalFirst = Boolean(first && first.color === 'red');
+      } else if (ballOn === 'color') {
+        legalFirst = Boolean(first && first.color && first.color !== 'red' && first.value > 0);
+      } else {
+        legalFirst = Boolean(first && first.color === ballOn);
+      }
+      const pottedReds = potted.filter(function (ball) {
+        return ball.color === 'red';
+      });
+      const pottedColors = potted.filter(function (ball) {
+        return ball.color && ball.color !== 'red';
+      });
+      let foul = Boolean(shot.cuePotted || !first || !legalFirst);
+
+      if (ballOn === 'red' && pottedColors.length > 0) foul = true;
+      if (ballOn === 'color' && pottedReds.length > 0) foul = true;
+      if (ballOn !== 'red' && ballOn !== 'color' && potted.some((ball) => ball.color !== ballOn)) {
+        foul = true;
+      }
+
+      if (pottedReds.length > 0) {
+        this.snooker.redsRemaining = Math.max(
+          0,
+          this.snooker.redsRemaining - pottedReds.length
+        );
+      }
+
+      if (foul) {
+        const foulPoints = this.snookerFoulValue(potted);
+        this.snooker.scores[opponentIndex] += foulPoints;
+        this.snooker.currentBreak = 0;
+        pottedColors.forEach((ball) => this.respotSnookerColor(ball));
+        if (this.cueBall) {
+          this.cueBall.active = false;
+          this.cueBall.vx = 0;
+          this.cueBall.vy = 0;
+          this.cueBall.x = this.spotX.baulk - this.ballRadius * 5.5;
+          this.cueBall.y = (POOL_WORLD.top + POOL_WORLD.bottom) / 2 - this.ballRadius * 4.2;
+        }
+        this.turn = opponent;
+        this.phase = 'ball-in-hand';
+        this.ballInHand = true;
+        this.snooker.ballOn = this.snooker.redsRemaining > 0 ? 'red' : this.nextSnookerColor();
+        this.message =
+          shooter === 'human'
+            ? '犯规，小白获得自由球'
+            : '小白犯规，你获得自由球';
+        return { type: 'shot', foul: true };
+      }
+
+      if (ballOn === 'red') {
+        if (pottedReds.length > 0) {
+          this.scoreSnooker(shooter, pottedReds.length);
+          this.snooker.ballOn = 'color';
+          this.phase = 'aiming';
+          this.message = shooter === 'human' ? '红球进袋，继续打彩球' : '小白打进红球，继续击球';
+        } else {
+          this.snooker.currentBreak = 0;
+          this.switchTurn(false, shooter === 'human' ? '没有进球，轮到小白' : '小白没有进球，轮到你');
+          this.snooker.ballOn = 'red';
+        }
+        return { type: 'shot', foul: false };
+      }
+
+      if (ballOn === 'color') {
+        if (pottedColors.length > 0) {
+          const points = pottedColors.reduce(function (sum, ball) {
+            return sum + (ball.value || 0);
+          }, 0);
+          this.scoreSnooker(shooter, points);
+          pottedColors.forEach((ball) => this.respotSnookerColor(ball));
+          this.snooker.ballOn = this.snooker.redsRemaining > 0 ? 'red' : this.nextSnookerColor();
+          this.phase = 'aiming';
+          this.message = shooter === 'human' ? '彩球进袋，继续击球' : '小白打进彩球，继续击球';
+        } else {
+          this.snooker.currentBreak = 0;
+          pottedColors.forEach((ball) => this.respotSnookerColor(ball));
+          this.switchTurn(false, shooter === 'human' ? '没有进球，轮到小白' : '小白没有进球，轮到你');
+          this.snooker.ballOn = this.snooker.redsRemaining > 0 ? 'red' : this.nextSnookerColor();
+        }
+        return { type: 'shot', foul: false };
+      }
+
+      const currentColor = this.snooker.ballOn;
+      const currentBall = this.snookerColorBall(currentColor);
+      const pottedTarget = pottedColors.find(function (ball) {
+        return ball.color === currentColor;
+      });
+      if (pottedTarget) {
+        this.scoreSnooker(shooter, currentBall ? currentBall.value : 0);
+        const next = this.nextSnookerColor();
+        this.snooker.ballOn = next;
+        this.phase = 'aiming';
+        this.message = shooter === 'human' ? '彩球进袋，继续击球' : '小白打进彩球，继续击球';
+        if (!next) {
+          this.phase = 'over';
+          const humanScore = this.snooker.scores[0];
+          const aiScore = this.snooker.scores[1];
+          this.winner = humanScore > aiScore ? 'human' : aiScore > humanScore ? 'ai' : 'draw';
+          this.message =
+            this.winner === 'draw'
+              ? '黑球落袋，双方同分'
+              : this.winner === 'human'
+                ? '你赢下这一局！'
+                : '小白赢下这一局';
+        }
+      } else {
+        this.snooker.currentBreak = 0;
+        pottedColors.forEach((ball) => this.respotSnookerColor(ball));
+        this.switchTurn(false, shooter === 'human' ? '没有进球，轮到小白' : '小白没有进球，轮到你');
+        this.snooker.ballOn = this.snooker.redsRemaining > 0 ? 'red' : this.nextSnookerColor();
+      }
+      return { type: 'shot', foul: false };
+    }
+
+    resolveShot() {
+      if (!this.shot) return null;
+      const shot = this.shot;
+      let event;
+      if (this.mode === 'eight') {
+        event = this.resolveEightBallShot(shot);
+      } else if (this.mode === 'nine') {
+        event = this.resolveNineBallShot(shot);
+      } else {
+        event = this.resolveSnookerShot(shot);
+      }
+      this.shot = null;
+      this.rollingTime = 0;
+      this.settleTime = 0;
+      this.breakShot = false;
+      if (this.mode === 'snooker' && this.snooker.currentBreak === 0 && this.phase === 'aiming' && this.turn === 'ai') {
+        // The break stays at zero for the next player.
+      }
+      this.lastEvent = event;
+      return event;
+    }
+
+    placeAiCueBall() {
+      if (this.phase !== 'ball-in-hand') return;
+      const r = this.ballRadius;
+      const world = POOL_WORLD;
+      let x;
+      let y;
+      if (this.mode === 'snooker') {
+        x = this.spotX.baulk - this.ballRadius * 5.5;
+        y = (world.top + world.bottom) / 2 - this.ballRadius * 4.2;
+      } else {
+        x = this.headSpot.x;
+        y = this.headSpot.y;
+      }
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        const px = x + (attempt % 6) * r * 2.2;
+        const py = y + Math.floor(attempt / 6) * r * 2.2 - r * 2.2;
+        if (this.canPlaceCueBall(px, py)) {
+          this.placeCueBall(px, py);
+          return;
+        }
+      }
+      this.cueBall.active = true;
+      this.cueBall.x = x;
+      this.cueBall.y = y;
+      this.cueBall.vx = 0;
+      this.cueBall.vy = 0;
+      this.ballInHand = false;
+      this.phase = 'aiming';
+    }
+
+    pathClear(fromX, fromY, toX, toY, ignoreBallIds) {
+      const ignore = ignoreBallIds || [];
+      for (let index = 0; index < this.balls.length; index += 1) {
+        const ball = this.balls[index];
+        if (!ball.active || ignore.indexOf(ball.id) !== -1) continue;
+        if (pointSegmentDistance(ball.x, ball.y, fromX, fromY, toX, toY) < this.ballRadius * 2 - 0.5) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    bestPotShot(targets) {
+      let best = null;
+      const r = this.ballRadius;
+      for (let t = 0; t < targets.length; t += 1) {
+        const target = targets[t];
+        for (let p = 0; p < this.pockets.length; p += 1) {
+          const pocket = this.pockets[p];
+          const tx = pocket.x - target.x;
+          const ty = pocket.y - target.y;
+          const targetDistance = Math.hypot(tx, ty);
+          if (targetDistance < r * 2) continue;
+          const ux = tx / targetDistance;
+          const uy = ty / targetDistance;
+          const ghostX = target.x - ux * r * 2;
+          const ghostY = target.y - uy * r * 2;
+          const cue = this.cueBall;
+          const cueDx = ghostX - cue.x;
+          const cueDy = ghostY - cue.y;
+          const cueDistance = Math.hypot(cueDx, cueDy);
+          if (cueDistance < r * 1.4) continue;
+          if (!this.pathClear(cue.x, cue.y, ghostX, ghostY, [0, target.id])) continue;
+          if (!this.pathClear(target.x, target.y, pocket.x, pocket.y, [target.id])) continue;
+          const approach = Math.atan2(cueDy, cueDx);
+          const targetAngle = Math.atan2(uy, ux);
+          let cut = Math.abs(approach - targetAngle);
+          while (cut > Math.PI) cut = Math.abs(cut - Math.PI * 2);
+          if (cut > 1.24) continue;
+          const score =
+            (1 / (1 + cueDistance / 260)) *
+            (1 / (1 + targetDistance / 340)) *
+            Math.cos(cut) *
+            (1 + (target.value || 1) / 20);
+          if (!best || score > best.score) {
+            best = {
+              score: score,
+              angle: Math.atan2(ghostY - cue.y, ghostX - cue.x),
+              power: clamp(34 + targetDistance / 18 + cueDistance / 28, 32, 82)
+            };
+          }
+        }
+      }
+      return best;
+    }
+
+    getAiShot() {
+      this.placeAiCueBall();
+      if (this.phase !== 'aiming' || this.turn !== 'ai') return null;
+      const targets = this.legalTargets();
+      if (!targets.length) {
+        this.phase = 'over';
+        this.winner = 'human';
+        return null;
+      }
+      const best = this.bestPotShot(targets);
+      const error = {
+        easy: 0.065,
+        normal: 0.026,
+        hard: 0.009
+      }[this.difficulty] || 0.026;
+      if (best) {
+        const angle = best.angle + (this.random() * 2 - 1) * error;
+        const power = clamp(best.power + (this.random() * 2 - 1) * 8, 24, 88);
+        return { angle: angle, power: power };
+      }
+
+      const cue = this.cueBall;
+      let safety = null;
+      const legalIds = targets.map(function (ball) {
+        return ball.id;
+      });
+      for (let index = 0; index < targets.length; index += 1) {
+        const target = targets[index];
+        if (
+          this.pathClear(cue.x, cue.y, target.x, target.y, [0].concat(legalIds))
+        ) {
+          const distance = Math.hypot(target.x - cue.x, target.y - cue.y);
+          if (!safety || distance < safety.distance) {
+            safety = {
+              distance: distance,
+              angle: Math.atan2(target.y - cue.y, target.x - cue.x)
+            };
+          }
+        }
+      }
+      if (safety) {
+        return {
+          angle: safety.angle + (this.random() * 2 - 1) * error,
+          power: clamp(32 + safety.distance / 13 + this.random() * 8, 26, 74)
+        };
+      }
+      const fallback = targets[0];
+      const fallbackDistance = Math.hypot(fallback.x - cue.x, fallback.y - cue.y);
+      return {
+        angle: Math.atan2(fallback.y - cue.y, fallback.x - cue.x) + (this.random() * 2 - 1) * error,
+        power: clamp(36 + fallbackDistance / 11, 34, 86)
+      };
+    }
+
+    getState() {
+      return {
+        mode: this.mode,
+        phase: this.phase,
+        turn: this.turn,
+        winner: this.winner,
+        ballInHand: this.ballInHand,
+        message: this.message,
+        balls: this.balls.map(function (ball) {
+          return {
+            id: ball.id,
+            value: ball.value,
+            color: ball.color,
+            hex: ball.hex,
+            stripe: ball.stripe,
+            number: ball.number,
+            x: ball.x,
+            y: ball.y,
+            active: ball.active
+          };
+        }),
+        groups: this.groups,
+        remaining: {
+          human: this.remainingGroup('human'),
+          ai: this.remainingGroup('ai')
+        },
+        lowest: this.lowestBall() ? this.lowestBall().id : null,
+        snooker: this.mode === 'snooker' ? {
+          redsRemaining: this.snooker.redsRemaining,
+          ballOn: this.snooker.ballOn,
+          scores: this.snooker.scores.slice(),
+          breaks: this.snooker.breaks.slice(),
+          currentBreak: this.snooker.currentBreak
+        } : null
+      };
+    }
+  }
+
+  return {
+    SIZE: SIZE,
+    EMPTY: EMPTY,
+    BLACK: BLACK,
+    WHITE: WHITE,
+    TYPE: TYPE,
+    MINE_LEVELS: MINE_LEVELS,
+    POOL_MODES: POOL_MODES,
+    GuessGame: GuessGame,
+    Game2048: Game2048,
+    Minesweeper: Minesweeper,
+    SlidingPuzzle: SlidingPuzzle,
+    PoolGame: PoolGame,
+    createBoard: createBoard,
+    cloneBoard: cloneBoard,
+    inBounds: inBounds,
+    checkWin: checkWin,
+    isBoardFull: isBoardFull,
+    analyzePoint: analyzePoint,
+    getCandidates: getCandidates,
+    rankMoves: rankMoves,
+    immediateWinningCells: immediateWinningCells,
+    scanThreats: scanThreats,
+    chooseMove: chooseMove
+  };
+});
+
+  

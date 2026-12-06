@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="闲趣应用图标">
+  <defs>
+    <linearGradient id="xiBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0A84FF"/>
+      <stop offset="0.52" stop-color="#2C6BFF"/>
+      <stop offset="1" stop-color="#765CFF"/>
+    </linearGradient>
+    <radialGradient id="xiGlow" cx="0.26" cy="0.16" r="0.78">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.4"/>
+      <stop offset="0.55" stop-color="#ffffff" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="xiWood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F5EAD8"/>
+      <stop offset="0.5" stop-color="#EDDCC2"/>
+      <stop offset="1" stop-color="#DFC6A0"/>
+    </linearGradient>
+    <radialGradient id="whiteStone" cx="0.35" cy="0.28" r="0.8">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.6" stop-color="#F2F2F4"/>
+      <stop offset="1" stop-color="#C9C9D2"/>
+    </radialGradient>
+    <radialGradient id="xiStone" cx="0.35" cy="0.28" r="0.8">
+      <stop offset="0" stop-color="#707077"/>
+      <stop offset="0.3" stop-color="#34343A"/>
+      <stop offset="1" stop-color="#070708"/>
+    </radialGradient>
+    <filter id="xiBoardShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="22" stdDeviation="24" flood-color="#08235C" flood-opacity="0.42"/>
+    </filter>
+    <clipPath id="xiSquircle">
+      <rect x="40" y="40" width="944" height="944" rx="232"/>
+    </clipPath>
+    <clipPath id="xiBoardClip">
+      <rect x="162" y="162" width="700" height="700" rx="150"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#xiSquircle)">
+    <rect x="40" y="40" width="944" height="944" fill="url(#xiBg)"/>
+    <rect x="40" y="40" width="944" height="944" fill="url(#xiGlow)"/>
+
+    <g transform="rotate(-4 512 512)" filter="url(#xiBoardShadow)">
+      <rect x="162" y="162" width="700" height="700" rx="150" fill="url(#xiWood)"/>
+      <g clip-path="url(#xiBoardClip)">
+        <g stroke="#6B4A24" stroke-opacity="0.22" stroke-width="5">
+          <path d="M248 244H776M248 332H776M248 420H776M248 508H776M248 596H776M248 684H776M248 772H776"/>
+          <path d="M244 248V776M332 248V776M420 248V776M508 248V776M596 248V776M684 248V776M772 248V776"/>
+        </g>
+        <g fill="#5B3C18" opacity="0.55">
+          <circle cx="332" cy="332" r="10"/>
+          <circle cx="692" cy="332" r="10"/>
+          <circle cx="512" cy="512" r="10"/>
+          <circle cx="332" cy="692" r="10"/>
+          <circle cx="692" cy="692" r="10"/>
+        </g>
+      </g>
+      <rect x="162" y="162" width="700" height="700" rx="150" fill="none" stroke="#ffffff" stroke-opacity="0.36" stroke-width="3"/>
+    </g>
+
+
+    <path d="M388 390C388 310 450 270 530 270C618 270 675 324 675 407C675 478 634 515 575 555C538 580 526 609 526 644"
+          fill="none" stroke="#1E2846" stroke-width="88" stroke-linecap="round"/>
+    <circle cx="526" cy="744" r="56" fill="url(#xiStone)"/>
+    <circle cx="526" cy="744" r="56" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="5"/>
+    <ellipse cx="507" cy="724" rx="19" ry="13" fill="#ffffff" opacity="0.3" transform="rotate(-28 507 724)"/>
+
+    <rect x="40" y="40" width="944" height="944" rx="232" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="3"/>
+  </g>
+</svg>
+
+

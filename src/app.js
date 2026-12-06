@@ -1,0 +1,4333 @@
+/* 闲趣 · 界面与交互 */
+(function () {
+  'use strict';
+
+  const Core = window.LeisureCore;
+  if (!Core) {
+    console.error('游戏核心加载失败');
+    return;
+  }
+
+  const $ = (selector, root) => (root || document).querySelector(selector);
+  const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
+  const STORAGE = {
+    best: 'leisure.guess.best.v1',
+    sound: 'leisure.guess.sound.v1',
+    wins: 'leisure.gomoku.wins.v1',
+    difficulty: 'leisure.gomoku.difficulty.v1',
+    tilesBest: 'leisure.tiles.best.v1',
+    minesBest: 'leisure.mines.best.v1',
+    minesLevel: 'leisure.mines.level.v1',
+    puzzleBest: 'leisure.puzzle.best.v1',
+    puzzleSize: 'leisure.puzzle.size.v1',
+    readerSettings: 'leisure.reader.settings.v1',
+    poolMode: 'leisure.pool.mode.v1',
+    poolDifficulty: 'leisure.pool.difficulty.v1'
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* 小工具                                                              */
+  /* ------------------------------------------------------------------ */
+
+  function readStorage(key, fallback) {
+    try {
+      const value = window.localStorage.getItem(key);
+      return value === null ? fallback : value;
+    } catch (error) {
+      return fallback;
+    }
+  }
+
+  function writeStorage(key, value) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch (error) {
+      /* 隐私模式或本地文件限制下静默降级 */
+    }
+  }
+
+  function localDateKey() {
+    const date = new Date();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${date.getFullYear()}-${month}-${day}`;
+  }
+
+  function loadBest() {
+    const raw = Number(readStorage(STORAGE.best, ''));
+    return Number.isInteger(raw) && raw > 0 ? raw : null;
+  }
+
+  function loadWinRecord() {
+    try {
+      const parsed = JSON.parse(readStorage(STORAGE.wins, '{}'));
+      if (parsed && parsed.date === localDateKey() && Number.isInteger(parsed.count)) {
+        return { date: parsed.date, count: Math.max(0, parsed.count) };
+      }
+    } catch (error) {
+      /* ignore malformed data */
+    }
+    return { date: localDateKey(), count: 0 };
+  }
+
+  function saveWinRecord(record) {
+    writeStorage(STORAGE.wins, JSON.stringify(record));
+  }
+
+  function readJsonStorage(key, fallback) {
+    try {
+      const raw = readStorage(key, '');
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : fallback;
+    } catch (error) {
+      return fallback;
+    }
+  }
+
+  function formatClock(totalSeconds) {
+    const seconds = Math.max(0, Math.floor(totalSeconds));
+    const minutes = Math.floor(seconds / 60);
+    const rest = seconds % 60;
+    return `${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`;
+  }
+
+  function prefersReducedMotion() {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function formatAttempts(count) {
+    if (count === 1) return '一发入魂，只用了 1 次猜测。';
+    if (count <= 4) return `用了 ${count} 次猜测，直觉很准。`;
+    return `用了 ${count} 次猜测，答案终于出现。`;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 音效（Web Audio，无外部资源）                                       */
+  /* ------------------------------------------------------------------ */
+
+  let soundEnabled = readStorage(STORAGE.sound, 'on') !== 'off';
+  let audioContext = null;
+
+  function ensureAudio() {
+    if (!soundEnabled) return null;
+    if (!audioContext) {
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtor) return null;
+      try {
+        audioContext = new AudioCtor();
+      } catch (error) {
+        return null;
+      }
+    }
+    if (audioContext.state === 'suspended') {
+      audioContext.resume().catch(() => {});
+    }
+    return audioContext;
+  }
+
+  function tone(frequency, options) {
+    if (!soundEnabled) return;
+    const settings = options || {};
+    const context = ensureAudio();
+    if (!context) return;
+
+    const duration = settings.duration || 0.12;
+    const gainValue = settings.gain || 0.02;
+    const delay = settings.delay || 0;
+    const start = context.currentTime + delay;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+
+    oscillator.type = settings.type || 'sine';
+    oscillator.frequency.setValueAtTime(frequency, start);
+    if (settings.slideTo) {
+      oscillator.frequency.exponentialRampToValueAtTime(settings.slideTo, start + duration);
+    }
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(gainValue, start + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(start);
+    oscillator.stop(start + duration + 0.02);
+  }
+
+  const Sound = {
+    click() {
+      tone(660, { duration: 0.045, gain: 0.012, type: 'sine' });
+    },
+    error() {
+      tone(220, { duration: 0.11, gain: 0.018, type: 'triangle', slideTo: 190 });
+    },
+    high() {
+      tone(330, { duration: 0.14, gain: 0.022, type: 'triangle', slideTo: 250 });
+    },
+    low() {
+      tone(470, { duration: 0.14, gain: 0.022, type: 'triangle', slideTo: 610 });
+    },
+    correct() {
+      [523.25, 659.25, 783.99].forEach((frequency, index) => {
+        tone(frequency, { duration: 0.24, gain: 0.02, delay: index * 0.075 });
+      });
+    },
+    win() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((frequency, index) => {
+        tone(frequency, { duration: 0.42, gain: 0.022, delay: index * 0.09 });
+      });
+    },
+    lose() {
+      [392, 329.63, 261.63].forEach((frequency, index) => {
+        tone(frequency, { duration: 0.3, gain: 0.018, type: 'triangle', delay: index * 0.11 });
+      });
+    },
+    stone(player) {
+      tone(player === Core.BLACK ? 270 : 220, {
+        duration: 0.055,
+        gain: 0.012,
+        type: 'triangle'
+      });
+    },
+    tile(merged) {
+      tone(merged ? 590 : 430, {
+        duration: 0.05,
+        gain: 0.008,
+        type: 'sine'
+      });
+    }
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* 全局状态                                                            */
+  /* ------------------------------------------------------------------ */
+
+  let activeGame = 'guess';
+  let guessGame = new Core.GuessGame({ min: 1, max: 100 });
+  let bestScore = loadBest();
+  let winRecord = loadWinRecord();
+  let winTimer = null;
+  let toastTimer = null;
+  let lastFocusedElement = null;
+
+  let tilesGame = null;
+  let tilesBestScore = Number(readStorage(STORAGE.tilesBest, '0')) || 0;
+  let tilesWinAcknowledged = false;
+
+  let minesGame = null;
+  let minesLevel = ['easy', 'normal', 'hard'].includes(readStorage(STORAGE.minesLevel, 'easy'))
+    ? readStorage(STORAGE.minesLevel, 'easy')
+    : 'easy';
+  let minesBest = readJsonStorage(STORAGE.minesBest, {});
+  let minesStartedAt = null;
+  let minesElapsed = 0;
+  let minesClockTimer = null;
+
+  let puzzleGame = null;
+  let puzzleSize = Number(readStorage(STORAGE.puzzleSize, '4')) === 3 ? 3 : 4;
+  let puzzleBest = readJsonStorage(STORAGE.puzzleBest, {});
+  let puzzleStartedAt = null;
+  let puzzleElapsed = 0;
+  let puzzleClockTimer = null;
+
+  let readerBooks = [];
+  let readerDbPromise = null;
+  let readerActiveBook = null;
+  let readerContentData = null;
+  let readerChapterIndex = 0;
+  let readerScrollRatio = 0;
+  let readerSaveTimer = null;
+  let readerSettings = readJsonStorage(STORAGE.readerSettings, {
+    fontSize: 19,
+    lineHeight: 1.9,
+    width: 720,
+    theme: 'paper'
+  });
+
+  let poolMode = readStorage(STORAGE.poolMode, 'eight');
+  if (!['eight', 'nine', 'snooker'].includes(poolMode)) poolMode = 'eight';
+  let poolDifficultyValue = readStorage(STORAGE.poolDifficulty, 'normal');
+  if (!['easy', 'normal', 'hard'].includes(poolDifficultyValue)) poolDifficultyValue = 'normal';
+  let poolGame = null;
+  let poolAimAngle = 0;
+  let poolPointer = { x: 0, y: 0, inside: false };
+  let poolAnimationFrame = null;
+  let poolLastTime = 0;
+  let poolAiTimer = null;
+  let poolActive = false;
+  let poolResizeObserver = null;
+  let poolResultShown = false;
+  let poolAiPreview = false;
+  let poolCharging = false;
+  let poolChargeStart = 0;
+  let poolChargePower = 12;
+  let poolPointerId = null;
+  let poolPowerBeforeCharge = 55;
+  const POOL_CHARGE_MIN = 12;
+  const POOL_CHARGE_FULL_MS = 1150;
+
+  /* ------------------------------------------------------------------ */
+  /* DOM                                                                 */
+  /* ------------------------------------------------------------------ */
+
+  const guessView = $('#guessView');
+  const gomokuView = $('#gomokuView');
+  const stageTitle = $('#stageTitle');
+  const eyebrow = $('#eyebrow');
+  const pageTitle = $('#pageTitle');
+  const pageSubtitle = $('#pageSubtitle');
+  const headerBadge = $('#headerBadge');
+  const headerBadgeText = $('#headerBadgeText');
+
+  const guessForm = $('#guessForm');
+  const guessInput = $('#guessInput');
+  const guessButton = $('#guessButton');
+  const guessOrb = $('#guessOrb');
+  const guessNumber = $('#guessNumber');
+  const guessStatus = $('#guessStatus');
+  const roundNumber = $('#roundNumber');
+  const feedback = $('#feedback');
+  const feedbackIcon = $('#feedbackIcon');
+  const feedbackTitle = $('#feedbackTitle');
+  const feedbackText = $('#feedbackText');
+  const rangeLabel = $('#rangeLabel');
+  const rangeSuffix = $('#rangeSuffix');
+  const rangeFill = $('#rangeFill');
+  const attemptStat = $('#attemptStat');
+  const bestStat = $('#bestStat');
+  const historyList = $('#historyList');
+  const historyCount = $('#historyCount');
+  const winOverlay = $('#winOverlay');
+  const winNumber = $('#winNumber');
+  const winSummary = $('#winSummary');
+  const recordPill = $('#recordPill');
+  const confettiLayer = $('#confettiLayer');
+  const playAgainButton = $('#playAgainButton');
+  const resetGuessButton = $('#resetGuess');
+
+  const soundToggle = $('#soundToggle');
+  const soundLabel = $('#soundLabel');
+
+  const helpButton = $('#helpButton');
+  const helpModal = $('#helpModal');
+  const closeHelpButton = $('#closeHelp');
+  const helpTitle = $('#helpTitle');
+  const helpBody = $('#helpBody');
+
+  const toast = $('#toast');
+  const toastIcon = $('#toastIcon');
+  const toastText = $('#toastText');
+
+  const boardCanvas = $('#gomokuBoard');
+  const boardFrame = $('#boardFrame');
+  const boardStatus = $('#boardStatus');
+  const turnStone = $('#turnStone');
+  const moveBadge = $('#moveBadge');
+  const thinkingChip = $('#thinkingChip');
+  const boardBanner = $('#boardBanner');
+  const bannerSymbol = $('#bannerSymbol');
+  const bannerTitle = $('#bannerTitle');
+  const bannerText = $('#bannerText');
+  const bannerAgain = $('#bannerAgain');
+  const humanRow = $('#humanRow');
+  const aiRow = $('#aiRow');
+  const humanTurnLabel = $('#humanTurnLabel');
+  const aiTurnLabel = $('#aiTurnLabel');
+  const difficultyControl = $('#difficultyControl');
+  const difficultyHint = $('#difficultyHint');
+  const resultBadge = $('#resultBadge');
+  const matchStatus = $('#matchStatus');
+  const moveStat = $('#moveStat');
+  const winStat = $('#winStat');
+  const undoButton = $('#undoGomoku');
+  const restartGomokuButton = $('#restartGomoku');
+
+  const tilesView = $('#tilesView');
+  const minesView = $('#minesView');
+  const puzzleView = $('#puzzleView');
+  const poolView = $('#poolView');
+  const hideButton = $('#hideButton');
+
+  const tilesBoard = $('#tilesBoard');
+  const tilesStatus = $('#tilesStatus');
+  const tilesScoreBadge = $('#tilesScoreBadge');
+  const tilesResult = $('#tilesResult');
+  const tilesStateBadge = $('#tilesStateBadge');
+  const tilesHint = $('#tilesHint');
+  const tilesScoreEl = $('#tilesScore');
+  const tilesBestEl = $('#tilesBest');
+  const tilesMovesEl = $('#tilesMoves');
+  const tilesNewButton = $('#tilesNew');
+
+  const minesBoard = $('#minesBoard');
+  const minesStatus = $('#minesStatus');
+  const minesTimer = $('#minesTimer');
+  const minesResult = $('#minesResult');
+  const minesStateBadge = $('#minesStateBadge');
+  const minesLevelHint = $('#minesLevelHint');
+  const minesDifficulty = $('#minesDifficulty');
+  const minesRemaining = $('#minesRemaining');
+  const minesBestEl = $('#minesBest');
+  const minesNewButton = $('#minesNew');
+
+  const puzzleBoard = $('#puzzleBoard');
+  const puzzleStatus = $('#puzzleStatus');
+  const puzzleTimer = $('#puzzleTimer');
+  const puzzleResult = $('#puzzleResult');
+  const puzzleStateBadge = $('#puzzleStateBadge');
+  const puzzleSizeHint = $('#puzzleSizeHint');
+  const puzzleSizeControl = $('#puzzleSizeControl');
+  const puzzleMovesEl = $('#puzzleMoves');
+  const puzzleBestEl = $('#puzzleBest');
+  const puzzleNewButton = $('#puzzleNew');
+
+  const readerView = $('#readerView');
+  const readerDropzone = $('#readerDropzone');
+  const readerBooksEl = $('#readerBooks');
+  const readerEmpty = $('#readerEmpty');
+  const readerBookCount = $('#readerBookCount');
+  const readerLastBook = $('#readerLastBook');
+  const readerImportButton = $('#readerImportButton');
+  const readerEmptyImport = $('#readerEmptyImport');
+  const readerFileInput = $('#readerFileInput');
+  const readerOverlay = $('#readerOverlay');
+  const readerBack = $('#readerBack');
+  const readerTitle = $('#readerTitle');
+  const readerChapterTitle = $('#readerChapterTitle');
+  const readerTocToggle = $('#readerTocToggle');
+  const readerSettingsToggle = $('#readerSettingsToggle');
+  const readerToc = $('#readerToc');
+  const readerTocClose = $('#readerTocClose');
+  const readerTocList = $('#readerTocList');
+  const readerSettingsPanel = $('#readerSettings');
+  const readerSettingsClose = $('#readerSettingsClose');
+  const readerContentWrap = $('#readerContentWrap');
+  const readerContent = $('#readerContent');
+  const readerFontSize = $('#readerFontSize');
+  const readerFontSizeValue = $('#readerFontSizeValue');
+  const readerLineHeight = $('#readerLineHeight');
+  const readerLineHeightValue = $('#readerLineHeightValue');
+  const readerWidth = $('#readerWidth');
+  const readerWidthValue = $('#readerWidthValue');
+  const readerEncoding = $('#readerEncoding');
+  const readerThemeButtons = $('#readerThemeButtons');
+  const readerReimport = $('#readerReimport');
+  const readerPrev = $('#readerPrev');
+  const readerNext = $('#readerNext');
+  const readerProgressBar = $('#readerProgressBar');
+  const readerProgressText = $('#readerProgressText');
+
+  const poolCanvas = $('#poolCanvas');
+  const poolTableWrap = $('#poolTableWrap');
+  const poolModeControl = $('#poolModeControl');
+  const poolDifficulty = $('#poolDifficulty');
+  const poolNewButton = $('#poolNew');
+  const poolHuman = $('#poolHuman');
+  const poolAi = $('#poolAi');
+  const poolHumanDetail = $('#poolHumanDetail');
+  const poolAiDetail = $('#poolAiDetail');
+  const poolHumanScore = $('#poolHumanScore');
+  const poolAiScore = $('#poolAiScore');
+  const poolThinking = $('#poolThinking');
+  const poolResult = $('#poolResult');
+  const poolStatus = $('#poolStatus');
+  const poolPower = $('#poolPower');
+  const poolPowerValue = $('#poolPowerValue');
+  const poolShootButton = $('#poolShoot');
+  const poolHint = $('#poolHint');
+  const poolCtx = poolCanvas.getContext('2d');
+
+  const ctx = boardCanvas.getContext('2d');
+
+  /* ------------------------------------------------------------------ */
+  /* 通用 UI                                                             */
+  /* ------------------------------------------------------------------ */
+
+  function showToast(message, icon) {
+    toastText.textContent = message;
+    toastIcon.textContent = icon || '✓';
+    toast.classList.remove('is-visible');
+    // 强制重排，让连续出现的提示也能重新播放动画。
+    void toast.offsetWidth;
+    toast.classList.add('is-visible');
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      toast.classList.remove('is-visible');
+    }, 2600);
+  }
+
+  function renderSoundState() {
+    soundToggle.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
+    soundLabel.textContent = soundEnabled ? '已开启' : '已关闭';
+  }
+
+  function updateHeaderBadge() {
+    if (activeGame === 'guess') {
+      headerBadgeText.textContent = bestScore === null ? '等待首次挑战' : `最佳 ${bestScore} 次`;
+    } else if (activeGame === 'gomoku') {
+      headerBadgeText.textContent = `今日 ${winRecord.count} 胜`;
+    } else if (activeGame === 'tiles') {
+      headerBadgeText.textContent = tilesBestScore > 0 ? `最佳 ${tilesBestScore} 分` : '等待首次挑战';
+    } else if (activeGame === 'mines') {
+      const best = minesBest[minesLevel];
+      headerBadgeText.textContent = best ? `最佳 ${formatClock(best)}` : '等待首次挑战';
+    } else if (activeGame === 'puzzle') {
+      const best = puzzleBest[puzzleSize];
+      headerBadgeText.textContent = best ? `最佳 ${best} 步` : '等待首次挑战';
+    } else if (activeGame === 'reader') {
+      headerBadgeText.textContent = readerBooks.length ? `本机 ${readerBooks.length} 本` : '本机书架';
+    } else if (activeGame === 'pool') {
+      headerBadgeText.textContent = '单机 AI 对战';
+    }
+  }
+
+  function setActiveGame(nextGame, options) {
+    const settings = options || {};
+    const meta = {
+      guess: {
+        eyebrow: 'NUMBER GUESSING',
+        title: '猜数字',
+        subtitle: '1 到 100 之间，藏着一个只属于本局的小秘密。',
+        documentTitle: '闲趣 · 猜数字'
+      },
+      gomoku: {
+        eyebrow: 'GOMOKU · FIVE IN A ROW',
+        title: '五子棋',
+        subtitle: '你执黑先行，和「小白」来一局安静的桌面对弈。',
+        documentTitle: '闲趣 · 五子棋'
+      },
+      tiles: {
+        eyebrow: '2048 · SLIDE & MERGE',
+        title: '2048',
+        subtitle: '滑动、合并，在十六个格子里慢慢把数字养大。',
+        documentTitle: '闲趣 · 2048'
+      },
+      mines: {
+        eyebrow: 'MINESWEEPER',
+        title: '扫雷',
+        subtitle: '冷静推理，标出地雷，把整块安全区翻出来。',
+        documentTitle: '闲趣 · 扫雷'
+      },
+      puzzle: {
+        eyebrow: 'SLIDING PUZZLE',
+        title: '数字华容道',
+        subtitle: '移动空格，把打乱的数字重新排回顺序。',
+        documentTitle: '闲趣 · 数字华容道'
+      },
+      pool: {
+        eyebrow: 'BILLIARDS · SOLO',
+        title: '台球',
+        subtitle: '中八、九球、斯诺克，一个人也能打完一局。',
+        documentTitle: '闲趣 · 台球'
+      },
+      reader: {
+        eyebrow: 'LOCAL READER',
+        title: '小说阅读',
+        subtitle: '导入本机 TXT，在书架里留一段安静的阅读时间。',
+        documentTitle: '闲趣 · 小说阅读'
+      }
+    }[nextGame];
+
+    if (!meta) return;
+    const previousGame = activeGame;
+    activeGame = nextGame;
+
+    $$('.nav-item').forEach((item) => {
+      const isActive = item.dataset.game === nextGame;
+      item.classList.toggle('is-active', isActive);
+      item.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
+
+    const views = {
+      guess: guessView,
+      gomoku: gomokuView,
+      tiles: tilesView,
+      mines: minesView,
+      puzzle: puzzleView,
+      pool: poolView,
+      reader: readerView
+    };
+    Object.keys(views).forEach((key) => {
+      const view = views[key];
+      const isActive = key === nextGame;
+      view.hidden = !isActive;
+      view.classList.toggle('is-active', isActive);
+      view.setAttribute('aria-hidden', isActive ? 'false' : 'true');
+    });
+
+    if (nextGame === 'pool') {
+      poolActive = true;
+      window.requestAnimationFrame(() => {
+        resizePoolCanvas();
+        updatePoolUI();
+        startPoolLoop();
+        if (poolGame && poolGame.turn === 'ai' && poolGame.phase !== 'over') {
+          schedulePoolAi();
+        }
+        if (poolGame && poolGame.phase === 'over') showPoolResult();
+      });
+    } else if (previousGame === 'pool') {
+      stopPoolLoop();
+    }
+
+    eyebrow.textContent = meta.eyebrow;
+    pageTitle.textContent = meta.title;
+    pageSubtitle.textContent = meta.subtitle;
+    document.title = meta.documentTitle;
+    try {
+      window.history.replaceState(null, '', `#${nextGame}`);
+    } catch (error) {
+      /* file:// 下部分浏览器不支持，忽略即可 */
+    }
+
+    stageTitle.classList.remove('is-switching');
+    void stageTitle.offsetWidth;
+    stageTitle.classList.add('is-switching');
+
+    updateHeaderBadge();
+
+    if (nextGame === 'gomoku') {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(resizeBoard);
+      });
+    } else if (nextGame === 'guess' && !settings.keepFocus && winOverlay.hidden && !guessGame.finished) {
+      window.setTimeout(() => {
+        guessInput.focus({ preventScroll: true });
+      }, 80);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 猜数字                                                              */
+  /* ------------------------------------------------------------------ */
+
+  const FEEDBACK_ICONS = {
+    neutral: `
+      <svg viewBox="0 0 22 22" fill="none" aria-hidden="true">
+        <path d="M11 4.2v13.6M4.2 11h13.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>`,
+    high: `
+      <svg viewBox="0 0 22 22" fill="none" aria-hidden="true">
+        <path d="M11 5v12M6.4 12.2L11 16.8l4.6-4.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`,
+    low: `
+      <svg viewBox="0 0 22 22" fill="none" aria-hidden="true">
+        <path d="M11 17V5M6.4 9.8L11 5.2l4.6 4.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`,
+    correct: `
+      <svg viewBox="0 0 22 22" fill="none" aria-hidden="true">
+        <path d="M5 11.4l4 4L17.2 6.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`,
+    error: `
+      <svg viewBox="0 0 22 22" fill="none" aria-hidden="true">
+        <path d="M11 5.4v7.1" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+        <circle cx="11" cy="16.6" r="1.05" fill="currentColor"/>
+      </svg>`
+  };
+
+  const HISTORY_ICONS = {
+    high: `<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5v7M3.2 6.8L6 9.6l2.8-2.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    low: `<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 9.5v-7M3.2 5.2L6 2.4l2.8 2.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    correct: `<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 6.2l2.2 2.2L9.5 3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+  };
+
+  const EMPTY_HISTORY = `
+    <div class="empty-state">
+      <span class="empty-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+          <path d="M5 5.5h14v13H5z" opacity=".45"/>
+          <path d="M8 9.5h8M8 13h5"/>
+        </svg>
+      </span>
+      <p>还没有猜测<br><span>第一个数字，会是什么？</span></p>
+    </div>`;
+
+  function setGuessStatus(text, finished) {
+    guessStatus.innerHTML = '<span class="status-dot"></span>' + text;
+    guessStatus.classList.toggle('is-finished', Boolean(finished));
+  }
+
+  function setOrb(value, state) {
+    guessOrb.classList.remove('is-high', 'is-low', 'is-correct', 'is-pop');
+    if (state) guessOrb.classList.add(`is-${state}`);
+    guessNumber.textContent = value === null || value === undefined ? '?' : String(value);
+    guessNumber.classList.toggle('is-question', value === null || value === undefined);
+    if (value !== null && value !== undefined) {
+      void guessOrb.offsetWidth;
+      guessOrb.classList.add('is-pop');
+    }
+  }
+
+  function showFeedback(type, title, text) {
+    feedback.className = `feedback is-${type}`;
+    feedbackIcon.innerHTML = FEEDBACK_ICONS[type] || FEEDBACK_ICONS.neutral;
+    feedbackTitle.textContent = title;
+    feedbackText.textContent = text;
+    if (feedback.animate && !prefersReducedMotion()) {
+      feedback.animate(
+        [
+          { opacity: 0.55, transform: 'translateY(3px)' },
+          { opacity: 1, transform: 'translateY(0)' }
+        ],
+        { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' }
+      );
+    }
+  }
+
+  function updateRangeUI() {
+    const low = guessGame.low;
+    const high = guessGame.high;
+    const span = guessGame.max - guessGame.min + 1;
+    const left = ((low - guessGame.min) / span) * 100;
+    const width = ((high - low + 1) / span) * 100;
+    rangeLabel.textContent = `${low} – ${high}`;
+    rangeSuffix.textContent = `${low} – ${high}`;
+    rangeFill.style.left = `${left}%`;
+    rangeFill.style.width = `${Math.max(0, Math.min(100, width))}%`;
+    if (!guessGame.finished) {
+      guessInput.placeholder = `输入 ${low} – ${high}`;
+    }
+  }
+
+  function updateGuessStats() {
+    const attempts = guessGame.attempts.length;
+    attemptStat.textContent = String(attempts);
+    bestStat.textContent = bestScore === null ? '—' : String(bestScore);
+    if (guessGame.finished) {
+      roundNumber.textContent = String(Math.max(1, attempts));
+    } else {
+      roundNumber.textContent = String(attempts + 1);
+    }
+    historyCount.textContent = String(attempts);
+    updateHeaderBadge();
+  }
+
+  function renderHistory() {
+    const attempts = guessGame.attempts;
+    if (!attempts.length) {
+      historyList.innerHTML = EMPTY_HISTORY;
+      return;
+    }
+
+    const labels = { high: '太大', low: '太小', correct: '命中' };
+    historyList.innerHTML = attempts
+      .slice()
+      .reverse()
+      .map((attempt, index) => {
+        const animationDelay = index < 3 ? `style="animation-delay:${index * 24}ms"` : '';
+        return `
+          <div class="history-item ${attempt.status}" ${animationDelay}>
+            <span class="history-index">${String(attempt.number).padStart(2, '0')}</span>
+            <span class="history-guess"><i class="stone-dot"></i>${attempt.value}</span>
+            <span class="history-tag">${HISTORY_ICONS[attempt.status] || ''}${labels[attempt.status] || ''}</span>
+          </div>`;
+      })
+      .join('');
+    historyList.scrollTop = 0;
+  }
+
+  function triggerFormError() {
+    guessForm.classList.remove('is-error');
+    void guessForm.offsetWidth;
+    guessForm.classList.add('is-error');
+    window.setTimeout(() => guessForm.classList.remove('is-error'), 400);
+  }
+
+  function resetGuessRound(options) {
+    const settings = options || {};
+    window.clearTimeout(winTimer);
+    winTimer = null;
+    guessGame = new Core.GuessGame({ min: 1, max: 100 });
+    guessInput.disabled = false;
+    guessButton.disabled = false;
+    guessInput.value = '';
+    winOverlay.hidden = true;
+    confettiLayer.innerHTML = '';
+    recordPill.classList.remove('is-hidden');
+    setOrb(null, null);
+    showFeedback('neutral', '输入一个数字', '看看你能不能一次猜中。');
+    setGuessStatus('游戏进行中', false);
+    updateRangeUI();
+    updateGuessStats();
+    renderHistory();
+    guessInput.setAttribute('aria-label', '输入 1 到 100 之间的数字');
+
+    if (settings.focus) {
+      window.setTimeout(() => guessInput.focus({ preventScroll: true }), 60);
+    }
+  }
+
+  function handleGuessSubmit(event) {
+    event.preventDefault();
+    if (winTimer || guessGame.finished) return;
+
+    const raw = guessInput.value.trim();
+    if (!raw) {
+      showFeedback('error', '还没有输入', '先写下一个 1 到 100 之间的数字。');
+      triggerFormError();
+      Sound.error();
+      guessInput.focus();
+      return;
+    }
+
+    const result = guessGame.guess(raw);
+    if (!result.ok) {
+      showFeedback('error', '再试一次', result.error);
+      triggerFormError();
+      Sound.error();
+      guessInput.select();
+      return;
+    }
+
+    const value = result.value;
+    setOrb(value, result.status === 'correct' ? 'correct' : result.status);
+    renderHistory();
+    updateGuessStats();
+    updateRangeUI();
+
+    if (result.status === 'high') {
+      showFeedback('high', '太大了', `秘密数字比 ${value} 小，往小一点猜。`);
+      setGuessStatus('范围缩小中', false);
+      Sound.high();
+      guessInput.value = '';
+      guessInput.focus();
+      return;
+    }
+
+    if (result.status === 'low') {
+      showFeedback('low', '太小了', `秘密数字比 ${value} 大，往大一点猜。`);
+      setGuessStatus('范围缩小中', false);
+      Sound.low();
+      guessInput.value = '';
+      guessInput.focus();
+      return;
+    }
+
+    // 猜中：先显示数字，再揭晓结果卡片。
+    guessInput.disabled = true;
+    guessButton.disabled = true;
+    showFeedback('correct', '猜中了！', `答案就是 ${guessGame.secret}。`);
+    setGuessStatus('本局完成', true);
+    Sound.correct();
+
+    winTimer = window.setTimeout(() => {
+      winTimer = null;
+      if (!guessGame.finished) return;
+      completeGuessRound();
+    }, 650);
+  }
+
+  function completeGuessRound() {
+    const attempts = guessGame.attempts.length;
+    const previousBest = bestScore;
+    const isRecord = previousBest === null || attempts < previousBest;
+
+    if (isRecord) {
+      bestScore = attempts;
+      writeStorage(STORAGE.best, String(bestScore));
+    }
+
+    winNumber.textContent = String(guessGame.secret);
+    winSummary.textContent = formatAttempts(attempts);
+
+    if (isRecord) {
+      recordPill.textContent = previousBest === null ? '首个最佳成绩' : '新的最佳成绩';
+      recordPill.classList.remove('is-hidden');
+    } else if (attempts === bestScore) {
+      recordPill.textContent = '追平最佳成绩';
+      recordPill.classList.remove('is-hidden');
+    } else {
+      recordPill.classList.add('is-hidden');
+    }
+
+    updateGuessStats();
+    winOverlay.hidden = false;
+    Sound.win();
+    spawnConfetti();
+
+    window.setTimeout(() => {
+      if (!winOverlay.hidden) winOverlay.focus({ preventScroll: true });
+    }, 320);
+  }
+
+  function spawnConfetti() {
+    if (prefersReducedMotion()) return;
+    const colors = ['#0a84ff', '#7a5cff', '#ff9f0a', '#30b85a', '#ff6b9d', '#5ac8fa'];
+    const pieces = [];
+    for (let index = 0; index < 30; index += 1) {
+      const x = 5 + Math.random() * 90;
+      const width = 4 + Math.random() * 5;
+      const height = 8 + Math.random() * 8;
+      const color = colors[Math.floor(Math.random() * colors.length)];
+      const rotation = Math.round(Math.random() * 180);
+      const duration = 1.5 + Math.random() * 1.1;
+      const delay = Math.random() * 0.35;
+      const drift = -40 + Math.random() * 80;
+      pieces.push(
+        `<i style="--x:${x.toFixed(1)}%;--w:${width.toFixed(1)}px;--h:${height.toFixed(
+          1
+        )}px;--c:${color};--r:${rotation}deg;--t:${duration.toFixed(
+          2
+        )}s;--delay:${delay.toFixed(2)}s;--dx:${drift.toFixed(1)}px"></i>`
+      );
+    }
+    confettiLayer.innerHTML = pieces.join('');
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 五子棋                                                              */
+  /* ------------------------------------------------------------------ */
+
+  const LEVEL_LABELS = {
+    easy: '轻松随意',
+    normal: '攻守平衡',
+    hard: '步步紧逼'
+  };
+
+  const gomoku = {
+    grid: Core.createBoard(),
+    moves: [],
+    turn: Core.BLACK,
+    status: 'playing',
+    lastMove: null,
+    winningLine: null,
+    placing: null,
+    hover: null,
+    difficulty: ['easy', 'normal', 'hard'].includes(readStorage(STORAGE.difficulty, 'normal'))
+      ? readStorage(STORAGE.difficulty, 'normal')
+      : 'normal',
+    aiTimer: null,
+    aiGeneration: 0,
+    rafId: null
+  };
+
+  const geometry = { size: 0, margin: 0, cell: 0, dpr: 1 };
+  let resizeFrame = null;
+
+  function scheduleResize() {
+    if (resizeFrame) return;
+    resizeFrame = window.requestAnimationFrame(() => {
+      resizeFrame = null;
+      resizeBoard();
+    });
+  }
+
+  function resizeBoard() {
+    if (gomokuView.hidden) return;
+    const rect = boardFrame.getBoundingClientRect();
+    const size = Math.floor(rect.width);
+    if (!size) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    boardCanvas.width = Math.round(size * dpr);
+    boardCanvas.height = Math.round(size * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const margin = size * 0.062;
+    geometry.size = size;
+    geometry.margin = margin;
+    geometry.cell = (size - margin * 2) / (Core.SIZE - 1);
+    geometry.dpr = dpr;
+    drawBoard(performance.now());
+  }
+
+  function stonePosition(row, col) {
+    return {
+      x: geometry.margin + col * geometry.cell,
+      y: geometry.margin + row * geometry.cell
+    };
+  }
+
+  function drawBoardTexture(size) {
+    const background = ctx.createLinearGradient(0, 0, size, size);
+    background.addColorStop(0, '#f3e7d3');
+    background.addColorStop(0.48, '#eddcc2');
+    background.addColorStop(1, '#e2cba9');
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, size, size);
+
+    const glow = ctx.createRadialGradient(
+      size * 0.24,
+      size * 0.16,
+      0,
+      size * 0.24,
+      size * 0.16,
+      size * 0.85
+    );
+    glow.addColorStop(0, 'rgba(255,255,255,.5)');
+    glow.addColorStop(0.55, 'rgba(255,255,255,.12)');
+    glow.addColorStop(1, 'rgba(123,78,32,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, size, size);
+
+    ctx.save();
+    for (let index = 0; index < 17; index += 1) {
+      const base = (index / 17) * size + Math.sin(index * 2.1) * 4;
+      ctx.beginPath();
+      for (let x = -10; x <= size + 10; x += 16) {
+        const y = base + Math.sin(x * 0.024 + index * 1.7) * 2.1;
+        if (x === -10) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = `rgba(112, 74, 33, ${0.018 + (index % 3) * 0.006})`;
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    const vignette = ctx.createRadialGradient(
+      size / 2,
+      size / 2,
+      size * 0.3,
+      size / 2,
+      size / 2,
+      size * 0.78
+    );
+    vignette.addColorStop(0, 'rgba(96,57,19,0)');
+    vignette.addColorStop(1, 'rgba(96,57,19,.12)');
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, size, size);
+  }
+
+  function drawGrid() {
+    const { size, margin, cell } = geometry;
+    const end = size - margin;
+
+    for (let index = 0; index < Core.SIZE; index += 1) {
+      const position = margin + cell * index;
+      const isEdge = index === 0 || index === Core.SIZE - 1;
+      ctx.beginPath();
+      ctx.strokeStyle = isEdge ? 'rgba(77, 51, 22, .46)' : 'rgba(82, 57, 28, .34)';
+      ctx.lineWidth = isEdge ? Math.max(1, size * 0.0019) : Math.max(0.72, size * 0.0011);
+      ctx.moveTo(margin, position);
+      ctx.lineTo(end, position);
+      ctx.moveTo(position, margin);
+      ctx.lineTo(position, end);
+      ctx.stroke();
+    }
+
+    const stars = [
+      [3, 3],
+      [3, 11],
+      [7, 7],
+      [11, 3],
+      [11, 11]
+    ];
+    ctx.fillStyle = 'rgba(68, 44, 18, .62)';
+    stars.forEach(([row, col]) => {
+      const point = stonePosition(row, col);
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, Math.max(1.7, cell * 0.1), 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function drawStone(x, y, radius, player, options) {
+    const settings = options || {};
+    const scale = settings.scale === undefined ? 1 : settings.scale;
+    const alpha = settings.alpha === undefined ? 1 : settings.alpha;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    ctx.beginPath();
+    ctx.arc(0, radius * 0.13, radius * 1.01, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(54, 34, 12, .24)';
+    ctx.fill();
+
+    const gradient = ctx.createRadialGradient(
+      -radius * 0.36,
+      -radius * 0.4,
+      radius * 0.06,
+      0,
+      0,
+      radius * 1.08
+    );
+    if (player === Core.BLACK) {
+      gradient.addColorStop(0, '#78787e');
+      gradient.addColorStop(0.28, '#3b3b40');
+      gradient.addColorStop(0.68, '#151518');
+      gradient.addColorStop(1, '#020203');
+    } else {
+      gradient.addColorStop(0, '#ffffff');
+      gradient.addColorStop(0.46, '#f7f7f8');
+      gradient.addColorStop(0.82, '#e1e1e5');
+      gradient.addColorStop(1, '#c9c9d0');
+    }
+
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fillStyle = gradient;
+    ctx.fill();
+
+    ctx.lineWidth = Math.max(0.7, radius * 0.045);
+    ctx.strokeStyle =
+      player === Core.BLACK ? 'rgba(255,255,255,.13)' : 'rgba(44,44,54,.14)';
+    ctx.stroke();
+
+    if (player === Core.BLACK) {
+      const shine = ctx.createRadialGradient(
+        -radius * 0.34,
+        -radius * 0.4,
+        0,
+        -radius * 0.34,
+        -radius * 0.4,
+        radius * 0.55
+      );
+      shine.addColorStop(0, 'rgba(255,255,255,.2)');
+      shine.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = shine;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (settings.last) {
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(1.8, radius * 0.24), 0, Math.PI * 2);
+      ctx.fillStyle =
+        player === Core.BLACK ? 'rgba(255,255,255,.64)' : 'rgba(24,24,30,.4)';
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function drawWinningGlowLine() {
+    const line = gomoku.winningLine;
+    if (!line || line.length < 2) return;
+    const start = stonePosition(line[0][0], line[0][1]);
+    const end = stonePosition(line[line.length - 1][0], line[line.length - 1][1]);
+    const { cell } = geometry;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.lineTo(end.x, end.y);
+    ctx.strokeStyle = 'rgba(10, 132, 255, .72)';
+    ctx.lineWidth = Math.max(2, cell * 0.09);
+    ctx.lineCap = 'round';
+    ctx.shadowColor = 'rgba(10, 132, 255, .52)';
+    ctx.shadowBlur = cell * 0.46;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawWinningRings() {
+    const line = gomoku.winningLine;
+    if (!line) return;
+    const { cell } = geometry;
+
+    ctx.save();
+    line.forEach(([row, col]) => {
+      const point = stonePosition(row, col);
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, cell * 0.475, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(0, 113, 227, .72)';
+      ctx.lineWidth = Math.max(1.2, cell * 0.045);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  function drawBoard(now) {
+    const { size, cell } = geometry;
+    if (!size) return;
+
+    ctx.clearRect(0, 0, size, size);
+    drawBoardTexture(size);
+    drawGrid();
+
+    const canPreview =
+      gomoku.status === 'playing' && gomoku.turn === Core.BLACK && gomoku.hover;
+    if (canPreview) {
+      const point = stonePosition(gomoku.hover.row, gomoku.hover.col);
+      drawStone(point.x, point.y, cell * 0.43, Core.BLACK, { alpha: 0.2, scale: 0.96 });
+    }
+
+    if (gomoku.winningLine) drawWinningGlowLine();
+
+    for (let row = 0; row < Core.SIZE; row += 1) {
+      for (let col = 0; col < Core.SIZE; col += 1) {
+        const player = gomoku.grid[row][col];
+        if (!player) continue;
+        const point = stonePosition(row, col);
+        let scale = 1;
+
+        if (
+          gomoku.placing &&
+          gomoku.placing.row === row &&
+          gomoku.placing.col === col
+        ) {
+          const progress = Math.min(1, Math.max(0, (now - gomoku.placing.start) / 175));
+          const overshoot = 1 + 2.2 * Math.pow(progress - 1, 3) + 1.2 * Math.pow(progress - 1, 2);
+          scale = 0.2 + 0.8 * (progress < 1 ? Math.min(1.06, overshoot) : 1);
+        }
+
+        const isLast =
+          gomoku.lastMove && gomoku.lastMove.row === row && gomoku.lastMove.col === col;
+        drawStone(point.x, point.y, cell * 0.43, player, { scale, last: isLast });
+      }
+    }
+
+    drawWinningRings();
+  }
+
+  function scheduleBoardDraw() {
+    if (gomoku.rafId) return;
+    gomoku.rafId = window.requestAnimationFrame((now) => {
+      gomoku.rafId = null;
+      drawBoard(now);
+      if (gomoku.placing && now - gomoku.placing.start < 210) {
+        scheduleBoardDraw();
+      } else if (gomoku.placing) {
+        gomoku.placing = null;
+        drawBoard(now);
+      }
+    });
+  }
+
+  function cellFromPointer(event) {
+    if (!geometry.size) return null;
+    const rect = boardCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const x = ((event.clientX - rect.left) / rect.width) * geometry.size;
+    const y = ((event.clientY - rect.top) / rect.height) * geometry.size;
+    const col = Math.round((x - geometry.margin) / geometry.cell);
+    const row = Math.round((y - geometry.margin) / geometry.cell);
+
+    if (!Core.inBounds(row, col)) return null;
+    const point = stonePosition(row, col);
+    const tolerance = geometry.cell * 0.52;
+    if (Math.abs(point.x - x) > tolerance || Math.abs(point.y - y) > tolerance) {
+      return null;
+    }
+    return { row, col };
+  }
+
+  function updateBoardCursor(cell) {
+    const playable =
+      Boolean(cell) && gomoku.status === 'playing' && gomoku.turn === Core.BLACK;
+    boardCanvas.style.cursor = playable ? 'pointer' : 'default';
+  }
+
+  function updateGomokuUI() {
+    const status = gomoku.status;
+    const finished = status === 'won' || status === 'lost' || status === 'draw';
+    const thinking = status === 'thinking';
+
+    if (winRecord.date !== localDateKey()) {
+      winRecord = { date: localDateKey(), count: 0 };
+    }
+
+    thinkingChip.hidden = !thinking;
+    boardFrame.classList.toggle('is-waiting', status !== 'playing');
+    boardFrame.classList.toggle('is-over', finished);
+    boardCanvas.style.cursor =
+      status === 'playing' && gomoku.turn === Core.BLACK ? 'pointer' : 'default';
+
+    if (status === 'playing') {
+      boardStatus.textContent = '你的回合';
+    } else if (thinking) {
+      boardStatus.textContent = '小白思考中';
+    } else if (status === 'won') {
+      boardStatus.textContent = '你赢了';
+    } else if (status === 'lost') {
+      boardStatus.textContent = '小白胜';
+    } else {
+      boardStatus.textContent = '和棋';
+    }
+
+    turnStone.className = `mini-stone ${
+      thinking || status === 'lost' ? 'white' : 'black'
+    }`;
+
+    moveBadge.textContent = finished
+      ? `共 ${gomoku.moves.length} 手`
+      : `第 ${gomoku.moves.length + 1} 手`;
+
+    humanRow.classList.toggle(
+      'is-active',
+      status === 'playing' && gomoku.turn === Core.BLACK
+    );
+    aiRow.classList.toggle('is-active', thinking);
+
+    if (status === 'won') {
+      humanTurnLabel.textContent = '获胜';
+      aiTurnLabel.textContent = '—';
+    } else if (status === 'lost') {
+      humanTurnLabel.textContent = '—';
+      aiTurnLabel.textContent = '获胜';
+    } else if (status === 'draw') {
+      humanTurnLabel.textContent = '和棋';
+      aiTurnLabel.textContent = '和棋';
+    } else if (thinking) {
+      humanTurnLabel.textContent = '等待';
+      aiTurnLabel.textContent = '思考中';
+    } else {
+      humanTurnLabel.textContent = '落子中';
+      aiTurnLabel.textContent = '等待';
+    }
+
+    const resultText = {
+      playing: '进行中',
+      thinking: '进行中',
+      won: '你赢了',
+      lost: '小白胜',
+      draw: '和棋'
+    }[status];
+    resultBadge.textContent = resultText;
+    resultBadge.className = 'result-badge';
+    if (status === 'won') resultBadge.classList.add('is-win');
+    if (status === 'lost') resultBadge.classList.add('is-loss');
+    if (status === 'draw') resultBadge.classList.add('is-draw');
+
+    const statusText = {
+      playing: '轮到你落子，执黑先行。',
+      thinking: '小白正在观察棋路，思考下一步。',
+      won: '你连成五子，拿下了这一局。',
+      lost: '小白连成五子，这局它赢了。',
+      draw: '棋盘已满，双方势均力敌。'
+    }[status];
+    matchStatus.textContent = statusText;
+
+    moveStat.textContent = String(gomoku.moves.length);
+    winStat.textContent = String(winRecord.count);
+
+    undoButton.disabled =
+      status !== 'playing' || gomoku.turn !== Core.BLACK || gomoku.moves.length < 2;
+    restartGomokuButton.disabled = false;
+
+    $$('#difficultyControl button').forEach((button) => {
+      const isActive = button.dataset.level === gomoku.difficulty;
+      button.classList.toggle('is-active', isActive);
+      button.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
+    difficultyHint.textContent = LEVEL_LABELS[gomoku.difficulty];
+
+    if (!finished) boardBanner.hidden = true;
+    updateHeaderBadge();
+  }
+
+  function recordGomokuWin() {
+    if (winRecord.date !== localDateKey()) {
+      winRecord = { date: localDateKey(), count: 0 };
+    }
+    winRecord.count += 1;
+    saveWinRecord(winRecord);
+  }
+
+  function finishGomokuGame() {
+    const status = gomoku.status;
+    if (status === 'won') {
+      boardBanner.className = 'board-banner';
+      bannerSymbol.textContent = '✦';
+      bannerTitle.textContent = '五子连珠';
+      bannerText.textContent = '你赢下了这一局';
+      recordGomokuWin();
+      Sound.win();
+    } else if (status === 'lost') {
+      boardBanner.className = 'board-banner is-loss';
+      bannerSymbol.textContent = '○';
+      bannerTitle.textContent = '小白胜出';
+      bannerText.textContent = '调整思路，再来一局';
+      Sound.lose();
+    } else {
+      boardBanner.className = 'board-banner is-draw';
+      bannerSymbol.textContent = '=';
+      bannerTitle.textContent = '势均力敌';
+      bannerText.textContent = '棋盘已满，和棋';
+      Sound.correct();
+    }
+    boardBanner.hidden = false;
+    updateGomokuUI();
+  }
+
+  function commitMove(row, col, player) {
+    gomoku.grid[row][col] = player;
+    gomoku.moves.push({ row, col, player });
+    gomoku.lastMove = { row, col };
+    gomoku.hover = null;
+    gomoku.placing = { row, col, player, start: performance.now() };
+    Sound.stone(player);
+
+    const win = Core.checkWin(gomoku.grid, row, col, player);
+    let ended = false;
+
+    if (win) {
+      gomoku.status = player === Core.BLACK ? 'won' : 'lost';
+      gomoku.winningLine = win.line;
+      ended = true;
+    } else if (Core.isBoardFull(gomoku.grid)) {
+      gomoku.status = 'draw';
+      gomoku.winningLine = null;
+      ended = true;
+    } else {
+      gomoku.turn = player === Core.BLACK ? Core.WHITE : Core.BLACK;
+      gomoku.status = 'playing';
+    }
+
+    if (ended) {
+      finishGomokuGame();
+    } else {
+      updateGomokuUI();
+    }
+    scheduleBoardDraw();
+    updateBoardCursor(null);
+    return ended;
+  }
+
+  function scheduleAIMove() {
+    window.clearTimeout(gomoku.aiTimer);
+    gomoku.aiGeneration += 1;
+    const generation = gomoku.aiGeneration;
+    const delay = 420 + Math.random() * 280;
+
+    gomoku.aiTimer = window.setTimeout(() => {
+      gomoku.aiTimer = null;
+      if (generation !== gomoku.aiGeneration || gomoku.status !== 'thinking') return;
+
+      const move = Core.chooseMove(gomoku.grid, Core.WHITE, gomoku.difficulty);
+      if (!move) {
+        gomoku.status = 'draw';
+        gomoku.winningLine = null;
+        finishGomokuGame();
+        return;
+      }
+      commitMove(move.row, move.col, Core.WHITE);
+      updateBoardCursor(null);
+      if (gomoku.status === 'playing') {
+        scheduleBoardDraw();
+      }
+    }, delay);
+  }
+
+  function handleBoardClick(event) {
+    if (gomoku.status !== 'playing' || gomoku.turn !== Core.BLACK) return;
+    const cell = cellFromPointer(event);
+    if (!cell || gomoku.grid[cell.row][cell.col] !== Core.EMPTY) return;
+
+    gomoku.turn = Core.BLACK;
+    const ended = commitMove(cell.row, cell.col, Core.BLACK);
+    if (ended) return;
+
+    gomoku.status = 'thinking';
+    updateGomokuUI();
+    updateBoardCursor(null);
+    scheduleAIMove();
+  }
+
+  function handleBoardMove(event) {
+    if (gomoku.status !== 'playing' || gomoku.turn !== Core.BLACK) {
+      if (gomoku.hover) {
+        gomoku.hover = null;
+        scheduleBoardDraw();
+      }
+      updateBoardCursor(null);
+      return;
+    }
+
+    const cell = cellFromPointer(event);
+    const playable = cell && gomoku.grid[cell.row][cell.col] === Core.EMPTY;
+    updateBoardCursor(playable ? cell : null);
+    const nextHover = playable ? { row: cell.row, col: cell.col } : null;
+    const changed =
+      (!gomoku.hover && nextHover) ||
+      (gomoku.hover && !nextHover) ||
+      (gomoku.hover && nextHover && (gomoku.hover.row !== nextHover.row || gomoku.hover.col !== nextHover.col));
+
+    if (changed) {
+      gomoku.hover = nextHover;
+      scheduleBoardDraw();
+    }
+  }
+
+  function handleBoardLeave() {
+    if (gomoku.hover) {
+      gomoku.hover = null;
+      scheduleBoardDraw();
+    }
+    updateBoardCursor(null);
+  }
+
+  function resetGomoku(options) {
+    const settings = options || {};
+    window.clearTimeout(gomoku.aiTimer);
+    gomoku.aiTimer = null;
+    gomoku.aiGeneration += 1;
+    gomoku.grid = Core.createBoard();
+    gomoku.moves = [];
+    gomoku.turn = Core.BLACK;
+    gomoku.status = 'playing';
+    gomoku.lastMove = null;
+    gomoku.winningLine = null;
+    gomoku.placing = null;
+    gomoku.hover = null;
+    boardBanner.hidden = true;
+    boardBanner.className = 'board-banner';
+    updateGomokuUI();
+    scheduleBoardDraw();
+
+    if (settings.announce) {
+      showToast('新对局开始，你执黑先行');
+    }
+  }
+
+  function undoGomoku() {
+    if (undoButton.disabled) return;
+    window.clearTimeout(gomoku.aiTimer);
+    gomoku.aiTimer = null;
+    gomoku.aiGeneration += 1;
+
+    for (let step = 0; step < 2 && gomoku.moves.length > 0; step += 1) {
+      const move = gomoku.moves.pop();
+      gomoku.grid[move.row][move.col] = Core.EMPTY;
+    }
+
+    gomoku.status = 'playing';
+    gomoku.turn = Core.BLACK;
+    gomoku.winningLine = null;
+    gomoku.placing = null;
+    gomoku.hover = null;
+    gomoku.lastMove = gomoku.moves.length
+      ? { row: gomoku.moves[gomoku.moves.length - 1].row, col: gomoku.moves[gomoku.moves.length - 1].col }
+      : null;
+    boardBanner.hidden = true;
+    updateGomokuUI();
+    scheduleBoardDraw();
+    showToast('已悔棋，轮到你重新落子');
+    Sound.click();
+  }
+
+  function changeDifficulty(level) {
+    if (!LEVEL_LABELS[level] || level === gomoku.difficulty) return;
+    gomoku.difficulty = level;
+    writeStorage(STORAGE.difficulty, level);
+    updateGomokuUI();
+    resetGomoku();
+    showToast(`难度切换为「${LEVEL_LABELS[level]}」，新对局开始`);
+    Sound.click();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 2048 / 扫雷 / 数字华容道                                            */
+  /* ------------------------------------------------------------------ */
+
+  const TILE_SIZE = 4;
+  const MINE_ICON = `
+    <span class="cell-icon" aria-hidden="true">
+      <svg viewBox="0 0 20 20" fill="none">
+        <circle cx="10" cy="10" r="4.15" fill="currentColor"/>
+        <path d="M10 1.9v3M10 15.1v3M1.9 10h3M15.1 10h3M4.4 4.4l2.1 2.1M13.5 13.5l2.1 2.1M15.6 4.4l-2.1 2.1M6.5 13.5l-2.1 2.1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+      </svg>
+    </span>`;
+  const FLAG_ICON = `
+    <span class="cell-icon" aria-hidden="true">
+      <svg viewBox="0 0 20 20" fill="none">
+        <path d="M6.2 3.2v13.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M7 4.1h7.2l-1.9 3 1.9 3H7z" fill="currentColor"/>
+      </svg>
+    </span>`;
+
+  function hideMiniResult(element) {
+    if (!element) return;
+    element.hidden = true;
+    element.innerHTML = '';
+  }
+
+  function showMiniResult(element, options) {
+    if (!element) return;
+    const kind = options.kind || 'win';
+    const icon = options.icon || (kind === 'win' ? '✓' : kind === 'lose' ? '×' : '✦');
+    element.hidden = false;
+    element.className = `mini-result is-${kind}`;
+    element.innerHTML = `
+      <span class="mini-result-icon" aria-hidden="true">${icon}</span>
+      <span class="mini-result-copy">
+        <strong></strong>
+        <small></small>
+      </span>
+      <span class="mini-result-actions">
+        <button class="mini-result-secondary" type="button" hidden></button>
+        <button class="mini-result-button" type="button"></button>
+      </span>`;
+    element.querySelector('.mini-result-copy strong').textContent = options.title || '';
+    element.querySelector('.mini-result-copy small').textContent = options.text || '';
+    const primary = element.querySelector('.mini-result-button');
+    primary.textContent = options.primaryLabel || '再来一局';
+    primary.addEventListener('click', options.onPrimary || (() => {}));
+    const secondary = element.querySelector('.mini-result-secondary');
+    if (options.secondaryLabel) {
+      secondary.hidden = false;
+      secondary.textContent = options.secondaryLabel;
+      secondary.addEventListener('click', options.onSecondary || (() => {}));
+    }
+  }
+
+  /* 2048 ------------------------------------------------------------------ */
+
+  function tilesTileClass(value) {
+    if (value > 2048) return 'tile-super';
+    return `tile-${value}`;
+  }
+
+  function tilesDigitClass(value) {
+    const length = String(value).length;
+    if (length >= 4) return 'len-4';
+    if (length === 3) return 'len-3';
+    return '';
+  }
+
+  function renderTiles(spawn) {
+    if (!tilesGame) return;
+    const spawnIndex = spawn ? spawn.row * TILE_SIZE + spawn.col : -1;
+    const cells = [];
+    for (let row = 0; row < TILE_SIZE; row += 1) {
+      for (let col = 0; col < TILE_SIZE; col += 1) {
+        const value = tilesGame.board[row][col];
+        const index = row * TILE_SIZE + col;
+        let tile = '';
+        if (value > 0) {
+          const isNew = index === spawnIndex ? ' is-new' : '';
+          tile = `<div class="tile ${tilesTileClass(value)} ${tilesDigitClass(value)}${isNew}">${value}</div>`;
+        }
+        cells.push(`<div class="tile-cell">${tile}</div>`);
+      }
+    }
+    tilesBoard.innerHTML = cells.join('');
+  }
+
+  function updateTilesUI() {
+    if (!tilesGame) return;
+    tilesScoreEl.textContent = String(tilesGame.score);
+    tilesMovesEl.textContent = String(tilesGame.moves);
+    tilesBestEl.textContent = String(tilesBestScore);
+    tilesScoreBadge.innerHTML = `得分 <b>${tilesGame.score}</b>`;
+
+    if (tilesGame.over) {
+      tilesStatus.textContent = '本局结束';
+      tilesStateBadge.textContent = '本局结束';
+      tilesStateBadge.className = 'result-badge is-loss';
+      tilesHint.textContent = '棋盘已经满了，再来一局吧。';
+    } else if (tilesGame.won && !tilesWinAcknowledged) {
+      tilesStatus.textContent = '2048 达成';
+      tilesStateBadge.textContent = '已达成';
+      tilesStateBadge.className = 'result-badge is-win';
+      tilesHint.textContent = '已经拼出 2048，可以继续挑战更高分。';
+    } else {
+      tilesStatus.textContent = '继续挑战';
+      tilesStateBadge.textContent = '进行中';
+      tilesStateBadge.className = 'result-badge';
+      tilesHint.textContent = '把相同数字合并，朝 2048 前进。';
+    }
+    updateHeaderBadge();
+  }
+
+  function bumpTilesScore() {
+    tilesScoreEl.classList.remove('is-bumped');
+    void tilesScoreEl.offsetWidth;
+    tilesScoreEl.classList.add('is-bumped');
+    window.setTimeout(() => tilesScoreEl.classList.remove('is-bumped'), 320);
+  }
+
+  function nudgeTilesBoard() {
+    tilesBoard.classList.remove('is-blocked');
+    void tilesBoard.offsetWidth;
+    tilesBoard.classList.add('is-blocked');
+    window.setTimeout(() => tilesBoard.classList.remove('is-blocked'), 260);
+  }
+
+  function resetTilesRound(announce) {
+    if (!tilesGame) return;
+    hideMiniResult(tilesResult);
+    tilesGame.reset();
+    tilesWinAcknowledged = false;
+    renderTiles();
+    updateTilesUI();
+    if (announce) showToast('新一局开始，滑动合并吧');
+  }
+
+  function showTilesWin() {
+    showMiniResult(tilesResult, {
+      kind: 'win',
+      icon: '✓',
+      title: '2048 达成！',
+      text: `本局得分 ${tilesGame.score}`,
+      primaryLabel: '新一局',
+      onPrimary: () => resetTilesRound(true),
+      secondaryLabel: '继续玩',
+      onSecondary: () => {
+        tilesWinAcknowledged = true;
+        if (tilesGame.over) {
+          showTilesOver();
+        } else {
+          hideMiniResult(tilesResult);
+          updateTilesUI();
+        }
+      }
+    });
+    Sound.win();
+    updateTilesUI();
+  }
+
+  function showTilesOver() {
+    showMiniResult(tilesResult, {
+      kind: 'lose',
+      icon: '×',
+      title: '没有可移动的方块了',
+      text: `本局得分 ${tilesGame.score}`,
+      primaryLabel: '再来一局',
+      onPrimary: () => resetTilesRound(true)
+    });
+    Sound.lose();
+    updateTilesUI();
+  }
+
+  function moveTiles(direction) {
+    if (!tilesGame || activeGame !== 'tiles') return;
+    if (!tilesResult.hidden && !tilesWinAcknowledged) return;
+    if (tilesGame.over) return;
+    const result = tilesGame.move(direction);
+    if (!result.moved) {
+      nudgeTilesBoard();
+      return;
+    }
+
+    if (tilesGame.score > tilesBestScore) {
+      tilesBestScore = tilesGame.score;
+      writeStorage(STORAGE.tilesBest, String(tilesBestScore));
+    }
+    renderTiles(result.spawn);
+    updateTilesUI();
+    if (result.gained > 0) {
+      bumpTilesScore();
+      Sound.tile(true);
+    } else {
+      Sound.tile(false);
+    }
+
+    if (result.won && !tilesWinAcknowledged) {
+      showTilesWin();
+    } else if (result.over) {
+      showTilesOver();
+    }
+  }
+
+  /* 扫雷 ------------------------------------------------------------------ */
+
+  function renderMines() {
+    if (!minesGame) return;
+    minesBoard.style.setProperty('--cols', String(minesGame.cols));
+    minesBoard.classList.toggle('is-dense', minesGame.cols >= 16);
+    const cells = [];
+    for (let row = 0; row < minesGame.rows; row += 1) {
+      for (let col = 0; col < minesGame.cols; col += 1) {
+        const index = row * minesGame.cols + col;
+        const isMine = minesGame.mines[row][col];
+        const isRevealed = minesGame.revealed[row][col];
+        const isFlagged = minesGame.flags[row][col];
+        const classes = ['mine-cell'];
+        let content = '';
+        let label = `第 ${row + 1} 行第 ${col + 1} 列`;
+
+        if (isRevealed) {
+          classes.push('revealed');
+          const count = minesGame.adjacentMines(row, col);
+          if (count > 0) {
+            classes.push(`n${count}`);
+            content = String(count);
+            label += `，周围有 ${count} 颗雷`;
+          } else {
+            label += '，安全';
+          }
+        } else if (minesGame.over) {
+          classes.push('revealed');
+          if (isMine) {
+            classes.push('mine');
+            content = MINE_ICON;
+            label += '，地雷';
+          } else if (isFlagged) {
+            classes.push('wrong');
+            content = FLAG_ICON;
+            label += '，插错旗';
+          }
+          if (minesGame.exploded && minesGame.exploded[0] === row && minesGame.exploded[1] === col) {
+            classes.push('exploded');
+            content = MINE_ICON;
+          }
+        } else if (isFlagged) {
+          classes.push('flagged');
+          content = FLAG_ICON;
+          label += '，已插旗';
+        }
+
+        cells.push(
+          `<button class="${classes.join(' ')}" type="button" data-index="${index}" aria-label="${label}">${content}</button>`
+        );
+      }
+    }
+    minesBoard.innerHTML = cells.join('');
+  }
+
+  function updateMinesUI() {
+    if (!minesGame) return;
+    const best = minesBest[minesLevel];
+    minesTimer.textContent = formatClock(minesElapsed);
+    minesRemaining.textContent = String(Math.max(0, minesGame.mineCount - minesGame.flagCount));
+    minesBestEl.textContent = typeof best === 'number' ? formatClock(best) : '—';
+    minesLevelHint.textContent = `${minesGame.rows} × ${minesGame.cols} · ${minesGame.mineCount} 雷`;
+
+    if (minesGame.over && minesGame.won) {
+      minesStatus.textContent = '排雷完成';
+      minesStateBadge.textContent = '你赢了';
+      minesStateBadge.className = 'result-badge is-win';
+    } else if (minesGame.over) {
+      minesStatus.textContent = '踩到地雷了';
+      minesStateBadge.textContent = '踩雷了';
+      minesStateBadge.className = 'result-badge is-loss';
+    } else if (minesGame.started) {
+      minesStatus.textContent = '排雷中';
+      minesStateBadge.textContent = '进行中';
+      minesStateBadge.className = 'result-badge';
+    } else {
+      minesStatus.textContent = '等待第一格';
+      minesStateBadge.textContent = '等待开始';
+      minesStateBadge.className = 'result-badge';
+    }
+
+    $$('#minesDifficulty button').forEach((button) => {
+      const isActive = button.dataset.level === minesLevel;
+      button.classList.toggle('is-active', isActive);
+      button.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
+    updateHeaderBadge();
+  }
+
+  function startMinesClock() {
+    if (minesClockTimer) return;
+    minesStartedAt = Date.now();
+    minesElapsed = 0;
+    minesTimer.textContent = '00:00';
+    minesClockTimer = window.setInterval(() => {
+      if (minesStartedAt === null) return;
+      const seconds = Math.floor((Date.now() - minesStartedAt) / 1000);
+      if (seconds !== minesElapsed) {
+        minesElapsed = seconds;
+        minesTimer.textContent = formatClock(minesElapsed);
+      }
+    }, 250);
+  }
+
+  function stopMinesClock() {
+    if (minesStartedAt !== null) {
+      minesElapsed = Math.floor((Date.now() - minesStartedAt) / 1000);
+      minesStartedAt = null;
+    }
+    if (minesClockTimer) {
+      window.clearInterval(minesClockTimer);
+      minesClockTimer = null;
+    }
+    if (minesTimer) minesTimer.textContent = formatClock(minesElapsed);
+  }
+
+  function resetMinesRound(announce) {
+    if (!minesGame) return;
+    stopMinesClock();
+    minesElapsed = 0;
+    hideMiniResult(minesResult);
+    minesGame.reset();
+    minesTimer.textContent = '00:00';
+    renderMines();
+    updateMinesUI();
+    if (announce) showToast(`新一局开始：${Core.MINE_LEVELS[minesLevel].label}模式`);
+  }
+
+  function finishMines(won) {
+    stopMinesClock();
+    let record = false;
+    if (won) {
+      const previous = minesBest[minesLevel];
+      record = typeof previous !== 'number' || minesElapsed < previous;
+      if (record) {
+        minesBest[minesLevel] = minesElapsed;
+        writeStorage(STORAGE.minesBest, JSON.stringify(minesBest));
+      }
+      Sound.win();
+    } else {
+      Sound.lose();
+    }
+    renderMines();
+    updateMinesUI();
+    showMiniResult(minesResult, {
+      kind: won ? 'win' : 'lose',
+      icon: won ? '✓' : '×',
+      title: won ? '排雷完成' : '踩到地雷了',
+      text: won ? `用时 ${formatClock(minesElapsed)}${record ? ' · 新纪录' : ''}` : '这局先到这里，再来一次。',
+      primaryLabel: '再来一局',
+      onPrimary: () => resetMinesRound(true)
+    });
+  }
+
+  function handleMinesReveal(index) {
+    if (!minesGame || minesGame.over) return;
+    const row = Math.floor(index / minesGame.cols);
+    const col = index % minesGame.cols;
+    if (minesGame.revealed[row][col]) {
+      const chord = minesGame.chord(row, col);
+      if (chord.ok) {
+        Sound.click();
+        if (chord.status === 'lost') {
+          finishMines(false);
+          return;
+        }
+        if (chord.status === 'won') {
+          finishMines(true);
+          return;
+        }
+        renderMines();
+        updateMinesUI();
+      }
+      return;
+    }
+
+    const result = minesGame.reveal(row, col);
+    if (!result.ok) return;
+    if (minesGame.started && minesStartedAt === null && !minesGame.over) startMinesClock();
+    Sound.click();
+    if (result.status === 'lost') {
+      finishMines(false);
+      return;
+    }
+    if (result.status === 'won') {
+      finishMines(true);
+      return;
+    }
+    renderMines();
+    updateMinesUI();
+  }
+
+  function toggleMinesFlag(index) {
+    if (!minesGame || minesGame.over) return;
+    const row = Math.floor(index / minesGame.cols);
+    const col = index % minesGame.cols;
+    const result = minesGame.toggleFlag(row, col);
+    if (!result.ok) {
+      if (result.limit) showToast('旗子已经用完了');
+      return;
+    }
+    Sound.click();
+    renderMines();
+    updateMinesUI();
+  }
+
+  function changeMinesLevel(level) {
+    if (!Core.MINE_LEVELS[level] || level === minesLevel) return;
+    minesLevel = level;
+    writeStorage(STORAGE.minesLevel, level);
+    minesGame = new Core.Minesweeper({ level });
+    resetMinesRound(false);
+    showToast(`扫雷难度：${Core.MINE_LEVELS[level].label}`);
+    Sound.click();
+  }
+
+  /* 数字华容道 ------------------------------------------------------------ */
+
+  function renderPuzzle() {
+    if (!puzzleGame) return;
+    const size = puzzleGame.size;
+    puzzleBoard.className = `puzzle-board size-${size}`;
+    puzzleBoard.style.setProperty('--size', String(size));
+    const cells = [];
+    for (let index = 0; index < puzzleGame.tiles.length; index += 1) {
+      const value = puzzleGame.tiles[index];
+      if (value === 0) {
+        cells.push('<div class="puzzle-blank" aria-hidden="true"></div>');
+      } else {
+        const placed = value === index + 1 ? ' is-placed' : '';
+        cells.push(
+          `<button class="puzzle-tile${placed}" type="button" data-index="${index}" aria-label="数字 ${value}">${value}</button>`
+        );
+      }
+    }
+    puzzleBoard.innerHTML = cells.join('');
+  }
+
+  function updatePuzzleUI() {
+    if (!puzzleGame) return;
+    const best = puzzleBest[puzzleSize];
+    puzzleMovesEl.textContent = String(puzzleGame.moves);
+    puzzleBestEl.textContent = typeof best === 'number' ? String(best) : '—';
+    puzzleSizeHint.textContent = `${puzzleSize} × ${puzzleSize} · ${puzzleSize * puzzleSize - 1} 数字`;
+    puzzleTimer.textContent = formatClock(puzzleElapsed);
+
+    if (puzzleGame.solved) {
+      puzzleStatus.textContent = '完成';
+      puzzleStateBadge.textContent = '已完成';
+      puzzleStateBadge.className = 'result-badge is-win';
+    } else if (puzzleGame.started) {
+      puzzleStatus.textContent = '滑动中';
+      puzzleStateBadge.textContent = '进行中';
+      puzzleStateBadge.className = 'result-badge';
+    } else {
+      puzzleStatus.textContent = '准备开始';
+      puzzleStateBadge.textContent = '进行中';
+      puzzleStateBadge.className = 'result-badge';
+    }
+
+    $$('#puzzleSizeControl button').forEach((button) => {
+      const isActive = Number(button.dataset.size) === puzzleSize;
+      button.classList.toggle('is-active', isActive);
+      button.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
+    updateHeaderBadge();
+  }
+
+  function startPuzzleClock() {
+    if (puzzleClockTimer) return;
+    puzzleStartedAt = Date.now();
+    puzzleElapsed = 0;
+    puzzleTimer.textContent = '00:00';
+    puzzleClockTimer = window.setInterval(() => {
+      if (puzzleStartedAt === null) return;
+      const seconds = Math.floor((Date.now() - puzzleStartedAt) / 1000);
+      if (seconds !== puzzleElapsed) {
+        puzzleElapsed = seconds;
+        puzzleTimer.textContent = formatClock(puzzleElapsed);
+      }
+    }, 250);
+  }
+
+  function stopPuzzleClock() {
+    if (puzzleStartedAt !== null) {
+      puzzleElapsed = Math.floor((Date.now() - puzzleStartedAt) / 1000);
+      puzzleStartedAt = null;
+    }
+    if (puzzleClockTimer) {
+      window.clearInterval(puzzleClockTimer);
+      puzzleClockTimer = null;
+    }
+    if (puzzleTimer) puzzleTimer.textContent = formatClock(puzzleElapsed);
+  }
+
+  function resetPuzzleRound(announce) {
+    if (!puzzleGame) return;
+    stopPuzzleClock();
+    puzzleElapsed = 0;
+    hideMiniResult(puzzleResult);
+    puzzleGame.reset();
+    puzzleTimer.textContent = '00:00';
+    renderPuzzle();
+    updatePuzzleUI();
+    if (announce) showToast('已经重新打乱，开始滑动吧');
+  }
+
+  function finishPuzzle() {
+    stopPuzzleClock();
+    const previous = puzzleBest[puzzleSize];
+    const record = typeof previous !== 'number' || puzzleGame.moves < previous;
+    if (record) {
+      puzzleBest[puzzleSize] = puzzleGame.moves;
+      writeStorage(STORAGE.puzzleBest, JSON.stringify(puzzleBest));
+    }
+    Sound.win();
+    renderPuzzle();
+    updatePuzzleUI();
+    showMiniResult(puzzleResult, {
+      kind: 'win',
+      icon: '✓',
+      title: '数字全部归位',
+      text: `${puzzleGame.moves} 步 · ${formatClock(puzzleElapsed)}${record ? ' · 新纪录' : ''}`,
+      primaryLabel: '再来一局',
+      onPrimary: () => resetPuzzleRound(true)
+    });
+  }
+
+  function movePuzzleTile(index) {
+    if (!puzzleGame || puzzleGame.solved) return;
+    const wasStarted = puzzleGame.started;
+    const result = puzzleGame.moveTile(index);
+    if (!result.moved) return;
+    if (!wasStarted) startPuzzleClock();
+    Sound.tile(false);
+    renderPuzzle();
+    updatePuzzleUI();
+    if (result.solved) finishPuzzle();
+  }
+
+  function movePuzzleBlank(direction) {
+    if (!puzzleGame || puzzleGame.solved) return;
+    const wasStarted = puzzleGame.started;
+    const result = puzzleGame.moveBlank(direction);
+    if (!result.moved) return;
+    if (!wasStarted) startPuzzleClock();
+    Sound.tile(false);
+    renderPuzzle();
+    updatePuzzleUI();
+    if (result.solved) finishPuzzle();
+  }
+
+  function changePuzzleSize(size) {
+    if (![3, 4].includes(size) || size === puzzleSize) return;
+    puzzleSize = size;
+    writeStorage(STORAGE.puzzleSize, String(size));
+    puzzleGame = new Core.SlidingPuzzle({ size });
+    resetPuzzleRound(false);
+    showToast(`棋盘切换为 ${size} × ${size}`);
+    Sound.click();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 小说阅读                                                            */
+  /* ------------------------------------------------------------------ */
+
+  const READER_DB_NAME = 'leisure-reader';
+  const READER_DB_VERSION = 1;
+
+  function openReaderDb() {
+    if (readerDbPromise) return readerDbPromise;
+    readerDbPromise = new Promise((resolve, reject) => {
+      if (!('indexedDB' in window)) {
+        reject(new Error('当前环境不支持本地书架存储。'));
+        return;
+      }
+      const request = window.indexedDB.open(READER_DB_NAME, READER_DB_VERSION);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains('books')) {
+          db.createObjectStore('books', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('contents')) {
+          db.createObjectStore('contents', { keyPath: 'id' });
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('书架打开失败。'));
+    });
+    return readerDbPromise;
+  }
+
+  function readerDbRequest(storeName, mode, operation) {
+    return openReaderDb().then(
+      (db) =>
+        new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, mode);
+          const store = tx.objectStore(storeName);
+          let request;
+          try {
+            request = operation(store);
+          } catch (error) {
+            reject(error);
+            return;
+          }
+          tx.onabort = () => reject(tx.error || new Error('书架操作被中止。'));
+          if (request) {
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          } else {
+            tx.oncomplete = () => resolve();
+          }
+        })
+    );
+  }
+
+  function getAllReaderBooks() {
+    return readerDbRequest('books', 'readonly', (store) => store.getAll()).then((books) =>
+      Array.isArray(books) ? books : []
+    );
+  }
+
+  function getReaderContent(id) {
+    return readerDbRequest('contents', 'readonly', (store) => store.get(id));
+  }
+
+  function putReaderMeta(meta) {
+    return readerDbRequest('books', 'readwrite', (store) => store.put(meta));
+  }
+
+  function putReaderBook(meta, content) {
+    return openReaderDb().then(
+      (db) =>
+        new Promise((resolve, reject) => {
+          const tx = db.transaction(['books', 'contents'], 'readwrite');
+          tx.objectStore('books').put(meta);
+          tx.objectStore('contents').put(content);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error || new Error('写入书架失败。'));
+          tx.onabort = () => reject(tx.error || new Error('写入书架被中止。'));
+        })
+    );
+  }
+
+  function removeReaderBook(id) {
+    return openReaderDb().then(
+      (db) =>
+        new Promise((resolve, reject) => {
+          const tx = db.transaction(['books', 'contents'], 'readwrite');
+          tx.objectStore('books').delete(id);
+          tx.objectStore('contents').delete(id);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error || new Error('删除书籍失败。'));
+          tx.onabort = () => reject(tx.error || new Error('删除书籍被中止。'));
+        })
+    );
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatFileSize(bytes) {
+    if (!bytes) return '0 KB';
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  }
+
+  function readerBookPalette(id) {
+    const palettes = [
+      ['#6f8cff', '#253575'],
+      ['#f0a45d', '#8d3e27'],
+      ['#55c6a8', '#126554'],
+      ['#b394ff', '#4d358f'],
+      ['#f08fa9', '#7a294d'],
+      ['#7bb9e8', '#214f79'],
+      ['#c2a46a', '#5d4524'],
+      ['#8ebc77', '#36572f']
+    ];
+    let hash = 0;
+    const value = String(id);
+    for (let index = 0; index < value.length; index += 1) {
+      hash = (hash * 31 + value.charCodeAt(index)) >>> 0;
+    }
+    return palettes[hash % palettes.length];
+  }
+
+  function normalizeReaderText(text) {
+    return String(text || '')
+      .replace(/^\uFEFF/, '')
+      .replace(/\r\n?/g, '\n');
+  }
+
+  function decodeReaderBuffer(buffer, forcedEncoding) {
+    const bytes = new Uint8Array(buffer);
+    if (!bytes.length) {
+      return { text: '', encoding: 'utf-8' };
+    }
+
+    if (!forcedEncoding || forcedEncoding === 'auto') {
+      if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+        return {
+          text: new TextDecoder('utf-8').decode(buffer),
+          encoding: 'utf-8'
+        };
+      }
+      if (bytes[0] === 0xff && bytes[1] === 0xfe) {
+        return {
+          text: new TextDecoder('utf-16le').decode(buffer),
+          encoding: 'utf-16le'
+        };
+      }
+      if (bytes[0] === 0xfe && bytes[1] === 0xff) {
+        return {
+          text: new TextDecoder('utf-16be').decode(buffer),
+          encoding: 'utf-16be'
+        };
+      }
+
+      try {
+        const utf8 = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+        if (utf8.indexOf('\uFFFD') === -1) {
+          return { text: utf8, encoding: 'utf-8' };
+        }
+      } catch (error) {
+        /* Try the next encoding. */
+      }
+
+      try {
+        return {
+          text: new TextDecoder('gb18030').decode(buffer),
+          encoding: 'gb18030'
+        };
+      } catch (error) {
+        return {
+          text: new TextDecoder('utf-8').decode(buffer),
+          encoding: 'utf-8'
+        };
+      }
+    }
+
+    try {
+      return {
+        text: new TextDecoder(forcedEncoding).decode(buffer),
+        encoding: forcedEncoding
+      };
+    } catch (error) {
+      return decodeReaderBuffer(buffer, 'auto');
+    }
+  }
+
+  function looksLikeChapterTitle(line) {
+    const value = line.trim();
+    if (!value || value.length > 44) return false;
+    return /^(?:第\s*[〇零一二三四五六七八九十百千万两0-9]+\s*[章节回卷部篇集](?:\s*[：:·.、—-]?\s*.*)?|序章(?:\s*.*)?|楔子(?:\s*.*)?|前言(?:\s*.*)?|引子(?:\s*.*)?|后记(?:\s*.*)?|尾声(?:\s*.*)?|番外(?:\s*.*)?|Chapter\s+\d+(?:\s*.*)?)$/i.test(
+      value
+    );
+  }
+
+  function parseReaderChapters(text) {
+    const lines = text.split('\n');
+    const chapters = [];
+    let offset = 0;
+    for (let index = 0; index < lines.length; index += 1) {
+      const line = lines[index];
+      if (looksLikeChapterTitle(line)) {
+        chapters.push({ title: line.trim(), start: offset });
+      }
+      offset += line.length + 1;
+    }
+
+    if (chapters.length >= 2) {
+      if (chapters[0].start > 0 && text.slice(0, chapters[0].start).trim()) {
+        chapters.unshift({ title: '开始', start: 0 });
+      }
+      for (let index = 0; index < chapters.length; index += 1) {
+        chapters[index].end = index + 1 < chapters.length ? chapters[index + 1].start : text.length;
+      }
+      return chapters;
+    }
+
+    if (chapters.length === 1 && chapters[0].start > 0 && text.slice(0, chapters[0].start).trim()) {
+      const first = chapters[0];
+      chapters.unshift({ title: '开始', start: 0, end: first.start });
+      first.end = text.length;
+      return chapters;
+    }
+
+    if (chapters.length === 1 && text.length < 50000) {
+      chapters[0].end = text.length;
+      return chapters;
+    }
+
+    const chunks = [];
+    const chunkSize = 12000;
+    let cursor = 0;
+    let number = 1;
+    while (cursor < text.length) {
+      let end = Math.min(text.length, cursor + chunkSize);
+      if (end < text.length) {
+        const newline = text.indexOf('\n', end);
+        if (newline !== -1 && newline - end < 1800) end = newline + 1;
+      }
+      chunks.push({
+        title: chapters.length === 1 && number === 1 ? chapters[0].title : `第 ${number} 节`,
+        start: cursor,
+        end
+      });
+      cursor = end;
+      number += 1;
+    }
+    return chunks.length ? chunks : [{ title: '全文', start: 0, end: text.length }];
+  }
+
+  function makeReaderMeta(file, text, encoding, chapters) {
+    const now = Date.now();
+    const id = `${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    return {
+      id,
+      title: file.name.replace(/\.txt$/i, '') || '未命名书籍',
+      fileName: file.name,
+      size: file.size,
+      createdAt: now,
+      lastReadAt: now,
+      chapterCount: chapters.length,
+      encoding,
+      progress: { chapterIndex: 0, scrollRatio: 0, percent: 0 }
+    };
+  }
+
+  async function importReaderFile(file) {
+    if (!file) return null;
+    const isText = /\.txt$/i.test(file.name) || file.type === 'text/plain';
+    if (!isText) {
+      showToast('目前只支持 TXT 文档');
+      return null;
+    }
+    if (file.size > 80 * 1024 * 1024) {
+      showToast('文件太大了，请选择 80 MB 以内的 TXT');
+      return null;
+    }
+
+    readerImportButton.disabled = true;
+    readerEmptyImport.disabled = true;
+    showToast('正在导入 TXT…');
+    try {
+      const buffer = await file.arrayBuffer();
+      const decoded = decodeReaderBuffer(buffer, 'auto');
+      const text = normalizeReaderText(decoded.text);
+      if (!text.trim()) {
+        showToast('这个文件没有可读取的文字');
+        return null;
+      }
+      const chapters = parseReaderChapters(text);
+      const meta = makeReaderMeta(file, text, decoded.encoding, chapters);
+      const content = {
+        id: meta.id,
+        text,
+        raw: buffer,
+        chapters,
+        encoding: decoded.encoding
+      };
+      await putReaderBook(meta, content);
+      readerBooks.push(meta);
+      readerBooks.sort((a, b) => (b.lastReadAt || 0) - (a.lastReadAt || 0));
+      renderReaderShelf();
+      showToast(`《${meta.title}》已加入书架`);
+      return meta;
+    } catch (error) {
+      console.error(error);
+      showToast('导入失败，请换一个 TXT 试试');
+      return null;
+    } finally {
+      readerImportButton.disabled = false;
+      readerEmptyImport.disabled = false;
+      readerFileInput.value = '';
+    }
+  }
+
+  async function importReaderFiles(fileList) {
+    const files = Array.from(fileList || []).filter((file) => file);
+    if (!files.length) return;
+    let lastBook = null;
+    for (let index = 0; index < files.length; index += 1) {
+      const book = await importReaderFile(files[index]);
+      if (book) lastBook = book;
+    }
+    if (files.length === 1 && lastBook) {
+      await openReaderBook(lastBook.id);
+    }
+  }
+
+  function renderReaderShelf() {
+    const books = readerBooks.slice().sort((a, b) => (b.lastReadAt || 0) - (a.lastReadAt || 0));
+    readerBookCount.textContent = String(books.length);
+    readerLastBook.textContent = books.length ? books[0].title : '—';
+
+    if (!books.length) {
+      readerBooksEl.innerHTML = '';
+      readerBooksEl.hidden = true;
+      readerEmpty.hidden = false;
+      updateHeaderBadge();
+      return;
+    }
+
+    readerEmpty.hidden = true;
+    readerBooksEl.hidden = false;
+    readerBooksEl.innerHTML = books
+      .map((book) => {
+        const palette = readerBookPalette(book.id);
+        const progress = book.progress || {};
+        const percent = Math.max(0, Math.min(100, Math.round(progress.percent || 0)));
+        return `
+          <article class="reader-book" data-book-id="${escapeHtml(book.id)}" role="button" tabindex="0" aria-label="打开《${escapeHtml(book.title)}》">
+            <button class="reader-book-delete" type="button" data-delete-book="${escapeHtml(book.id)}" aria-label="删除《${escapeHtml(book.title)}》">×</button>
+            <div class="reader-book-cover" style="--cover-a:${palette[0]};--cover-b:${palette[1]}">
+              <strong>${escapeHtml(book.title)}</strong>
+              <small>TXT · ${formatFileSize(book.size)}</small>
+            </div>
+            <div class="reader-book-meta">
+              <strong>${escapeHtml(book.title)}</strong>
+              <small>第 ${Math.min((progress.chapterIndex || 0) + 1, book.chapterCount || 1)} / ${book.chapterCount || 1} 章 · ${percent}%</small>
+              <div class="reader-book-progress"><i style="width:${percent}%"></i></div>
+            </div>
+          </article>`;
+      })
+      .join('');
+    updateHeaderBadge();
+  }
+
+  function updateReaderPanelState() {
+    if (!readerActiveBook || !readerContentData) return;
+    const chapters = readerContentData.chapters || [];
+    const total = Math.max(1, chapters.length);
+    const percent = Math.min(100, Math.round(((readerChapterIndex + readerScrollRatio) / total) * 100));
+    readerProgressBar.style.width = `${percent}%`;
+    readerProgressText.textContent = `第 ${readerChapterIndex + 1} / ${total} 章 · ${percent}%`;
+    readerPrev.disabled = readerChapterIndex <= 0;
+    readerNext.disabled = readerChapterIndex >= total - 1;
+    readerTocList.querySelectorAll('.reader-toc-item').forEach((button) => {
+      button.classList.toggle('is-active', Number(button.dataset.chapterIndex) === readerChapterIndex);
+    });
+  }
+
+  function renderReaderToc() {
+    if (!readerContentData) return;
+    const chapters = readerContentData.chapters || [];
+    readerTocList.innerHTML = chapters
+      .map(
+        (chapter, index) =>
+          `<button type="button" class="reader-toc-item" data-chapter-index="${index}">${escapeHtml(chapter.title)}</button>`
+      )
+      .join('');
+    updateReaderPanelState();
+  }
+
+  function applyReaderSettings() {
+    const settings = readerSettings || {};
+    const fontSize = Number(settings.fontSize) || 19;
+    const lineHeight = Number(settings.lineHeight) || 1.9;
+    const width = Number(settings.width) || 720;
+    const theme = ['paper', 'white', 'dark'].includes(settings.theme) ? settings.theme : 'paper';
+    readerOverlay.classList.remove('theme-paper', 'theme-white', 'theme-dark');
+    readerOverlay.classList.add(`theme-${theme}`);
+    readerOverlay.style.setProperty('--reader-font-size', `${fontSize}px`);
+    readerOverlay.style.setProperty('--reader-line-height', String(lineHeight));
+    readerOverlay.style.setProperty('--reader-width', `${width}px`);
+    readerFontSize.value = String(fontSize);
+    readerLineHeight.value = String(lineHeight);
+    readerWidth.value = String(width);
+    readerFontSizeValue.textContent = String(fontSize);
+    readerLineHeightValue.textContent = String(lineHeight);
+    readerWidthValue.textContent = String(width);
+    readerThemeButtons.querySelectorAll('button').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.theme === theme);
+    });
+  }
+
+  function saveReaderSettings() {
+    writeStorage(STORAGE.readerSettings, JSON.stringify(readerSettings));
+  }
+
+  function updateReaderProgressFromScroll() {
+    if (!readerActiveBook || !readerContentData) return;
+    const maxScroll = Math.max(1, readerContentWrap.scrollHeight - readerContentWrap.clientHeight);
+    readerScrollRatio = Math.max(0, Math.min(1, readerContentWrap.scrollTop / maxScroll));
+    updateReaderPanelState();
+    scheduleReaderProgressSave();
+  }
+
+  function updateReaderProgressMeta() {
+    if (!readerActiveBook || !readerContentData) return;
+    const total = Math.max(1, readerContentData.chapters.length);
+    const percent = Math.min(
+      100,
+      Math.round(((readerChapterIndex + readerScrollRatio) / total) * 100)
+    );
+    readerActiveBook.progress = {
+      chapterIndex: readerChapterIndex,
+      scrollRatio: readerScrollRatio,
+      percent
+    };
+    readerActiveBook.lastReadAt = Date.now();
+  }
+
+  function scheduleReaderProgressSave() {
+    if (!readerActiveBook) return;
+    updateReaderProgressMeta();
+    window.clearTimeout(readerSaveTimer);
+    readerSaveTimer = window.setTimeout(() => {
+      if (!readerActiveBook) return;
+      putReaderMeta(readerActiveBook).catch(() => {});
+    }, 800);
+  }
+
+  async function saveReaderProgressNow() {
+    if (!readerActiveBook) return;
+    window.clearTimeout(readerSaveTimer);
+    readerSaveTimer = null;
+    updateReaderProgressMeta();
+    try {
+      await putReaderMeta(readerActiveBook);
+    } catch (error) {
+      /* Progress saving is best effort. */
+    }
+  }
+
+  function renderReaderChapter(index, ratio) {
+    if (!readerActiveBook || !readerContentData) return;
+    const chapters = readerContentData.chapters || [];
+    if (!chapters.length) return;
+    readerChapterIndex = Math.max(0, Math.min(chapters.length - 1, index));
+    const chapter = chapters[readerChapterIndex];
+    let chapterText = readerContentData.text.slice(chapter.start, chapter.end).replace(/^\n+/, '');
+    const firstLine = chapterText.split('\n', 1)[0].trim();
+    if (firstLine && firstLine === chapter.title.trim()) {
+      const firstNewline = chapterText.indexOf('\n');
+      chapterText = firstNewline === -1 ? '' : chapterText.slice(firstNewline + 1).replace(/^\n+/, '');
+    }
+    readerContent.innerHTML = '';
+    const heading = document.createElement('h2');
+    heading.className = 'reader-chapter-heading';
+    heading.textContent = chapter.title;
+    const body = document.createElement('div');
+    body.className = 'reader-text';
+    body.textContent = chapterText;
+    readerContent.appendChild(heading);
+    readerContent.appendChild(body);
+    readerTitle.textContent = readerActiveBook.title;
+    readerChapterTitle.textContent = chapter.title;
+    readerPrev.disabled = readerChapterIndex <= 0;
+    readerNext.disabled = readerChapterIndex >= chapters.length - 1;
+
+    window.requestAnimationFrame(() => {
+      const maxScroll = Math.max(0, readerContentWrap.scrollHeight - readerContentWrap.clientHeight);
+      readerContentWrap.scrollTop = maxScroll * Math.max(0, Math.min(1, ratio || 0));
+      updateReaderProgressFromScroll();
+    });
+  }
+
+  async function openReaderBook(id) {
+    const meta = readerBooks.find((book) => book.id === id);
+    if (!meta) return;
+    try {
+      const content = await getReaderContent(id);
+      if (!content || !content.chapters || !content.chapters.length) {
+        showToast('书籍内容读取失败，请重新导入');
+        return;
+      }
+      readerActiveBook = meta;
+      readerContentData = content;
+      readerChapterIndex = Math.max(
+        0,
+        Math.min(content.chapters.length - 1, (meta.progress && meta.progress.chapterIndex) || 0)
+      );
+      readerScrollRatio = Math.max(
+        0,
+        Math.min(1, (meta.progress && meta.progress.scrollRatio) || 0)
+      );
+      readerEncoding.value = ['auto', 'utf-8', 'gb18030', 'utf-16le', 'utf-16be'].includes(
+        meta.encoding
+      )
+        ? meta.encoding
+        : 'auto';
+      applyReaderSettings();
+      renderReaderToc();
+      renderReaderChapter(readerChapterIndex, readerScrollRatio);
+      readerOverlay.hidden = false;
+      readerToc.hidden = true;
+      readerContentWrap.classList.remove('is-toc-open');
+      readerSettingsPanel.hidden = true;
+      meta.lastReadAt = Date.now();
+      putReaderMeta(meta).catch(() => {});
+    } catch (error) {
+      console.error(error);
+      showToast('打开书籍失败');
+    }
+  }
+
+  async function closeReader() {
+    await saveReaderProgressNow();
+    readerOverlay.hidden = true;
+    readerActiveBook = null;
+    readerContentData = null;
+    readerToc.hidden = true;
+    readerContentWrap.classList.remove('is-toc-open');
+    readerSettingsPanel.hidden = true;
+    renderReaderShelf();
+  }
+
+  function goReaderChapter(delta) {
+    if (!readerActiveBook || !readerContentData) return;
+    const next = readerChapterIndex + delta;
+    if (next < 0 || next >= readerContentData.chapters.length) return;
+    saveReaderProgressNow();
+    readerScrollRatio = 0;
+    renderReaderChapter(next, 0);
+  }
+
+  async function reparseReaderEncoding() {
+    if (!readerActiveBook || !readerContentData || !readerContentData.raw) {
+      showToast('没有可重新解析的原始文件');
+      return;
+    }
+    const encoding = readerEncoding.value;
+    try {
+      const decoded = decodeReaderBuffer(readerContentData.raw, encoding);
+      const text = normalizeReaderText(decoded.text);
+      const chapters = parseReaderChapters(text);
+      readerContentData.text = text;
+      readerContentData.chapters = chapters;
+      readerContentData.encoding = decoded.encoding;
+      readerActiveBook.chapterCount = chapters.length;
+      readerActiveBook.encoding = decoded.encoding;
+      readerChapterIndex = Math.min(readerChapterIndex, chapters.length - 1);
+      readerScrollRatio = 0;
+      await putReaderBook(readerActiveBook, readerContentData);
+      renderReaderToc();
+      renderReaderChapter(readerChapterIndex, 0);
+      showToast(`已按 ${decoded.encoding} 重新解析`);
+    } catch (error) {
+      showToast('重新解析失败，请换一个编码试试');
+    }
+  }
+
+  async function deleteReaderBook(id) {
+    const book = readerBooks.find((item) => item.id === id);
+    if (!book) return;
+    if (!window.confirm(`从书架删除《${book.title}》？`)) return;
+    try {
+      await removeReaderBook(id);
+      readerBooks = readerBooks.filter((item) => item.id !== id);
+      renderReaderShelf();
+      showToast('已从书架删除');
+    } catch (error) {
+      showToast('删除失败');
+    }
+  }
+
+  async function loadReaderBooks() {
+    try {
+      readerBooks = await getAllReaderBooks();
+      readerBooks.sort((a, b) => (b.lastReadAt || 0) - (a.lastReadAt || 0));
+      renderReaderShelf();
+    } catch (error) {
+      console.error(error);
+      showToast('本地书架暂时不可用');
+    }
+  }
+
+  function initializeReaderSettings() {
+    readerSettings.fontSize = Math.max(15, Math.min(26, Number(readerSettings.fontSize) || 19));
+    readerSettings.lineHeight = Math.max(
+      1.5,
+      Math.min(2.4, Number(readerSettings.lineHeight) || 1.9)
+    );
+    readerSettings.width = Math.max(540, Math.min(900, Number(readerSettings.width) || 720));
+    if (!['paper', 'white', 'dark'].includes(readerSettings.theme)) {
+      readerSettings.theme = 'paper';
+    }
+    applyReaderSettings();
+  }
+
+  function handleReaderKeyboard(event) {
+    if (!readerOverlay || readerOverlay.hidden) return;
+    const target = event.target;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) {
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeReader();
+      return;
+    }
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      goReaderChapter(-1);
+      return;
+    }
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      goReaderChapter(1);
+      return;
+    }
+    if (event.key === 'PageDown' || event.key === ' ') {
+      event.preventDefault();
+      readerContentWrap.scrollBy({ top: readerContentWrap.clientHeight * 0.82, behavior: 'smooth' });
+      return;
+    }
+    if (event.key === 'PageUp') {
+      event.preventDefault();
+      readerContentWrap.scrollBy({ top: -readerContentWrap.clientHeight * 0.82, behavior: 'smooth' });
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 台球                                                                */
+  /* ------------------------------------------------------------------ */
+
+  function poolGroupLabel(group) {
+    if (group === 'solids') return '全色球';
+    if (group === 'stripes') return '花色球';
+    return '待分组';
+  }
+
+  function clearPoolAiTimer() {
+    if (poolAiTimer) {
+      window.clearTimeout(poolAiTimer);
+      poolAiTimer = null;
+    }
+  }
+
+  function poolDefaultAngle() {
+    return poolMode === 'snooker' ? 0.02 : 0;
+  }
+
+  function resetPoolGame() {
+    clearPoolAiTimer();
+    cancelPoolCharge();
+    poolGame = new Core.PoolGame(poolMode, {
+      difficulty: poolDifficultyValue,
+      random: Math.random
+    });
+    poolAimAngle = poolDefaultAngle();
+    poolAiPreview = false;
+    poolResultShown = false;
+    hideMiniResult(poolResult);
+    updatePoolUI();
+    if (poolActive) {
+      window.requestAnimationFrame(() => {
+        resizePoolCanvas();
+        startPoolLoop();
+        if (poolGame.turn === 'ai') schedulePoolAi();
+      });
+    }
+  }
+
+  function initializePool() {
+    poolCanvas.width = 2000;
+    poolCanvas.height = 1040;
+    poolCtx.setTransform(2, 0, 0, 2, 0, 0);
+    poolGame = new Core.PoolGame(poolMode, {
+      difficulty: poolDifficultyValue,
+      random: Math.random
+    });
+    poolAimAngle = poolDefaultAngle();
+    if (window.ResizeObserver) {
+      poolResizeObserver = new ResizeObserver(() => {
+        if (poolActive) resizePoolCanvas();
+      });
+      poolResizeObserver.observe(poolTableWrap);
+    }
+    updatePoolUI();
+  }
+
+  function resizePoolCanvas() {
+    if (!poolGame || poolView.hidden) return;
+    const rect = poolTableWrap.getBoundingClientRect();
+    const maxWidth = Math.max(320, rect.width - 2);
+    const maxHeight = Math.max(170, rect.height - 2);
+    const scale = Math.min(maxWidth / 1000, maxHeight / 520);
+    const width = Math.max(320, Math.floor(1000 * scale));
+    const height = Math.max(166, Math.floor(520 * scale));
+    poolCanvas.style.width = `${width}px`;
+    poolCanvas.style.height = `${height}px`;
+    poolCtx.setTransform(2, 0, 0, 2, 0, 0);
+    drawPool();
+  }
+
+  function startPoolLoop() {
+    if (!poolActive || !poolGame) return;
+    if (poolAnimationFrame) window.cancelAnimationFrame(poolAnimationFrame);
+    poolLastTime = performance.now();
+    const step = (now) => {
+      if (!poolActive || !poolGame) return;
+      const dt = Math.min(0.05, Math.max(0, (now - poolLastTime) / 1000));
+      poolLastTime = now;
+      if (poolGame.phase === 'rolling') {
+        const event = poolGame.update(dt);
+        if (event) handlePoolShotEvent(event);
+      }
+      if (poolCharging) updatePoolCharge(now);
+      drawPool();
+      poolAnimationFrame = window.requestAnimationFrame(step);
+    };
+    poolAnimationFrame = window.requestAnimationFrame(step);
+  }
+
+  function stopPoolLoop() {
+    poolActive = false;
+    cancelPoolCharge();
+    if (poolAnimationFrame) {
+      window.cancelAnimationFrame(poolAnimationFrame);
+      poolAnimationFrame = null;
+    }
+    clearPoolAiTimer();
+    poolThinking.hidden = true;
+  }
+
+  function schedulePoolAi() {
+    if (!poolActive || !poolGame) return;
+    if (poolGame.phase !== 'aiming' && poolGame.phase !== 'ball-in-hand') return;
+    if (poolGame.turn !== 'ai') return;
+    if (poolAiTimer) return;
+    poolThinking.hidden = false;
+    poolAiTimer = window.setTimeout(() => {
+      poolAiTimer = null;
+      if (!poolActive || !poolGame || poolGame.turn !== 'ai') return;
+      if (poolGame.phase !== 'aiming' && poolGame.phase !== 'ball-in-hand') return;
+      const shot = poolGame.getAiShot();
+      if (!shot) {
+        updatePoolUI();
+        if (poolGame.phase === 'over') showPoolResult();
+        return;
+      }
+      poolAimAngle = shot.angle;
+      poolAiPreview = true;
+      drawPool();
+      poolAiTimer = window.setTimeout(() => {
+        poolAiTimer = null;
+        poolAiPreview = false;
+        if (!poolActive || !poolGame || poolGame.turn !== 'ai') return;
+        if (poolGame.phase !== 'aiming') return;
+        poolGame.shoot(shot.angle, shot.power);
+        poolThinking.hidden = true;
+        updatePoolUI();
+        startPoolLoop();
+      }, 520);
+    }, 650);
+  }
+
+  function handlePoolShotEvent(event) {
+    updatePoolUI();
+    if (event && event.foul) Sound.error();
+    if (poolGame.phase === 'over') {
+      showPoolResult();
+      return;
+    }
+    if (poolGame.turn === 'ai') {
+      schedulePoolAi();
+    }
+    drawPool();
+  }
+
+  function updatePoolUI() {
+    if (!poolGame) return;
+    const state = poolGame.getState();
+    const isHumanTurn = state.turn === 'human' && state.phase !== 'over';
+    const canAim = state.phase === 'aiming' && state.turn === 'human';
+
+    poolModeControl.querySelectorAll('button[data-mode]').forEach((button) => {
+      const active = button.dataset.mode === poolMode;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    poolDifficulty.querySelectorAll('button[data-level]').forEach((button) => {
+      const active = button.dataset.level === poolDifficultyValue;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
+    poolHuman.classList.toggle('is-active', state.turn === 'human' && state.phase !== 'over');
+    poolAi.classList.toggle('is-active', state.turn === 'ai' && state.phase !== 'over');
+
+    if (state.mode === 'eight') {
+      const humanGroup = state.groups.human;
+      const aiGroup = state.groups.ai;
+      poolHumanDetail.textContent = humanGroup
+        ? `${poolGroupLabel(humanGroup)} · 剩余 ${state.remaining.human}`
+        : '开球后确定分组';
+      poolAiDetail.textContent = aiGroup
+        ? `${poolGroupLabel(aiGroup)} · 剩余 ${state.remaining.ai}`
+        : '小白等待分组';
+      poolHumanScore.textContent = String(state.remaining.human);
+      poolAiScore.textContent = String(state.remaining.ai);
+    } else if (state.mode === 'nine') {
+      const target = state.lowest == null ? '—' : `${state.lowest} 号`;
+      poolHumanDetail.textContent = `当前目标 ${target}`;
+      poolAiDetail.textContent = `当前目标 ${target}`;
+      poolHumanScore.textContent = state.lowest == null ? '—' : String(state.lowest);
+      poolAiScore.textContent = state.lowest == null ? '—' : String(state.lowest);
+    } else {
+      const snooker = state.snooker;
+      const ballOnLabel =
+        snooker.ballOn == null
+          ? '本局结束'
+          : snooker.ballOn === 'red'
+            ? `红球 · 剩 ${snooker.redsRemaining}`
+            : snooker.ballOn === 'color'
+              ? '任意彩球'
+              : `${snooker.ballOn} 球`;
+      poolHumanDetail.textContent = `${ballOnLabel} · 单杆 ${snooker.currentBreak}`;
+      poolAiDetail.textContent = `${ballOnLabel} · 单杆 ${snooker.currentBreak}`;
+      poolHumanScore.textContent = String(snooker.scores[0]);
+      poolAiScore.textContent = String(snooker.scores[1]);
+    }
+
+    let status = state.message;
+    if (state.phase === 'ball-in-hand') {
+      status = state.turn === 'human' ? '犯规了：点击球桌放置母球' : '小白正在摆放母球…';
+    } else if (state.phase === 'over') {
+      status = state.message;
+    }
+    if (poolCharging) {
+      status = '蓄力中 · 松开鼠标左键击球';
+    }
+    poolStatus.textContent = status;
+
+    const waiting = !canAim || state.phase === 'rolling';
+    poolShootButton.disabled = !canAim || poolCharging;
+    poolPower.disabled = !canAim || poolCharging;
+    poolCanvas.classList.toggle('is-waiting', waiting);
+    poolShootButton.textContent = state.phase === 'ball-in-hand' ? '先放母球' : '击球';
+    poolThinking.hidden = !(state.turn === 'ai' && state.phase !== 'over' && state.phase !== 'rolling');
+
+    if (state.phase === 'over') {
+      poolShootButton.disabled = true;
+      poolStatus.textContent = state.message;
+    }
+
+    const hints = {
+      eight: '按住鼠标左键蓄力，松开击球；清完自己的一组球，最后打黑 8。',
+      nine: '按住鼠标左键蓄力，松开击球；每次必须先碰当前最小号球。',
+      snooker: '按住鼠标左键蓄力，松开击球；红球—彩球交替，彩球复位。'
+    };
+    poolHint.textContent = poolCharging
+      ? '松开左键击球；按住时仍可移动鼠标微调方向。'
+      : state.phase === 'ball-in-hand' && state.turn === 'human'
+        ? '点击球桌上的空位放置母球；斯诺克只能在左侧 D 区内摆放。'
+        : hints[state.mode];
+
+    if (state.phase !== 'over') {
+      poolResultShown = false;
+      hideMiniResult(poolResult);
+    }
+    if (state.phase === 'aiming' && state.turn === 'human' && poolCanvas.classList.contains('is-waiting')) {
+      // A fresh turn should always be aimable even if the pointer is outside.
+    }
+    updateHeaderBadge();
+  }
+
+  function showPoolResult() {
+    if (!poolGame || poolGame.phase !== 'over' || poolResultShown) return;
+    poolResultShown = true;
+    const state = poolGame.getState();
+    let title = '本局结束';
+    let text = '';
+    let kind = 'info';
+    if (state.mode === 'snooker') {
+      const human = state.snooker.scores[0];
+      const ai = state.snooker.scores[1];
+      text = `你 ${human} : ${ai} 小白`;
+      if (state.winner === 'human') {
+        title = '你赢下这一局';
+        kind = 'win';
+        Sound.win();
+      } else if (state.winner === 'ai') {
+        title = '小白赢下这一局';
+        kind = 'lose';
+        Sound.lose();
+      } else {
+        title = '这一局打平了';
+      }
+    } else if (state.winner === 'human') {
+      title = '你赢下这一局';
+      text = state.mode === 'nine' ? '9 号球落袋，干净利落。' : '清完自己的球，再把黑 8 收掉。';
+      kind = 'win';
+      Sound.win();
+    } else if (state.winner === 'ai') {
+      title = '小白赢下这一局';
+      text = state.mode === 'nine' ? '小白先打进了 9 号球。' : '这局被小白收走了。';
+      kind = 'lose';
+      Sound.lose();
+    }
+    showMiniResult(poolResult, {
+      kind: kind,
+      icon: kind === 'win' ? '✓' : kind === 'lose' ? '×' : '✦',
+      title: title,
+      text: text,
+      primaryLabel: '再来一局',
+      onPrimary: resetPoolGame
+    });
+  }
+
+  function poolRoundRect(context, x, y, width, height, radius) {
+    const r = Math.min(radius, width / 2, height / 2);
+    context.beginPath();
+    context.moveTo(x + r, y);
+    context.arcTo(x + width, y, x + width, y + height, r);
+    context.arcTo(x + width, y + height, x, y + height, r);
+    context.arcTo(x, y + height, x, y, r);
+    context.arcTo(x, y, x + width, y, r);
+    context.closePath();
+  }
+
+  function poolDiamond(x, y, size, color) {
+    poolCtx.save();
+    poolCtx.beginPath();
+    poolCtx.moveTo(x, y - size);
+    poolCtx.lineTo(x + size * 0.62, y);
+    poolCtx.lineTo(x, y + size);
+    poolCtx.lineTo(x - size * 0.62, y);
+    poolCtx.closePath();
+    poolCtx.fillStyle = color;
+    poolCtx.shadowColor = 'rgba(0,0,0,0.38)';
+    poolCtx.shadowBlur = 2;
+    poolCtx.shadowOffsetY = 1;
+    poolCtx.fill();
+    poolCtx.restore();
+  }
+
+  function poolRayEnd(x, y, angle) {
+    const r = poolGame.ballRadius;
+    const world = POOL_WORLD_UI;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    let t = 2000;
+    if (cos > 0.0001) t = Math.min(t, (world.right - r - x) / cos);
+    if (cos < -0.0001) t = Math.min(t, (world.left + r - x) / cos);
+    if (sin > 0.0001) t = Math.min(t, (world.bottom - r - y) / sin);
+    if (sin < -0.0001) t = Math.min(t, (world.top + r - y) / sin);
+    return { x: x + cos * t, y: y + sin * t, t: t };
+  }
+
+  function poolAimHit(x, y, angle) {
+    const radius = poolGame.ballRadius;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    let best = null;
+    poolGame.balls.forEach((ball) => {
+      if (!ball.active || ball.id === 0) return;
+      const dx = ball.x - x;
+      const dy = ball.y - y;
+      const projection = dx * cos + dy * sin;
+      if (projection <= 0) return;
+      const perpendicular = Math.abs(dx * sin - dy * cos);
+      if (perpendicular >= radius * 2) return;
+      const offset = Math.sqrt(radius * 2 * radius * 2 - perpendicular * perpendicular);
+      const distance = projection - offset;
+      if (distance < 0) return;
+      if (!best || distance < best.distance) {
+        best = { x: x + cos * distance, y: y + sin * distance, distance: distance };
+      }
+    });
+    return best;
+  }
+
+  const POOL_WORLD_UI = {
+    left: 44,
+    right: 956,
+    top: 44,
+    bottom: 476
+  };
+
+  function drawPoolBall(ball) {
+    const r = poolGame.ballRadius;
+    const gradient = poolCtx.createRadialGradient(
+      ball.x - r * 0.34,
+      ball.y - r * 0.4,
+      r * 0.12,
+      ball.x,
+      ball.y,
+      r
+    );
+    gradient.addColorStop(0, 'rgba(255,255,255,0.68)');
+    gradient.addColorStop(0.24, ball.hex);
+    gradient.addColorStop(0.76, ball.hex);
+    gradient.addColorStop(1, 'rgba(0,0,0,0.45)');
+
+    poolCtx.save();
+    poolCtx.globalAlpha = 0.24;
+    poolCtx.beginPath();
+    poolCtx.ellipse(
+      ball.x + r * 0.22,
+      ball.y + r * 0.38,
+      r * 0.94,
+      r * 0.58,
+      0,
+      0,
+      Math.PI * 2
+    );
+    poolCtx.fillStyle = '#01150f';
+    poolCtx.fill();
+    poolCtx.restore();
+
+    poolCtx.save();
+    poolCtx.shadowColor = 'rgba(0, 0, 0, 0.38)';
+    poolCtx.shadowBlur = r * 0.55;
+    poolCtx.shadowOffsetX = r * 0.18;
+    poolCtx.shadowOffsetY = r * 0.28;
+    poolCtx.beginPath();
+    poolCtx.arc(ball.x, ball.y, r, 0, Math.PI * 2);
+    poolCtx.fillStyle = ball.stripe ? '#f5f0e4' : gradient;
+    poolCtx.fill();
+    poolCtx.restore();
+
+    if (ball.stripe) {
+      poolCtx.save();
+      poolCtx.beginPath();
+      poolCtx.arc(ball.x, ball.y, r - 0.4, 0, Math.PI * 2);
+      poolCtx.clip();
+      const band = poolCtx.createLinearGradient(0, ball.y - r * 0.68, 0, ball.y + r * 0.68);
+      band.addColorStop(0, ball.hex);
+      band.addColorStop(0.5, ball.hex);
+      band.addColorStop(1, ball.hex);
+      poolCtx.fillStyle = band;
+      poolCtx.fillRect(ball.x - r, ball.y - r * 0.64, r * 2, r * 1.28);
+      poolCtx.restore();
+    }
+
+    const rimShade = poolCtx.createRadialGradient(
+      ball.x - r * 0.2,
+      ball.y - r * 0.24,
+      r * 0.3,
+      ball.x,
+      ball.y,
+      r
+    );
+    rimShade.addColorStop(0, 'rgba(0,0,0,0)');
+    rimShade.addColorStop(0.72, 'rgba(0,0,0,0.04)');
+    rimShade.addColorStop(1, 'rgba(0,0,0,0.3)');
+    poolCtx.beginPath();
+    poolCtx.arc(ball.x, ball.y, r - 0.2, 0, Math.PI * 2);
+    poolCtx.fillStyle = rimShade;
+    poolCtx.fill();
+
+    poolCtx.save();
+    poolCtx.beginPath();
+    poolCtx.arc(ball.x, ball.y, r - 0.5, 0, Math.PI * 2);
+    poolCtx.strokeStyle = 'rgba(255,255,255,0.24)';
+    poolCtx.lineWidth = 0.8;
+    poolCtx.stroke();
+    poolCtx.beginPath();
+    poolCtx.arc(ball.x, ball.y, r * 0.9, Math.PI * 0.18, Math.PI * 0.82);
+    poolCtx.strokeStyle = 'rgba(255,255,255,0.1)';
+    poolCtx.lineWidth = 1;
+    poolCtx.stroke();
+    poolCtx.restore();
+
+    if (ball.number != null && poolGame.mode !== 'snooker') {
+      poolCtx.save();
+      poolCtx.shadowColor = 'rgba(0,0,0,0.18)';
+      poolCtx.shadowBlur = 1.5;
+      poolCtx.beginPath();
+      poolCtx.arc(ball.x, ball.y, r * 0.55, 0, Math.PI * 2);
+      poolCtx.fillStyle = '#fffdf7';
+      poolCtx.fill();
+      poolCtx.restore();
+      poolCtx.fillStyle = '#2b2926';
+      poolCtx.font = `700 ${Math.max(6, r * 0.86)}px "SF Pro Display", -apple-system, sans-serif`;
+      poolCtx.textAlign = 'center';
+      poolCtx.textBaseline = 'middle';
+      poolCtx.fillText(String(ball.number), ball.x, ball.y + r * 0.03);
+    }
+
+    poolCtx.save();
+    poolCtx.globalAlpha = 0.5;
+    poolCtx.beginPath();
+    poolCtx.ellipse(
+      ball.x - r * 0.34,
+      ball.y - r * 0.42,
+      r * 0.24,
+      r * 0.14,
+      -0.55,
+      0,
+      Math.PI * 2
+    );
+    poolCtx.fillStyle = '#ffffff';
+    poolCtx.fill();
+    poolCtx.restore();
+  }
+
+  function drawPool() {
+    if (!poolGame || poolView.hidden) return;
+    const state = poolGame.getState();
+    const width = 1000;
+    const height = 520;
+    poolCtx.setTransform(2, 0, 0, 2, 0, 0);
+    poolCtx.clearRect(0, 0, width, height);
+
+    poolCtx.save();
+    poolCtx.shadowColor = 'rgba(0, 0, 0, 0.4)';
+    poolCtx.shadowBlur = 18;
+    poolCtx.shadowOffsetY = 7;
+    poolRoundRect(poolCtx, 2, 2, 996, 516, 22);
+    poolCtx.fillStyle = '#170d06';
+    poolCtx.fill();
+    poolCtx.restore();
+
+    const wood = poolCtx.createLinearGradient(0, 0, 0, height);
+    wood.addColorStop(0, '#7b5030');
+    wood.addColorStop(0.18, '#5a381f');
+    wood.addColorStop(0.48, '#4b2d19');
+    wood.addColorStop(0.72, '#6b4528');
+    wood.addColorStop(1, '#2e1b0f');
+    poolRoundRect(poolCtx, 2, 2, 996, 516, 21);
+    poolCtx.fillStyle = wood;
+    poolCtx.fill();
+
+    poolCtx.save();
+    poolRoundRect(poolCtx, 2, 2, 996, 516, 21);
+    poolCtx.clip();
+    const railLight = poolCtx.createLinearGradient(0, 2, 0, 42);
+    railLight.addColorStop(0, 'rgba(255, 232, 190, 0.32)');
+    railLight.addColorStop(1, 'rgba(255, 232, 190, 0)');
+    poolCtx.fillStyle = railLight;
+    poolCtx.fillRect(2, 2, 996, 42);
+
+    const railShade = poolCtx.createLinearGradient(0, 488, 0, 518);
+    railShade.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    railShade.addColorStop(1, 'rgba(0, 0, 0, 0.52)');
+    poolCtx.fillStyle = railShade;
+    poolCtx.fillRect(2, 488, 996, 30);
+
+    const rightShade = poolCtx.createLinearGradient(970, 0, 998, 0);
+    rightShade.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    rightShade.addColorStop(1, 'rgba(0, 0, 0, 0.34)');
+    poolCtx.fillStyle = rightShade;
+    poolCtx.fillRect(970, 2, 28, 516);
+
+    poolCtx.strokeStyle = 'rgba(255, 228, 177, 0.075)';
+    poolCtx.lineWidth = 0.8;
+    for (let grain = 0; grain < 7; grain += 1) {
+      const y = 12 + grain * 3.2;
+      poolCtx.beginPath();
+      poolCtx.moveTo(20, y);
+      poolCtx.bezierCurveTo(280, y + 1.5, 620, y - 1.5, 980, y + 0.6);
+      poolCtx.stroke();
+      poolCtx.beginPath();
+      poolCtx.moveTo(20, 508 - grain * 3.2);
+      poolCtx.bezierCurveTo(280, 509 - grain * 3.2, 620, 507 - grain * 3.2, 980, 508 - grain * 3.2);
+      poolCtx.stroke();
+    }
+    for (let grain = 0; grain < 5; grain += 1) {
+      const x = 12 + grain * 3.5;
+      poolCtx.beginPath();
+      poolCtx.moveTo(x, 28);
+      poolCtx.bezierCurveTo(x + 1.5, 160, x - 1.5, 360, x + 0.8, 492);
+      poolCtx.stroke();
+      poolCtx.beginPath();
+      poolCtx.moveTo(988 - grain * 3.5, 28);
+      poolCtx.bezierCurveTo(989 - grain * 3.5, 160, 987 - grain * 3.5, 360, 988 - grain * 3.5, 492);
+      poolCtx.stroke();
+    }
+    poolCtx.restore();
+
+    poolRoundRect(poolCtx, 20, 20, 960, 480, 16);
+    poolCtx.fillStyle = '#160c07';
+    poolCtx.fill();
+
+    const innerRail = poolCtx.createLinearGradient(0, 24, 0, 496);
+    innerRail.addColorStop(0, '#5d3d25');
+    innerRail.addColorStop(0.45, '#402815');
+    innerRail.addColorStop(1, '#24150c');
+    poolRoundRect(poolCtx, 26, 26, 948, 468, 14);
+    poolCtx.fillStyle = innerRail;
+    poolCtx.fill();
+
+    poolCtx.save();
+    poolRoundRect(poolCtx, 26, 26, 948, 468, 14);
+    poolCtx.strokeStyle = 'rgba(255, 226, 176, 0.2)';
+    poolCtx.lineWidth = 1;
+    poolCtx.stroke();
+    poolCtx.restore();
+
+    const cushion = poolCtx.createLinearGradient(0, 33, 0, 487);
+    cushion.addColorStop(0, '#0e6048');
+    cushion.addColorStop(0.35, '#0a4e3b');
+    cushion.addColorStop(1, '#063a2b');
+    poolRoundRect(poolCtx, 33, 33, 934, 454, 12);
+    poolCtx.fillStyle = cushion;
+    poolCtx.fill();
+
+    poolCtx.save();
+    poolRoundRect(poolCtx, 33, 33, 934, 454, 12);
+    poolCtx.strokeStyle = 'rgba(255, 255, 255, 0.13)';
+    poolCtx.lineWidth = 1;
+    poolCtx.stroke();
+    poolCtx.restore();
+
+    const baize = poolCtx.createRadialGradient(430, 190, 60, 500, 260, 680);
+    baize.addColorStop(0, '#178061');
+    baize.addColorStop(0.42, '#0f6b51');
+    baize.addColorStop(0.74, '#0a5a44');
+    baize.addColorStop(1, '#063f30');
+    poolRoundRect(poolCtx, 44, 44, 912, 432, 7);
+    poolCtx.fillStyle = baize;
+    poolCtx.fill();
+
+    poolCtx.save();
+    poolRoundRect(poolCtx, 44, 44, 912, 432, 7);
+    poolCtx.clip();
+
+    for (let x = 47; x < 953; x += 7) {
+      poolCtx.strokeStyle = x % 14 === 0 ? 'rgba(255,255,255,0.014)' : 'rgba(0,0,0,0.014)';
+      poolCtx.lineWidth = 0.7;
+      poolCtx.beginPath();
+      poolCtx.moveTo(x, 44);
+      poolCtx.lineTo(x, 476);
+      poolCtx.stroke();
+    }
+    for (let y = 47; y < 473; y += 7) {
+      poolCtx.strokeStyle = y % 14 === 0 ? 'rgba(255,255,255,0.012)' : 'rgba(0,0,0,0.012)';
+      poolCtx.lineWidth = 0.7;
+      poolCtx.beginPath();
+      poolCtx.moveTo(44, y);
+      poolCtx.lineTo(956, y);
+      poolCtx.stroke();
+    }
+
+    const tableLight = poolCtx.createRadialGradient(350, 125, 20, 500, 260, 610);
+    tableLight.addColorStop(0, 'rgba(255, 250, 226, 0.09)');
+    tableLight.addColorStop(0.5, 'rgba(255, 250, 226, 0.025)');
+    tableLight.addColorStop(1, 'rgba(255, 250, 226, 0)');
+    poolCtx.fillStyle = tableLight;
+    poolCtx.fillRect(44, 44, 912, 432);
+
+    const vignette = poolCtx.createRadialGradient(500, 260, 170, 500, 260, 630);
+    vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vignette.addColorStop(0.62, 'rgba(0, 0, 0, 0.02)');
+    vignette.addColorStop(1, 'rgba(0, 0, 0, 0.19)');
+    poolCtx.fillStyle = vignette;
+    poolCtx.fillRect(44, 44, 912, 432);
+    poolCtx.restore();
+
+    const topEdgeShadow = poolCtx.createLinearGradient(0, 44, 0, 76);
+    topEdgeShadow.addColorStop(0, 'rgba(0, 12, 8, 0.34)');
+    topEdgeShadow.addColorStop(1, 'rgba(0, 12, 8, 0)');
+    poolCtx.fillStyle = topEdgeShadow;
+    poolCtx.fillRect(44, 44, 912, 32);
+
+    const bottomEdgeShadow = poolCtx.createLinearGradient(0, 444, 0, 476);
+    bottomEdgeShadow.addColorStop(0, 'rgba(0, 12, 8, 0)');
+    bottomEdgeShadow.addColorStop(1, 'rgba(0, 12, 8, 0.25)');
+    poolCtx.fillStyle = bottomEdgeShadow;
+    poolCtx.fillRect(44, 444, 912, 32);
+
+    const leftEdgeShadow = poolCtx.createLinearGradient(44, 0, 74, 0);
+    leftEdgeShadow.addColorStop(0, 'rgba(0, 12, 8, 0.3)');
+    leftEdgeShadow.addColorStop(1, 'rgba(0, 12, 8, 0)');
+    poolCtx.fillStyle = leftEdgeShadow;
+    poolCtx.fillRect(44, 44, 30, 432);
+
+    const rightEdgeShadow = poolCtx.createLinearGradient(926, 0, 956, 0);
+    rightEdgeShadow.addColorStop(0, 'rgba(0, 12, 8, 0)');
+    rightEdgeShadow.addColorStop(1, 'rgba(0, 12, 8, 0.26)');
+    poolCtx.fillStyle = rightEdgeShadow;
+    poolCtx.fillRect(926, 44, 30, 432);
+
+    poolCtx.strokeStyle = 'rgba(255, 238, 201, 0.24)';
+    poolCtx.lineWidth = 1;
+    poolRoundRect(poolCtx, 44, 44, 912, 432, 7);
+    poolCtx.stroke();
+
+    poolCtx.save();
+    poolCtx.strokeStyle = 'rgba(255,255,255,0.115)';
+    poolCtx.lineWidth = 1;
+    if (poolGame.mode === 'snooker') {
+      const baulk = poolGame.spotX.baulk;
+      const centerY = (POOL_WORLD_UI.top + POOL_WORLD_UI.bottom) / 2;
+      poolCtx.setLineDash([5, 7]);
+      poolCtx.beginPath();
+      poolCtx.moveTo(baulk, POOL_WORLD_UI.top);
+      poolCtx.lineTo(baulk, POOL_WORLD_UI.bottom);
+      poolCtx.stroke();
+      poolCtx.beginPath();
+      poolCtx.arc(baulk, centerY, 72, Math.PI / 2, Math.PI * 1.5);
+      poolCtx.stroke();
+      poolCtx.setLineDash([]);
+      ['yellow', 'green', 'brown', 'blue', 'pink', 'black'].forEach((name) => {
+        const spot = poolGame.snookerSpot(name);
+        poolCtx.beginPath();
+        poolCtx.arc(spot.x, spot.y, 3.2, 0, Math.PI * 2);
+        poolCtx.fillStyle = 'rgba(255,255,255,0.18)';
+        poolCtx.fill();
+        poolCtx.beginPath();
+        poolCtx.arc(spot.x, spot.y, 3.2, 0, Math.PI * 2);
+        poolCtx.strokeStyle = 'rgba(255,255,255,0.24)';
+        poolCtx.stroke();
+      });
+    } else {
+      poolCtx.setLineDash([5, 7]);
+      poolCtx.beginPath();
+      poolCtx.moveTo(poolGame.headSpot.x, POOL_WORLD_UI.top);
+      poolCtx.lineTo(poolGame.headSpot.x, POOL_WORLD_UI.bottom);
+      poolCtx.stroke();
+      poolCtx.setLineDash([]);
+      poolCtx.beginPath();
+      poolCtx.arc(
+        POOL_WORLD_UI.left + (POOL_WORLD_UI.right - POOL_WORLD_UI.left) * 0.72,
+        (POOL_WORLD_UI.top + POOL_WORLD_UI.bottom) / 2,
+        2.6,
+        0,
+        Math.PI * 2
+      );
+      poolCtx.fillStyle = 'rgba(255,255,255,0.2)';
+      poolCtx.fill();
+    }
+    poolCtx.restore();
+
+    [0.25, 0.5, 0.75].forEach((fraction) => {
+      const x = POOL_WORLD_UI.left + (POOL_WORLD_UI.right - POOL_WORLD_UI.left) * fraction;
+      poolDiamond(x, POOL_WORLD_UI.top - 16, 3.4, 'rgba(255, 238, 199, 0.64)');
+      poolDiamond(x, POOL_WORLD_UI.bottom + 16, 3.4, 'rgba(255, 238, 199, 0.64)');
+      const y = POOL_WORLD_UI.top + (POOL_WORLD_UI.bottom - POOL_WORLD_UI.top) * fraction;
+      poolDiamond(POOL_WORLD_UI.left - 16, y, 3.4, 'rgba(255, 238, 199, 0.64)');
+      poolDiamond(POOL_WORLD_UI.right + 16, y, 3.4, 'rgba(255, 238, 199, 0.64)');
+    });
+
+    poolGame.pockets.forEach((pocket) => {
+      const radius = poolGame.pocketRadius;
+      const rimRadius = radius + 5;
+      const rim = poolCtx.createRadialGradient(
+        pocket.x - 4,
+        pocket.y - 4,
+        1,
+        pocket.x,
+        pocket.y,
+        rimRadius
+      );
+      rim.addColorStop(0, '#8e6945');
+      rim.addColorStop(0.45, '#563821');
+      rim.addColorStop(1, '#1c1008');
+      poolCtx.beginPath();
+      poolCtx.arc(pocket.x, pocket.y, rimRadius, 0, Math.PI * 2);
+      poolCtx.fillStyle = rim;
+      poolCtx.fill();
+      poolCtx.lineWidth = 1.4;
+      poolCtx.strokeStyle = 'rgba(255, 224, 171, 0.34)';
+      poolCtx.stroke();
+
+      const pocketGradient = poolCtx.createRadialGradient(
+        pocket.x - 3,
+        pocket.y - 3,
+        1,
+        pocket.x,
+        pocket.y,
+        radius
+      );
+      pocketGradient.addColorStop(0, '#020303');
+      pocketGradient.addColorStop(0.72, '#080a09');
+      pocketGradient.addColorStop(1, '#171a17');
+      poolCtx.beginPath();
+      poolCtx.arc(pocket.x, pocket.y, radius, 0, Math.PI * 2);
+      poolCtx.fillStyle = pocketGradient;
+      poolCtx.fill();
+
+      poolCtx.beginPath();
+      poolCtx.arc(pocket.x, pocket.y, radius * 0.78, Math.PI * 1.08, Math.PI * 1.86);
+      poolCtx.strokeStyle = 'rgba(255,255,255,0.12)';
+      poolCtx.lineWidth = 1.2;
+      poolCtx.stroke();
+    });
+
+    if (state.turn === 'human' && state.phase === 'aiming') {
+      const targets = poolGame.legalTargets();
+      poolCtx.save();
+      poolCtx.setLineDash([3, 4]);
+      poolCtx.lineWidth = 1.4;
+      poolCtx.strokeStyle = 'rgba(255, 218, 130, 0.7)';
+      targets.forEach((ball) => {
+        poolCtx.beginPath();
+        poolCtx.arc(ball.x, ball.y, poolGame.ballRadius + 3.5, 0, Math.PI * 2);
+        poolCtx.stroke();
+      });
+      poolCtx.restore();
+    }
+
+    state.balls.forEach((ball) => {
+      if (!ball.active) return;
+      drawPoolBall(ball);
+    });
+
+    if (state.phase === 'aiming') {
+      const cue = state.balls.find((ball) => ball.id === 0 && ball.active);
+      if (cue) {
+        const human = state.turn === 'human';
+        if (human || poolAiPreview) {
+          const end = poolRayEnd(cue.x, cue.y, poolAimAngle);
+          const hit = poolAimHit(cue.x, cue.y, poolAimAngle);
+          const target = hit || end;
+          poolCtx.save();
+          poolCtx.setLineDash([5, 7]);
+          poolCtx.lineWidth = 1.1;
+          poolCtx.strokeStyle = human ? 'rgba(255,255,255,0.46)' : 'rgba(255,203,122,0.58)';
+          poolCtx.beginPath();
+          poolCtx.moveTo(cue.x, cue.y);
+          poolCtx.lineTo(target.x, target.y);
+          poolCtx.stroke();
+          poolCtx.setLineDash([]);
+          if (hit) {
+            poolCtx.beginPath();
+            poolCtx.arc(hit.x, hit.y, poolGame.ballRadius, 0, Math.PI * 2);
+            poolCtx.fillStyle = 'rgba(255,255,255,0.16)';
+            poolCtx.fill();
+            poolCtx.strokeStyle = 'rgba(255,255,255,0.35)';
+            poolCtx.lineWidth = 1;
+            poolCtx.stroke();
+          }
+          poolCtx.restore();
+
+          const power = Number(poolPower.value) || 55;
+          const back = poolGame.ballRadius + 24 + power * 0.38;
+          const dirX = Math.cos(poolAimAngle);
+          const dirY = Math.sin(poolAimAngle);
+          const tipX = cue.x - dirX * back;
+          const tipY = cue.y - dirY * back;
+          const buttX = cue.x - dirX * (back + 188);
+          const buttY = cue.y - dirY * (back + 188);
+          const jointX = tipX + (buttX - tipX) * 0.62;
+          const jointY = tipY + (buttY - tipY) * 0.62;
+
+          poolCtx.save();
+          poolCtx.lineCap = 'round';
+          poolCtx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
+          poolCtx.lineWidth = 8;
+          poolCtx.beginPath();
+          poolCtx.moveTo(tipX + 3.5, tipY + 4);
+          poolCtx.lineTo(buttX + 3.5, buttY + 4);
+          poolCtx.stroke();
+
+          poolCtx.strokeStyle = '#3a2112';
+          poolCtx.lineWidth = 7.2;
+          poolCtx.beginPath();
+          poolCtx.moveTo(buttX, buttY);
+          poolCtx.lineTo(jointX, jointY);
+          poolCtx.stroke();
+
+          const cueGradient = poolCtx.createLinearGradient(tipX, tipY, jointX, jointY);
+          cueGradient.addColorStop(0, '#f0d7aa');
+          cueGradient.addColorStop(0.5, '#d2a675');
+          cueGradient.addColorStop(1, '#9b6b42');
+          poolCtx.strokeStyle = cueGradient;
+          poolCtx.lineWidth = 4.8;
+          poolCtx.beginPath();
+          poolCtx.moveTo(tipX, tipY);
+          poolCtx.lineTo(jointX, jointY);
+          poolCtx.stroke();
+
+          poolCtx.strokeStyle = 'rgba(255, 246, 224, 0.5)';
+          poolCtx.lineWidth = 1;
+          poolCtx.beginPath();
+          poolCtx.moveTo(tipX + 1.4, tipY + 1.4);
+          poolCtx.lineTo(jointX + 1.4, jointY + 1.4);
+          poolCtx.stroke();
+
+          poolCtx.strokeStyle = '#d9d1bd';
+          poolCtx.lineWidth = 3.4;
+          poolCtx.beginPath();
+          poolCtx.moveTo(tipX, tipY);
+          poolCtx.lineTo(tipX + dirX * 5, tipY + dirY * 5);
+          poolCtx.stroke();
+
+          poolCtx.strokeStyle = 'rgba(255, 255, 255, 0.17)';
+          poolCtx.lineWidth = 1;
+          poolCtx.beginPath();
+          poolCtx.moveTo(jointX + 1, jointY + 1);
+          poolCtx.lineTo(buttX + 1, buttY + 1);
+          poolCtx.stroke();
+          poolCtx.restore();
+
+          if (poolCharging) {
+            const ringRadius = poolGame.ballRadius + 13;
+            const start = -Math.PI / 2;
+            const end = start + Math.PI * 2 * (poolChargePower / 100);
+            poolCtx.save();
+            poolCtx.lineWidth = 4;
+            poolCtx.lineCap = 'round';
+            poolCtx.strokeStyle = 'rgba(8, 22, 17, 0.35)';
+            poolCtx.beginPath();
+            poolCtx.arc(cue.x, cue.y, ringRadius, 0, Math.PI * 2);
+            poolCtx.stroke();
+            poolCtx.strokeStyle = '#ffca62';
+            poolCtx.beginPath();
+            poolCtx.arc(cue.x, cue.y, ringRadius, start, end);
+            poolCtx.stroke();
+            poolCtx.fillStyle = 'rgba(255, 240, 205, 0.96)';
+            poolCtx.font = '600 10px "SF Pro Display", -apple-system, sans-serif';
+            poolCtx.textAlign = 'center';
+            poolCtx.textBaseline = 'top';
+            poolCtx.fillText(`${Math.round(poolChargePower)}%`, cue.x, cue.y + ringRadius + 6);
+            poolCtx.restore();
+          }
+        }
+      }
+    }
+
+    if (state.phase === 'ball-in-hand' && state.turn === 'human' && poolPointer.inside) {
+      const valid = poolGame.canPlaceCueBall(poolPointer.x, poolPointer.y);
+      poolCtx.save();
+      poolCtx.globalAlpha = 0.8;
+      poolCtx.beginPath();
+      poolCtx.arc(poolPointer.x, poolPointer.y, poolGame.ballRadius, 0, Math.PI * 2);
+      poolCtx.fillStyle = valid ? '#f5f2e9' : 'rgba(240,120,110,0.8)';
+      poolCtx.fill();
+      poolCtx.lineWidth = 2;
+      poolCtx.strokeStyle = valid ? 'rgba(255,255,255,0.8)' : 'rgba(255,150,140,0.9)';
+      poolCtx.stroke();
+      poolCtx.restore();
+    }
+  }
+
+  function pointerToPool(event) {
+    const rect = poolCanvas.getBoundingClientRect();
+    return {
+      x: ((event.clientX - rect.left) / rect.width) * 1000,
+      y: ((event.clientY - rect.top) / rect.height) * 520,
+      inside: true
+    };
+  }
+
+  function cancelPoolCharge() {
+    const hadCharge = poolCharging;
+    poolCharging = false;
+    poolCanvas.classList.remove('is-charging');
+    if (!hadCharge) return false;
+    poolPower.value = String(Math.round(poolPowerBeforeCharge));
+    poolPowerValue.textContent = String(Math.round(poolPowerBeforeCharge));
+    if (poolPointerId !== null) {
+      try {
+        poolCanvas.releasePointerCapture(poolPointerId);
+      } catch (error) {
+        /* Pointer capture may already be gone. */
+      }
+      poolPointerId = null;
+    }
+    return true;
+  }
+
+  function startPoolCharge(event) {
+    if (poolCharging) return;
+    if (!poolGame || poolGame.phase !== 'aiming' || poolGame.turn !== 'human') return;
+    if (!poolGame.cueBall.active) return;
+    if (event.button !== undefined && event.button !== 0) return;
+    const point = pointerToPool(event);
+    poolPointer = point;
+    poolAimAngle = Math.atan2(
+      point.y - poolGame.cueBall.y,
+      point.x - poolGame.cueBall.x
+    );
+    poolCharging = true;
+    poolChargeStart = performance.now();
+    poolChargePower = POOL_CHARGE_MIN;
+    poolPowerBeforeCharge = Number(poolPower.value) || 55;
+    poolPointerId = event.pointerId != null ? event.pointerId : null;
+    if (poolPointerId !== null) {
+      try {
+        poolCanvas.setPointerCapture(poolPointerId);
+      } catch (error) {
+        /* Capture is a nicety, not a requirement. */
+      }
+    }
+    poolPower.value = String(POOL_CHARGE_MIN);
+    poolPowerValue.textContent = String(POOL_CHARGE_MIN);
+    poolShootButton.disabled = true;
+    poolPower.disabled = true;
+    poolStatus.textContent = '蓄力中 · 松开鼠标左键击球';
+    poolHint.textContent = '松开左键击球；按住时仍可移动鼠标微调方向。';
+    poolCanvas.classList.add('is-charging');
+    event.preventDefault();
+    drawPool();
+  }
+
+  function updatePoolCharge(now) {
+    if (!poolCharging) return;
+    const elapsed = Math.max(0, now - poolChargeStart);
+    const power = Math.min(100, POOL_CHARGE_MIN + (elapsed / POOL_CHARGE_FULL_MS) * (100 - POOL_CHARGE_MIN));
+    poolChargePower = power;
+    const rounded = Math.round(power);
+    if (poolPower.value !== String(rounded)) {
+      poolPower.value = String(rounded);
+    }
+    if (poolPowerValue.textContent !== String(rounded)) {
+      poolPowerValue.textContent = String(rounded);
+    }
+  }
+
+  function releasePoolCharge() {
+    if (!poolCharging) return;
+    const elapsed = performance.now() - poolChargeStart;
+    const power = Math.min(
+      100,
+      POOL_CHARGE_MIN + (elapsed / POOL_CHARGE_FULL_MS) * (100 - POOL_CHARGE_MIN)
+    );
+    const duration = elapsed;
+    cancelPoolCharge();
+    if (duration < 110) {
+      showToast('按住鼠标左键蓄力，松开击球');
+      updatePoolUI();
+      drawPool();
+      return;
+    }
+    executePoolShot(power);
+  }
+
+  function executePoolShot(power) {
+    if (!poolGame || poolGame.phase !== 'aiming' || poolGame.turn !== 'human') return;
+    if (!poolGame.cueBall.active) return;
+    const strength = Math.max(1, Math.min(100, Number(power) || 55));
+    Sound.click();
+    poolAiPreview = false;
+    poolPower.value = String(Math.round(strength));
+    poolPowerValue.textContent = String(Math.round(strength));
+    poolGame.shoot(poolAimAngle, strength);
+    updatePoolUI();
+    drawPool();
+  }
+
+  function shootPool() {
+    if (poolCharging) return;
+    const power = Number(poolPower.value) || 55;
+    executePoolShot(power);
+  }
+
+  /* 键盘 ------------------------------------------------------------------ */
+
+  function handleGameKeys(event) {
+    if (helpModal && !helpModal.hidden) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const target = event.target;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+
+    if (activeGame === 'tiles') {
+      const key = event.key.toLowerCase();
+      const direction = {
+        arrowleft: 'left',
+        a: 'left',
+        arrowright: 'right',
+        d: 'right',
+        arrowup: 'up',
+        w: 'up',
+        arrowdown: 'down',
+        s: 'down'
+      }[key];
+      if (direction) {
+        event.preventDefault();
+        moveTiles(direction);
+      }
+    } else if (activeGame === 'puzzle') {
+      const direction = {
+        ArrowLeft: 'left',
+        ArrowRight: 'right',
+        ArrowUp: 'up',
+        ArrowDown: 'down'
+      }[event.key];
+      if (direction) {
+        event.preventDefault();
+        movePuzzleBlank(direction);
+      }
+    }
+  }
+
+  /* 玩法弹窗                                                            */
+  /* ------------------------------------------------------------------ */
+
+  const HELP_CONTENT = {
+    guess: [
+      {
+        title: '生成一个秘密数字',
+        text: '每局开始时，程序会在 1 到 100 之间随机选一个整数，不会联网，也不会偷偷换答案。'
+      },
+      {
+        title: '输入并提交猜测',
+        text: '在输入框写下一个数字，按 Enter 或点击「猜一下」。'
+      },
+      {
+        title: '根据提示缩小范围',
+        text: '提示「太大」或「太小」后，当前可能范围会自动更新，帮助你下一次更接近答案。'
+      },
+      {
+        title: '猜中并刷新纪录',
+        text: '猜中后会显示本局次数。最佳成绩会保存在这台电脑上，下次打开仍然有效。'
+      }
+    ],
+    gomoku: [
+      {
+        title: '你执黑先行',
+        text: '点击棋盘的交叉点落子。黑棋永远先手，随后小白执白棋回应。'
+      },
+      {
+        title: '五子连珠获胜',
+        text: '横、竖或斜线任意方向，先连成五个同色棋子的一方获胜。'
+      },
+      {
+        title: '选择你的对手',
+        text: '「轻松」会保留更多变化，「标准」攻守平衡，「挑战」会做一步前瞻，更难对付。'
+      },
+      {
+        title: '悔棋与复盘',
+        text: '轮到你时可以使用「悔棋」，撤回上一轮双方的落子。切换难度会立即开始新局。'
+      }
+    ],
+    tiles: [
+      {
+        title: '滑动并合并',
+        text: '使用方向键或 W / A / S / D 移动所有方块，相同数字碰撞时会合并成它们的和。'
+      },
+      {
+        title: '目标 2048',
+        text: '每移动一次会生成一个新方块。尽量把最大数字保持在角落，减少来回摇摆。'
+      },
+      {
+        title: '得分与最佳成绩',
+        text: '合并得到的数字会加入本局得分，最高分会保存在本机；棋盘无路可走时本局结束。'
+      },
+      {
+        title: '达成后继续',
+        text: '第一次拼出 2048 时可以选择「继续玩」，继续挑战 4096 或更高分。'
+      }
+    ],
+    mines: [
+      {
+        title: '第一格一定安全',
+        text: '第一次翻开的位置不会放雷，可以放心从中间开始。'
+      },
+      {
+        title: '翻开与插旗',
+        text: '左键翻开格子，右键插旗。数字表示周围八格的地雷数量；在数字上再点一次，若周围旗数正确，会展开相邻格子。'
+      },
+      {
+        title: '三档棋盘',
+        text: '轻松是 9×9、标准是 12×12、挑战是 16×16。切换难度会立即开始新局。'
+      },
+      {
+        title: '计时与纪录',
+        text: '第一次翻格开始计时，清空所有安全格后结束。每个难度的最佳用时都会保存在本机。'
+      }
+    ],
+    puzzle: [
+      {
+        title: '移动数字',
+        text: '点击空格旁边紧邻的数字，把它滑进空格；也可以用方向键移动空格。'
+      },
+      {
+        title: '目标顺序',
+        text: '把数字按 1、2、3… 的顺序从左到右、从上到下排好，右下角留空。'
+      },
+      {
+        title: '3×3 与 4×4',
+        text: '3×3 是 8 个数字，4×4 是 15 个数字。切换尺寸会重新打乱。'
+      },
+      {
+        title: '步数与最佳纪录',
+        text: '每滑动一次计一步，最佳步数会保存在本机；右上角同时记录本局用时。'
+      }
+    ],
+    pool: [
+      {
+        title: '三种单机模式',
+        text: '中八、九球、斯诺克都采用人机对战。切换模式会立即摆好新的球局。'
+      },
+      {
+        title: '瞄准与击球',
+        text: '移动鼠标瞄准，按住鼠标左键蓄力，松开左键击球；也可以拖动底部力度条后点「击球」。犯规后点击球桌放置母球。'
+      },
+      {
+        title: '规则差异',
+        text: '中八要清完自己的一组球再打黑 8；九球必须先碰最小号球；斯诺克按红球、彩球顺序计分。'
+      },
+      {
+        title: '对手小白',
+        text: '小白会寻找合法目标球和袋口，再根据难度保留不同程度的瞄准误差。'
+      }
+    ],
+    reader: [
+      {
+        title: '导入 TXT',
+        text: '点击「导入 TXT」或把文件拖进书架。文件只保存在本机，不会上传。'
+      },
+      {
+        title: '自动分章',
+        text: '程序会尝试识别「第 X 章」等标题；如果识别不到，就按段落拆成小节。'
+      },
+      {
+        title: '阅读与进度',
+        text: '点击书籍进入阅读器。左右方向键切换章节，PageUp / PageDown 或空格翻页，Esc 返回书架。'
+      },
+      {
+        title: '排版与编码',
+        text: '右上角「排版」可以调字号、行距、版心宽度和背景主题。遇到乱码时可以在排版面板里换编码重新解析。'
+      }
+    ]
+  };
+
+  const HELP_TITLES = {
+    guess: '猜数字',
+    gomoku: '五子棋',
+    tiles: '2048',
+    mines: '扫雷',
+    puzzle: '数字华容道',
+    pool: '台球',
+    reader: '小说阅读'
+  };
+
+  function openHelpModal() {
+    lastFocusedElement = document.activeElement;
+    const entries = HELP_CONTENT[activeGame] || HELP_CONTENT.guess;
+    helpTitle.textContent = HELP_TITLES[activeGame] || '玩法';
+    helpBody.innerHTML = entries
+      .map(
+        (entry, index) => `
+        <div class="help-step">
+          <span class="help-step-number">${index + 1}</span>
+          <div>
+            <strong>${entry.title}</strong>
+            <p>${entry.text}</p>
+          </div>
+        </div>`
+      )
+      .join('');
+
+    if (window.chrome && window.chrome.webview) {
+      helpBody.innerHTML +=
+        '<p class="help-note">桌面版快捷键：按 Ctrl + Shift + H 可快速收起到右下角托盘。</p>';
+    }
+
+    helpModal.hidden = false;
+    window.setTimeout(() => closeHelpButton.focus(), 30);
+  }
+
+  function closeHelpModal() {
+    if (helpModal.hidden) return;
+    helpModal.hidden = true;
+    if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
+      lastFocusedElement.focus({ preventScroll: true });
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 事件绑定与初始化                                                    */
+  /* ------------------------------------------------------------------ */
+
+  function bindEvents() {
+    $$('.nav-item').forEach((item) => {
+      item.addEventListener('click', () => {
+        if (item.dataset.game === activeGame) return;
+        Sound.click();
+        setActiveGame(item.dataset.game);
+      });
+    });
+
+    guessForm.addEventListener('submit', handleGuessSubmit);
+
+    guessInput.addEventListener('input', () => {
+      if (feedback.classList.contains('is-error')) {
+        showFeedback('neutral', '输入一个数字', '看看你能不能一次猜中。');
+      }
+    });
+
+    resetGuessButton.addEventListener('click', () => {
+      Sound.click();
+      resetGuessRound({ focus: true });
+    });
+
+    playAgainButton.addEventListener('click', () => {
+      Sound.click();
+      resetGuessRound({ focus: true });
+    });
+
+    soundToggle.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      writeStorage(STORAGE.sound, soundEnabled ? 'on' : 'off');
+      renderSoundState();
+      if (soundEnabled) {
+        Sound.click();
+        showToast('音效已开启');
+      } else {
+        showToast('音效已关闭', '—');
+      }
+    });
+
+    boardCanvas.addEventListener('click', handleBoardClick);
+    boardCanvas.addEventListener('pointermove', handleBoardMove);
+    boardCanvas.addEventListener('pointerleave', handleBoardLeave);
+
+    restartGomokuButton.addEventListener('click', () => {
+      Sound.click();
+      resetGomoku({ announce: true });
+    });
+
+    bannerAgain.addEventListener('click', () => {
+      Sound.click();
+      resetGomoku({ announce: true });
+    });
+
+    undoButton.addEventListener('click', undoGomoku);
+
+    $$('#difficultyControl button').forEach((button) => {
+      button.addEventListener('click', () => {
+        changeDifficulty(button.dataset.level);
+      });
+    });
+
+    tilesNewButton.addEventListener('click', () => {
+      Sound.click();
+      resetTilesRound(true);
+    });
+
+    minesBoard.addEventListener('click', (event) => {
+      const cell = event.target.closest('.mine-cell');
+      if (!cell) return;
+      handleMinesReveal(Number(cell.dataset.index));
+    });
+
+    minesBoard.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      const cell = event.target.closest('.mine-cell');
+      if (!cell) return;
+      toggleMinesFlag(Number(cell.dataset.index));
+    });
+
+    minesNewButton.addEventListener('click', () => {
+      Sound.click();
+      resetMinesRound(true);
+    });
+
+    minesDifficulty.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-level]');
+      if (!button) return;
+      changeMinesLevel(button.dataset.level);
+    });
+
+    puzzleBoard.addEventListener('click', (event) => {
+      const tile = event.target.closest('.puzzle-tile');
+      if (!tile) return;
+      movePuzzleTile(Number(tile.dataset.index));
+    });
+
+    puzzleNewButton.addEventListener('click', () => {
+      Sound.click();
+      resetPuzzleRound(true);
+    });
+
+    puzzleSizeControl.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-size]');
+      if (!button) return;
+      changePuzzleSize(Number(button.dataset.size));
+    });
+
+    if (hideButton) {
+      hideButton.addEventListener('click', () => {
+        if (window.chrome && window.chrome.webview) {
+          window.chrome.webview.postMessage('hide');
+        } else {
+          showToast('桌面版可用 Ctrl + Shift + H 快速收起');
+        }
+      });
+    }
+
+    readerImportButton.addEventListener('click', () => readerFileInput.click());
+    readerEmptyImport.addEventListener('click', () => readerFileInput.click());
+    readerFileInput.addEventListener('change', () => {
+      if (readerFileInput.files && readerFileInput.files.length) {
+        importReaderFiles(readerFileInput.files);
+      }
+    });
+
+    ['dragenter', 'dragover'].forEach((type) => {
+      readerDropzone.addEventListener(type, (event) => {
+        event.preventDefault();
+        readerDropzone.classList.add('is-dragover');
+      });
+    });
+    readerDropzone.addEventListener('dragleave', (event) => {
+      if (event.target === readerDropzone) readerDropzone.classList.remove('is-dragover');
+    });
+    readerDropzone.addEventListener('drop', (event) => {
+      event.preventDefault();
+      readerDropzone.classList.remove('is-dragover');
+      if (event.dataTransfer && event.dataTransfer.files) {
+        importReaderFiles(event.dataTransfer.files);
+      }
+    });
+
+    readerBooksEl.addEventListener('click', (event) => {
+      const deleteButton = event.target.closest('[data-delete-book]');
+      if (deleteButton) {
+        event.stopPropagation();
+        deleteReaderBook(deleteButton.dataset.deleteBook);
+        return;
+      }
+      const book = event.target.closest('[data-book-id]');
+      if (book) openReaderBook(book.dataset.bookId);
+    });
+    readerBooksEl.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      const book = event.target.closest('[data-book-id]');
+      if (!book) return;
+      event.preventDefault();
+      openReaderBook(book.dataset.bookId);
+    });
+
+    readerBack.addEventListener('click', closeReader);
+    readerTocToggle.addEventListener('click', () => {
+      readerToc.hidden = !readerToc.hidden;
+      readerContentWrap.classList.toggle('is-toc-open', !readerToc.hidden);
+      readerSettingsPanel.hidden = true;
+    });
+    readerTocClose.addEventListener('click', () => {
+      readerToc.hidden = true;
+      readerContentWrap.classList.remove('is-toc-open');
+    });
+    readerTocList.addEventListener('click', (event) => {
+      const item = event.target.closest('[data-chapter-index]');
+      if (!item) return;
+      saveReaderProgressNow();
+      readerScrollRatio = 0;
+      renderReaderChapter(Number(item.dataset.chapterIndex), 0);
+      readerToc.hidden = true;
+      readerContentWrap.classList.remove('is-toc-open');
+    });
+    readerSettingsToggle.addEventListener('click', () => {
+      readerSettingsPanel.hidden = !readerSettingsPanel.hidden;
+      readerToc.hidden = true;
+      readerContentWrap.classList.remove('is-toc-open');
+    });
+    readerSettingsClose.addEventListener('click', () => {
+      readerSettingsPanel.hidden = true;
+    });
+
+    readerContentWrap.addEventListener('scroll', updateReaderProgressFromScroll, { passive: true });
+
+    readerFontSize.addEventListener('input', () => {
+      readerSettings.fontSize = Number(readerFontSize.value);
+      applyReaderSettings();
+      saveReaderSettings();
+    });
+    readerLineHeight.addEventListener('input', () => {
+      readerSettings.lineHeight = Number(readerLineHeight.value);
+      applyReaderSettings();
+      saveReaderSettings();
+    });
+    readerWidth.addEventListener('input', () => {
+      readerSettings.width = Number(readerWidth.value);
+      applyReaderSettings();
+      saveReaderSettings();
+    });
+    readerThemeButtons.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-theme]');
+      if (!button) return;
+      readerSettings.theme = button.dataset.theme;
+      applyReaderSettings();
+      saveReaderSettings();
+    });
+    readerReimport.addEventListener('click', reparseReaderEncoding);
+    readerPrev.addEventListener('click', () => goReaderChapter(-1));
+    readerNext.addEventListener('click', () => goReaderChapter(1));
+    document.addEventListener('keydown', handleReaderKeyboard);
+
+    poolModeControl.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-mode]');
+      if (!button || button.dataset.mode === poolMode) return;
+      poolMode = button.dataset.mode;
+      writeStorage(STORAGE.poolMode, poolMode);
+      resetPoolGame();
+      showToast(`已切换到${poolMode === 'eight' ? '中八' : poolMode === 'nine' ? '九球' : '斯诺克'}`);
+    });
+    poolDifficulty.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-level]');
+      if (!button || button.dataset.level === poolDifficultyValue) return;
+      poolDifficultyValue = button.dataset.level;
+      writeStorage(STORAGE.poolDifficulty, poolDifficultyValue);
+      if (poolGame) poolGame.difficulty = poolDifficultyValue;
+      updatePoolUI();
+      showToast(`小白难度：${button.textContent}`);
+    });
+    poolNewButton.addEventListener('click', resetPoolGame);
+    poolShootButton.addEventListener('click', shootPool);
+    poolPower.addEventListener('input', () => {
+      if (poolCharging) return;
+      poolPowerValue.textContent = poolPower.value;
+      drawPool();
+    });
+
+    poolCanvas.addEventListener('pointerdown', (event) => {
+      if (!poolGame || event.button !== 0) return;
+      if (poolGame.phase === 'ball-in-hand' && poolGame.turn === 'human') {
+        const point = pointerToPool(event);
+        if (poolGame.placeCueBall(point.x, point.y)) {
+          Sound.low();
+          updatePoolUI();
+          drawPool();
+        } else {
+          Sound.error();
+          showToast('这个位置不能放母球');
+        }
+        event.preventDefault();
+        return;
+      }
+      if (poolGame.phase === 'aiming' && poolGame.turn === 'human') {
+        startPoolCharge(event);
+      }
+    });
+    poolCanvas.addEventListener('pointermove', (event) => {
+      if (!poolGame) return;
+      const point = pointerToPool(event);
+      poolPointer = point;
+      if (poolGame.phase === 'aiming' && poolGame.turn === 'human' && poolGame.cueBall.active) {
+        poolAimAngle = Math.atan2(point.y - poolGame.cueBall.y, point.x - poolGame.cueBall.x);
+      }
+      drawPool();
+    });
+    poolCanvas.addEventListener('pointerup', releasePoolCharge);
+    poolCanvas.addEventListener('pointercancel', () => {
+      cancelPoolCharge();
+      updatePoolUI();
+      drawPool();
+    });
+    window.addEventListener('pointerup', releasePoolCharge);
+    window.addEventListener('blur', () => {
+      if (poolCharging) {
+        cancelPoolCharge();
+        updatePoolUI();
+        drawPool();
+      }
+    });
+    poolCanvas.addEventListener('pointerleave', () => {
+      poolPointer.inside = false;
+      drawPool();
+    });
+
+    helpButton.addEventListener('click', openHelpModal);
+    closeHelpButton.addEventListener('click', closeHelpModal);
+    helpModal.addEventListener('click', (event) => {
+      if (event.target === helpModal) closeHelpModal();
+    });
+
+    document.addEventListener('keydown', handleGameKeys);
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !helpModal.hidden) {
+        closeHelpModal();
+        return;
+      }
+      if (event.key !== 'Tab' || helpModal.hidden) return;
+      const focusable = $$('button, [href], input, select, textarea', helpModal).filter(
+        (element) => !element.disabled
+      );
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+
+    window.addEventListener('resize', scheduleResize, { passive: true });
+    if ('ResizeObserver' in window) {
+      const observer = new ResizeObserver(scheduleResize);
+      observer.observe(boardFrame);
+    }
+  }
+
+  function init() {
+    tilesGame = new Core.Game2048();
+    minesGame = new Core.Minesweeper({ level: minesLevel });
+    puzzleGame = new Core.SlidingPuzzle({ size: puzzleSize });
+
+    renderSoundState();
+    resetGuessRound();
+    resetTilesRound(false);
+    resetMinesRound(false);
+    resetPuzzleRound(false);
+    initializeReaderSettings();
+    initializePool();
+    updateGomokuUI();
+    bindEvents();
+    loadReaderBooks();
+
+    const hash = window.location.hash.replace('#', '');
+    const initialGame = ['gomoku', 'tiles', 'mines', 'puzzle', 'pool', 'reader'].includes(hash)
+      ? hash
+      : 'guess';
+    setActiveGame(initialGame, { keepFocus: true });
+    scheduleResize();
+
+    // 初始化时若游戏区域已经显示，补一次画布尺寸计算。
+    window.requestAnimationFrame(() => {
+      if (!gomokuView.hidden) resizeBoard();
+    });
+  }
+
+  init();
+})();
