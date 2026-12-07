@@ -1,8 +1,8 @@
-# 闲趣 · 单机游戏与阅读（Windows 桌面版）
+﻿# 闲趣 · 单机游戏与阅读（Windows 桌面版）
 
 一个苹果风格的 Windows 桌面小合集：六种游戏，加上一个本地 TXT 小说阅读器。单文件 `exe`，双击即开，不经过浏览器，不需要安装，也完全不需要联网。
 
-当前版本：**1.4**（台球增强蓄力力度，并重新绘制木框、库边、袋口、布料和球体光影）。
+当前版本：**1.4.1**（台球满蓄力再次增强，空桌测试中八约可翻库 9 次）。
 
 项目地址：<https://github.com/caozhaojie94-jpg/xianqu>
 
@@ -32,7 +32,7 @@
 
 - 移动鼠标瞄准，按住鼠标左键蓄力，松开击球；也可以拖动底部力度条后点击「击球」；
 - 按住时仍可移动鼠标微调方向，蓄力环和力度条会同步显示当前力度；
-- 满蓄力可以连续翻库 3 次以上；
+- 满蓄力可以连续翻库：空桌测试中八约 9 次，斯诺克约 8 次；
 - 球桌采用木框、库边、袋口深度、布料纹理和球体高光/投影的立体绘制；
 - 犯规后点击球桌放置母球，斯诺克只能在左侧 D 区内摆放；
 - 右上角切换 AI 难度：轻松 / 标准 / 挑战；
@@ -70,13 +70,13 @@
 ## 下载与运行
 
 1. 打开 [Releases](https://github.com/caozhaojie94-jpg/xianqu/releases/latest)；
-2. 下载 `Xianqu-Desktop-v1.4.0-Windows.zip` 并完整解压到一个文件夹；
+2. 下载 `Xianqu-Desktop-v1.4.1-Windows.zip` 并完整解压到一个文件夹；
 3. 双击 `闲趣.exe`。
 
 直接下载：
 
-- [Xianqu-Desktop-v1.4.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.4.0/Xianqu-Desktop-v1.4.0-Windows.zip)
-- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.4.0/Xianqu.exe)
+- [Xianqu-Desktop-v1.4.1-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.4.1/Xianqu-Desktop-v1.4.1-Windows.zip)
+- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.4.1/Xianqu.exe)
 
 压缩包内只有两个文件：
 

@@ -1,4 +1,4 @@
-/*
+﻿/*
  * 闲趣 · 游戏核心
  * 纯逻辑，不依赖 DOM；浏览器中挂在 window.LeisureCore，Node 中可 require。
  */
@@ -1263,8 +1263,8 @@
       if (this.phase !== 'aiming' || !this.cueBall || !this.cueBall.active) return false;
       const strength = clamp(Number(power) || 50, 1, 100);
       const speed =
-        (this.mode === 'snooker' ? 235 : 285) +
-        (this.mode === 'snooker' ? 2100 : 2300) * Math.pow(strength / 100, 1.5);
+        (this.mode === 'snooker' ? 300 : 320) +
+        (this.mode === 'snooker' ? 3900 : 4280) * Math.pow(strength / 100, 1.8);
       this.cueBall.vx = Math.cos(angle) * speed;
       this.cueBall.vy = Math.sin(angle) * speed;
       this.phase = 'rolling';
@@ -1352,7 +1352,7 @@
     stepPhysics(dt) {
       const world = POOL_WORLD;
       const radius = this.ballRadius;
-      const friction = this.mode === 'snooker' ? 390 : 360;
+      const friction = this.mode === 'snooker' ? 350 : 320;
       const balls = this.balls;
 
       for (let index = 0; index < balls.length; index += 1) {
@@ -1377,20 +1377,20 @@
 
         if (ball.x - radius < world.left) {
           ball.x = world.left + radius;
-          ball.vx = Math.abs(ball.vx) * 0.75;
+          ball.vx = Math.abs(ball.vx) * 0.82;
           this.markRail();
         } else if (ball.x + radius > world.right) {
           ball.x = world.right - radius;
-          ball.vx = -Math.abs(ball.vx) * 0.75;
+          ball.vx = -Math.abs(ball.vx) * 0.82;
           this.markRail();
         }
         if (ball.y - radius < world.top) {
           ball.y = world.top + radius;
-          ball.vy = Math.abs(ball.vy) * 0.75;
+          ball.vy = Math.abs(ball.vy) * 0.82;
           this.markRail();
         } else if (ball.y + radius > world.bottom) {
           ball.y = world.bottom - radius;
-          ball.vy = -Math.abs(ball.vy) * 0.75;
+          ball.vy = -Math.abs(ball.vy) * 0.82;
           this.markRail();
         }
       }
@@ -1448,7 +1448,7 @@
     update(dt) {
       if (this.phase !== 'rolling') return null;
       const total = Math.min(0.05, Math.max(0, dt || 0.016));
-      const steps = Math.max(6, Math.ceil(total / (1 / 360)));
+      const steps = Math.max(10, Math.ceil(total / (1 / 600)));
       const step = total / steps;
       for (let index = 0; index < steps; index += 1) {
         this.stepPhysics(step);
