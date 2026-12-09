@@ -440,7 +440,7 @@
     if (Date.now() > deadline) throw GOMOKU_SEARCH_TIMEOUT;
     if (depth <= 0) return evaluateBoardFor(board, aiPlayer);
 
-    const maxBranch = depth >= 3 ? 9 : 7;
+    const maxBranch = depth >= 4 ? 7 : depth >= 3 ? 9 : 7;
     const moves = rankMoves(board, turn, function () {
       return 0.5;
     }).slice(0, maxBranch);
@@ -512,6 +512,68 @@
     return best;
   }
 
+  /**
+   * VCF（连续冲四）搜索。
+   * 只走「冲四 / 活四」这类对手必须应答的棋，能在普通搜索深度之外
+   * 找到很长的连续强制胜。返回第一步，找不到则返回 null。
+   */
+  function vcfSearch(board, player, depth, deadline) {
+    if (Date.now() > deadline || depth <= 0) return null;
+
+    const opponent = player === BLACK ? WHITE : BLACK;
+    const myWins = immediateWinningCells(board, player);
+    if (myWins.length > 0) {
+      return { row: myWins[0][0], col: myWins[0][1] };
+    }
+
+    // 对手下一手就能成五，必须先处理，不能用连续冲四对攻。
+    if (immediateWinningCells(board, opponent).length > 0) return null;
+
+    const ranked = rankMoves(board, player, function () {
+      return 0.5;
+    });
+    const forcing = ranked
+      .filter(function (move) {
+        return move.attack.maxType >= TYPE.four;
+      })
+      .slice(0, 12);
+
+    for (let i = 0; i < forcing.length; i += 1) {
+      const move = forcing[i];
+      board[move.row][move.col] = player;
+      if (hasFiveAt(board, move.row, move.col, player)) {
+        board[move.row][move.col] = EMPTY;
+        return { row: move.row, col: move.col };
+      }
+
+      const winsAfter = immediateWinningCells(board, player);
+      if (winsAfter.length >= 2) {
+        // 活四：两个成五点，对手无法同时封住。
+        board[move.row][move.col] = EMPTY;
+        return { row: move.row, col: move.col };
+      }
+
+      const opponentWins = immediateWinningCells(board, opponent);
+      if (opponentWins.length === 0 && winsAfter.length === 1) {
+        const block = winsAfter[0];
+        board[block[0]][block[1]] = opponent;
+        if (!hasFiveAt(board, block[0], block[1], opponent)) {
+          const deeper = vcfSearch(board, player, depth - 1, deadline);
+          board[block[0]][block[1]] = EMPTY;
+          if (deeper) {
+            board[move.row][move.col] = EMPTY;
+            return { row: move.row, col: move.col };
+          }
+        } else {
+          board[block[0]][block[1]] = EMPTY;
+        }
+      }
+
+      board[move.row][move.col] = EMPTY;
+    }
+    return null;
+  }
+
   function chooseHardMove(board, player, rng) {
     const winning = immediateWinningCells(board, player);
     if (winning.length > 0) {
@@ -538,6 +600,10 @@
       return move.defense.openFour;
     });
     if (blockOpenFour) return { row: blockOpenFour.row, col: blockOpenFour.col };
+
+    // 先找连续冲四的强制胜；这是普通 5 层搜索最容易漏掉的棋。
+    const vcf = vcfSearch(board, player, 10, Date.now() + 800);
+    if (vcf) return vcf;
 
     const opponentThreats = scanThreats(board, opponent);
 
@@ -2265,6 +2331,7 @@
     rankMoves: rankMoves,
     immediateWinningCells: immediateWinningCells,
     scanThreats: scanThreats,
+    vcfSearch: vcfSearch,
     chooseMove: chooseMove
   };
 });

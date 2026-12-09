@@ -5871,6 +5871,32 @@ html.desktop-app .app-shell {
   font-size: 9px;
 }
 
+.ddz-bottom-cards {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: rgba(248, 244, 230, 0.38);
+  font-size: 8px;
+}
+
+.ddz-bottom-cards .pcard.is-mini {
+  width: 22px;
+  height: 31px;
+  padding: 2px;
+  border-radius: 4px;
+}
+
+.ddz-bottom-cards .pcard.is-mini b,
+.ddz-bottom-cards .pcard.is-mini em {
+  position: static;
+  font-size: 8px;
+  line-height: 1;
+}
+
+.ddz-bottom-cards .pcard.is-mini em {
+  align-self: flex-end;
+}
+
 .ddz-player-area {
   display: flex;
   flex-direction: column;
@@ -6027,6 +6053,22 @@ html.desktop-app .app-shell {
   left: 5px;
   align-self: flex-start;
   font-size: 12px;
+}
+
+.ddz-bid-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 7px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  color: rgba(250, 246, 233, 0.55);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 10px;
+}
+
+.ddz-bid-status b {
+  color: #ffe3a6;
 }
 
 /* --------------------------------------------------------------------------
@@ -6639,7 +6681,7 @@ html.desktop-app .app-shell {
           <span class="shortcut-keys"><kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>H</kbd></span>
           快速收起
         </p>
-        <p class="version">闲趣 for Desktop · 1.5.0</p>
+        <p class="version">闲趣 for Desktop · 1.6.0</p>
       </footer>
     </aside>
 
@@ -6654,7 +6696,7 @@ html.desktop-app .app-shell {
           <button class="chip-pill" id="chipPill" type="button" title="前往牌桌">
             <span class="chip-pill-dot" aria-hidden="true"></span>
             <span>筹码</span>
-            <b id="chipBalance">1,000</b>
+            <b id="chipBalance">10,000</b>
           </button>
           <span class="meta-pill" id="headerBadge">
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -7810,7 +7852,7 @@ html.desktop-app .app-shell {
     if (Date.now() > deadline) throw GOMOKU_SEARCH_TIMEOUT;
     if (depth <= 0) return evaluateBoardFor(board, aiPlayer);
 
-    const maxBranch = depth >= 3 ? 9 : 7;
+    const maxBranch = depth >= 4 ? 7 : depth >= 3 ? 9 : 7;
     const moves = rankMoves(board, turn, function () {
       return 0.5;
     }).slice(0, maxBranch);
@@ -7882,6 +7924,68 @@ html.desktop-app .app-shell {
     return best;
   }
 
+  /**
+   * VCF（连续冲四）搜索。
+   * 只走「冲四 / 活四」这类对手必须应答的棋，能在普通搜索深度之外
+   * 找到很长的连续强制胜。返回第一步，找不到则返回 null。
+   */
+  function vcfSearch(board, player, depth, deadline) {
+    if (Date.now() > deadline || depth <= 0) return null;
+
+    const opponent = player === BLACK ? WHITE : BLACK;
+    const myWins = immediateWinningCells(board, player);
+    if (myWins.length > 0) {
+      return { row: myWins[0][0], col: myWins[0][1] };
+    }
+
+    // 对手下一手就能成五，必须先处理，不能用连续冲四对攻。
+    if (immediateWinningCells(board, opponent).length > 0) return null;
+
+    const ranked = rankMoves(board, player, function () {
+      return 0.5;
+    });
+    const forcing = ranked
+      .filter(function (move) {
+        return move.attack.maxType >= TYPE.four;
+      })
+      .slice(0, 12);
+
+    for (let i = 0; i < forcing.length; i += 1) {
+      const move = forcing[i];
+      board[move.row][move.col] = player;
+      if (hasFiveAt(board, move.row, move.col, player)) {
+        board[move.row][move.col] = EMPTY;
+        return { row: move.row, col: move.col };
+      }
+
+      const winsAfter = immediateWinningCells(board, player);
+      if (winsAfter.length >= 2) {
+        // 活四：两个成五点，对手无法同时封住。
+        board[move.row][move.col] = EMPTY;
+        return { row: move.row, col: move.col };
+      }
+
+      const opponentWins = immediateWinningCells(board, opponent);
+      if (opponentWins.length === 0 && winsAfter.length === 1) {
+        const block = winsAfter[0];
+        board[block[0]][block[1]] = opponent;
+        if (!hasFiveAt(board, block[0], block[1], opponent)) {
+          const deeper = vcfSearch(board, player, depth - 1, deadline);
+          board[block[0]][block[1]] = EMPTY;
+          if (deeper) {
+            board[move.row][move.col] = EMPTY;
+            return { row: move.row, col: move.col };
+          }
+        } else {
+          board[block[0]][block[1]] = EMPTY;
+        }
+      }
+
+      board[move.row][move.col] = EMPTY;
+    }
+    return null;
+  }
+
   function chooseHardMove(board, player, rng) {
     const winning = immediateWinningCells(board, player);
     if (winning.length > 0) {
@@ -7908,6 +8012,10 @@ html.desktop-app .app-shell {
       return move.defense.openFour;
     });
     if (blockOpenFour) return { row: blockOpenFour.row, col: blockOpenFour.col };
+
+    // 先找连续冲四的强制胜；这是普通 5 层搜索最容易漏掉的棋。
+    const vcf = vcfSearch(board, player, 10, Date.now() + 800);
+    if (vcf) return vcf;
 
     const opponentThreats = scanThreats(board, opponent);
 
@@ -9635,6 +9743,7 @@ html.desktop-app .app-shell {
     rankMoves: rankMoves,
     immediateWinningCells: immediateWinningCells,
     scanThreats: scanThreats,
+    vcfSearch: vcfSearch,
     chooseMove: chooseMove
   };
 });
@@ -9654,10 +9763,11 @@ html.desktop-app .app-shell {
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const STORAGE_KEY = 'xianqu.chips.v1';
-  const START_BALANCE = 1000;
-  const DAILY_BONUS = 200;
-  const RESCUE_BONUS = 100;
+  const STORAGE_KEY = 'xianqu.chips.v2';
+  const LEGACY_STORAGE_KEY = 'xianqu.chips.v1';
+  const START_BALANCE = 10000;
+  const DAILY_BONUS = 2000;
+  const RESCUE_BONUS = 1000;
 
   function todayKey() {
     const now = new Date();
@@ -9696,11 +9806,25 @@ html.desktop-app .app-shell {
 
     load() {
       const saved = readJson(this.key);
-      if (!saved) return;
-      const balance = Number(saved.balance);
-      this.balance = Number.isFinite(balance) && balance >= 0 ? Math.floor(balance) : START_BALANCE;
-      this.lastDaily = typeof saved.lastDaily === 'string' ? saved.lastDaily : '';
-      this.lastRescue = typeof saved.lastRescue === 'string' ? saved.lastRescue : '';
+      if (saved) {
+        const balance = Number(saved.balance);
+        this.balance = Number.isFinite(balance) && balance >= 0 ? Math.floor(balance) : START_BALANCE;
+        this.lastDaily = typeof saved.lastDaily === 'string' ? saved.lastDaily : '';
+        this.lastRescue = typeof saved.lastRescue === 'string' ? saved.lastRescue : '';
+        return;
+      }
+
+      // 1.5 版的筹码是 1,000 起；升级到 1.6 时整体放大十倍。
+      const legacy = readJson(LEGACY_STORAGE_KEY);
+      if (legacy) {
+        const oldBalance = Number(legacy.balance);
+        this.balance = Number.isFinite(oldBalance)
+          ? Math.max(START_BALANCE, Math.floor(oldBalance * 10))
+          : START_BALANCE;
+        this.lastDaily = typeof legacy.lastDaily === 'string' ? legacy.lastDaily : '';
+        this.lastRescue = typeof legacy.lastRescue === 'string' ? legacy.lastRescue : '';
+        this.save();
+      }
     }
 
     save() {
@@ -9762,7 +9886,7 @@ html.desktop-app .app-shell {
     }
 
     rescueAvailable() {
-      return this.balance < 50 && this.lastRescue !== todayKey();
+      return this.balance < 500 && this.lastRescue !== todayKey();
     }
 
     claimRescue() {
@@ -9865,7 +9989,7 @@ html.desktop-app .app-shell {
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.bet = Math.max(1, Math.floor(opts.bet || 50));
+      this.bet = Math.max(1, Math.floor(opts.bet || 500));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.deck = [];
       this.player = [];
@@ -10046,7 +10170,7 @@ html.desktop-app .app-shell {
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.bet = Math.max(1, Math.floor(opts.bet || 50));
+      this.bet = Math.max(1, Math.floor(opts.bet || 500));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.players = [];
       this.phase = 'idle';
@@ -10202,6 +10326,40 @@ html.desktop-app .app-shell {
     return counts;
   }
 
+  function ddzConsecutive(values) {
+    for (let i = 1; i < values.length; i += 1) {
+      if (values[i] !== values[i - 1] + 1) return false;
+    }
+    return true;
+  }
+
+  function findAirplaneCore(counts, k, wingType) {
+    for (let start = 3; start + k - 1 <= 14; start += 1) {
+      const seq = [];
+      for (let i = 0; i < k; i += 1) seq.push(start + i);
+      if (!seq.every((value) => counts[value] >= 3)) continue;
+      const remaining = Object.assign({}, counts);
+      seq.forEach((value) => {
+        remaining[value] -= 3;
+      });
+      const restValues = Object.keys(remaining)
+        .map(Number)
+        .filter((value) => remaining[value] > 0);
+      const restCount = restValues.reduce((sum, value) => sum + remaining[value], 0);
+      if (wingType === 'single' && restCount === k) {
+        return { rank: seq[seq.length - 1], length: k * 4, label: '飞机带单' };
+      }
+      if (
+        wingType === 'pair' &&
+        restCount === k * 2 &&
+        restValues.every((value) => remaining[value] === 2)
+      ) {
+        return { rank: seq[seq.length - 1], length: k * 5, label: '飞机带对' };
+      }
+    }
+    return null;
+  }
+
   function classifyDdz(cards) {
     const list = sortDdzCards(cards);
     const n = list.length;
@@ -10216,6 +10374,28 @@ html.desktop-app .app-shell {
     if (n === 4 && values.length === 1 && counts[values[0]] === 4) {
       return { type: 'bomb', rank: values[0], length: 4, label: '炸弹' };
     }
+
+    const bombGroup = groups.find((group) => group.count === 4);
+    if (bombGroup) {
+      const rest = groups.filter((group) => group !== bombGroup);
+      const restCount = rest.reduce((sum, group) => sum + group.count, 0);
+      if (n === 6 && restCount === 2) {
+        return { type: 'fourTwoSingle', rank: bombGroup.value, length: 6, label: '四带二' };
+      }
+      if (n === 8 && restCount === 4 && rest.every((group) => group.count === 2)) {
+        return { type: 'fourTwoPair', rank: bombGroup.value, length: 8, label: '四带两对' };
+      }
+    }
+
+    if (n >= 8 && n % 4 === 0) {
+      const airplaneSingle = findAirplaneCore(counts, n / 4, 'single');
+      if (airplaneSingle) return { type: 'airplaneSingle', ...airplaneSingle };
+    }
+    if (n >= 10 && n % 5 === 0) {
+      const airplanePair = findAirplaneCore(counts, n / 5, 'pair');
+      if (airplanePair) return { type: 'airplanePair', ...airplanePair };
+    }
+
     if (n === 1) {
       return { type: 'single', rank: values[0], length: 1, label: '单张' };
     }
@@ -10241,20 +10421,25 @@ html.desktop-app .app-shell {
     }
 
     const sortedValues = values.slice().sort((a, b) => a - b);
-    const consecutive = function (arr) {
-      for (let i = 1; i < arr.length; i += 1) {
-        if (arr[i] !== arr[i - 1] + 1) return false;
-      }
-      return true;
-    };
-
-    if (n >= 5 && values.length === n && consecutive(sortedValues) && sortedValues[n - 1] <= 14) {
+    if (n >= 5 && values.length === n && ddzConsecutive(sortedValues) && sortedValues[n - 1] <= 14) {
       return { type: 'straight', rank: sortedValues[n - 1], length: n, label: '顺子' };
     }
-    if (n >= 6 && n % 2 === 0 && groups.every((group) => group.count === 2) && consecutive(sortedValues) && sortedValues[sortedValues.length - 1] <= 14) {
+    if (
+      n >= 6 &&
+      n % 2 === 0 &&
+      groups.every((group) => group.count === 2) &&
+      ddzConsecutive(sortedValues) &&
+      sortedValues[sortedValues.length - 1] <= 14
+    ) {
       return { type: 'pairStraight', rank: sortedValues[sortedValues.length - 1], length: n, label: '连对' };
     }
-    if (n >= 6 && n % 3 === 0 && groups.every((group) => group.count === 3) && consecutive(sortedValues) && sortedValues[sortedValues.length - 1] <= 14) {
+    if (
+      n >= 6 &&
+      n % 3 === 0 &&
+      groups.every((group) => group.count === 3) &&
+      ddzConsecutive(sortedValues) &&
+      sortedValues[sortedValues.length - 1] <= 14
+    ) {
       return { type: 'airplane', rank: sortedValues[sortedValues.length - 1], length: n, label: '飞机' };
     }
     return null;
@@ -10317,6 +10502,49 @@ html.desktop-app .app-shell {
       });
     });
 
+    values.forEach((bombValue) => {
+      if (groups[bombValue].length < 4) return;
+      const restSingles = [];
+      values.forEach((value) => {
+        if (value === bombValue) return;
+        restSingles.push(...groups[value]);
+      });
+      if (restSingles.length >= 2) {
+        push(groups[bombValue].slice(0, 4).concat(restSingles.slice(0, 2)));
+      }
+      const restPairs = [];
+      values.forEach((value) => {
+        if (value === bombValue || groups[value].length < 2) return;
+        restPairs.push(groups[value].slice(0, 2));
+      });
+      if (restPairs.length >= 2) {
+        push(groups[bombValue].slice(0, 4).concat(restPairs[0], restPairs[1]));
+      }
+    });
+
+    for (let start = 3; start <= 13; start += 1) {
+      for (let length = 2; start + length - 1 <= 14; length += 1) {
+        const seq = [];
+        for (let i = 0; i < length; i += 1) seq.push(start + i);
+        if (!seq.every((value) => groups[value] && groups[value].length >= 3)) continue;
+        const core = seq.reduce((cards, value) => cards.concat(take(value, 3)), []);
+        const wings = [];
+        values.forEach((value) => {
+          if (seq.includes(value)) return;
+          groups[value].forEach((card) => wings.push(card));
+        });
+        if (wings.length >= length) push(core.concat(wings.slice(0, length)));
+        const pairWings = [];
+        values.forEach((value) => {
+          if (seq.includes(value) || groups[value].length < 2) return;
+          pairWings.push(groups[value].slice(0, 2));
+        });
+        if (pairWings.length >= length) {
+          push(core.concat(...pairWings.slice(0, length)));
+        }
+      }
+    }
+
     for (let start = 3; start <= 10; start += 1) {
       for (let length = 5; start + length - 1 <= 14; length += 1) {
         const seq = [];
@@ -10377,7 +10605,7 @@ html.desktop-app .app-shell {
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.bet = Math.max(1, Math.floor(opts.bet || 50));
+      this.bet = Math.max(1, Math.floor(opts.bet || 500));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.hands = [[], [], []];
       this.bottom = [];
@@ -10389,6 +10617,15 @@ html.desktop-app .app-shell {
       this.winner = null;
       this.message = '';
       this.stake = 0;
+      this.bids = [];
+      this.bidder = 0;
+      this.highestBid = 0;
+      this.highestBidder = null;
+      this.bidActions = 0;
+      this.multiplier = 1;
+      this.bombCount = 0;
+      this.playedCounts = [0, 0, 0];
+      this.playedHands = [0, 0, 0];
     }
 
     start() {
@@ -10396,6 +10633,11 @@ html.desktop-app .app-shell {
         return { ok: false, message: '筹码不足，先去领一下补给吧' };
       }
       this.stake = this.bet;
+      this.deal();
+      return { ok: true, state: this.state() };
+    }
+
+    deal() {
       const deck = shuffle(makeDdzDeck(), this.random);
       this.hands = [[], [], []];
       for (let i = 0; i < 51; i += 1) this.hands[i % 3].push(deck.pop());
@@ -10407,20 +10649,91 @@ html.desktop-app .app-shell {
       this.passes = 0;
       this.phase = 'bidding';
       this.winner = null;
-      this.message = '看牌后决定要不要叫地主';
+      this.bids = [];
+      this.bidder = 0;
+      this.highestBid = 0;
+      this.highestBidder = null;
+      this.bidActions = 0;
+      this.multiplier = 1;
+      this.bombCount = 0;
+      this.playedCounts = [0, 0, 0];
+      this.playedHands = [0, 0, 0];
+      this.message = '叫分：1 分、2 分、3 分，或者不叫';
+    }
+
+    handBidStrength(index) {
+      const hand = this.hands[index];
+      let score = 0;
+      hand.forEach((card) => {
+        if (card.value >= 15) score += 2.4;
+        else if (card.value === 14) score += 1.2;
+        else if (card.value === 13) score += 0.8;
+      });
+      const counts = ddzCounts(hand);
+      Object.values(counts).forEach((count) => {
+        if (count === 4) score += 3.2;
+        else if (count === 3) score += 1.2;
+      });
+      if (counts[16] && counts[17]) score += 3;
+      return score;
+    }
+
+    bid(value) {
+      if (this.phase !== 'bidding') return { ok: false, message: '现在不能叫分' };
+      const bid = Number(value);
+      if (![0, 1, 2, 3].includes(bid)) return { ok: false, message: '只能叫 1、2、3 分或不叫' };
+      if (bid > 0 && bid <= this.highestBid) {
+        return { ok: false, message: `叫分必须高于 ${this.highestBid} 分` };
+      }
+      if (bid > 0) {
+        this.highestBid = bid;
+        this.highestBidder = this.bidder;
+      }
+      this.bids.push({ player: this.bidder, value: bid });
+      this.bidActions += 1;
+
+      if (this.highestBid === 3 || this.bidActions >= 3) {
+        this.finalizeBidding();
+        return { ok: true, state: this.state() };
+      }
+      this.bidder = (this.bidder + 1) % 3;
+      this.message = bid === 0
+        ? `${this.playerName((this.bidder + 2) % 3)}不叫`
+        : `${this.playerName((this.bidder + 2) % 3)}叫 ${bid} 分`;
       return { ok: true, state: this.state() };
     }
 
-    callLandlord(want) {
-      if (this.phase !== 'bidding') return { ok: false, message: '现在不能叫地主' };
-      this.landlord = want ? 0 : 1;
+    finalizeBidding() {
+      if (this.highestBidder === null || this.highestBid === 0) {
+        this.deal();
+        this.message = '三家都不叫，重新发牌';
+        return;
+      }
+      this.landlord = this.highestBidder;
+      this.multiplier = this.highestBid;
       this.hands[this.landlord] = sortDdzCards(this.hands[this.landlord].concat(this.bottom));
       this.phase = 'playing';
       this.current = this.landlord;
       this.lastPlay = null;
       this.passes = 0;
-      this.message = this.landlord === 0 ? '你成为地主，先出牌' : '阿岚成为地主，你先看牌';
-      return { ok: true, state: this.state() };
+      this.message = this.landlord === 0
+        ? '你成为地主，先出牌'
+        : `${this.playerName(this.landlord)}成为地主`;
+    }
+
+    aiBid() {
+      if (this.phase !== 'bidding' || this.bidder === 0) return null;
+      const index = this.bidder;
+      const score = this.handBidStrength(index);
+      let bid = 0;
+      if (score >= 8) bid = 3;
+      else if (score >= 5.5) bid = 2;
+      else if (score >= 3.5) bid = 1;
+      if (bid > 0 && bid <= this.highestBid) {
+        bid = score >= this.highestBid + 2.5 ? this.highestBid + 1 : 0;
+      }
+      if (bid > 3) bid = 0;
+      return this.bid(bid);
     }
 
     play(index, cards) {
@@ -10440,6 +10753,12 @@ html.desktop-app .app-shell {
       this.hands[index] = this.hands[index].filter((card) => !ids.has(card.id));
       this.lastPlay = { player: index, cards: sortDdzCards(cards), pattern };
       this.passes = 0;
+      this.playedCounts[index] += cards.length;
+      this.playedHands[index] += 1;
+      if (pattern.type === 'bomb' || pattern.type === 'rocket') {
+        this.bombCount += 1;
+        this.multiplier = Math.min(16, this.multiplier * 2);
+      }
       if (!this.hands[index].length) {
         this.finish(index);
       } else {
@@ -10472,6 +10791,15 @@ html.desktop-app .app-shell {
     aiTurn() {
       if (this.phase !== 'playing' || this.current === 0) return null;
       const index = this.current;
+      if (
+        this.landlord !== index &&
+        this.lastPlay &&
+        this.lastPlay.player !== this.landlord &&
+        this.lastPlay.player !== index &&
+        this.hands[this.lastPlay.player].length <= 5
+      ) {
+        return this.pass(index);
+      }
       const move = chooseDdzMove(this.hands[index], this.lastPlay ? this.lastPlay.pattern : null, this.random);
       if (move) return this.play(index, move.cards);
       return this.pass(index);
@@ -10481,12 +10809,23 @@ html.desktop-app .app-shell {
       this.phase = 'over';
       this.winner = index;
       const landlordWon = index === this.landlord;
+      const farmers = [0, 1, 2].filter((seat) => seat !== this.landlord);
+      const farmerPlayed = farmers.reduce((sum, seat) => sum + this.playedCounts[seat], 0);
+      let spring = '';
+      if (landlordWon && farmerPlayed === 0) {
+        this.multiplier = Math.min(32, this.multiplier * 2);
+        spring = ' · 春天';
+      } else if (!landlordWon && this.playedHands[this.landlord] <= 1) {
+        this.multiplier = Math.min(32, this.multiplier * 2);
+        spring = ' · 反春天';
+      }
       const playerSideWon = this.landlord === 0 ? landlordWon : !landlordWon;
+      const winAmount = this.stake * this.multiplier;
       if (playerSideWon) {
-        this.wallet.credit(this.stake * 2);
-        this.message = this.landlord === 0 ? '地主获胜，你赢下筹码' : '农民获胜，你赢下筹码';
+        this.wallet.credit(this.stake + winAmount);
+        this.message = `${this.landlord === 0 ? '地主' : '农民'}获胜${spring} · ${this.multiplier} 倍，你赢下 ${winAmount} 筹码`;
       } else {
-        this.message = this.landlord === 0 ? '农民获胜，这局输了' : '地主获胜，这局输了';
+        this.message = `${this.landlord === 0 ? '农民' : '地主'}获胜${spring} · ${this.multiplier} 倍，这局输了`;
       }
     }
 
@@ -10510,6 +10849,13 @@ html.desktop-app .app-shell {
         message: this.message,
         stake: this.stake,
         bet: this.bet,
+        multiplier: this.multiplier,
+        bombs: this.bombCount,
+        bids: this.bids.slice(),
+        bidder: this.bidder,
+        highestBid: this.highestBid,
+        highestBidder: this.highestBidder,
+        bidActions: this.bidActions,
         players: ['你', '阿岚', '小满']
       };
     }
@@ -10592,11 +10938,16 @@ html.desktop-app .app-shell {
     return false;
   }
 
-  function isWinningMj(tiles, meldCount) {
+  function mjKongCount(melds) {
+    return (melds || []).filter((meld) => meld.length === 4).length;
+  }
+
+  function isWinningMj(tiles, meldCount, kongCount) {
     const melds = meldCount || 0;
+    const kongs = kongCount || 0;
     const counts = mjCounts(tiles);
     const total = counts.reduce((sum, count) => sum + count, 0);
-    if (total !== 14 - melds * 3) return false;
+    if (total !== 14 - melds * 3 - kongs) return false;
 
     if (melds === 0 && counts.every((count) => count === 0 || count === 2)) {
       return true;
@@ -10612,6 +10963,75 @@ html.desktop-app .app-shell {
       counts[kind] += 2;
     }
     return false;
+  }
+
+  function mjChiOptions(hand, tile) {
+    if (tile.honor) return [];
+    const result = [];
+    const base = tile.kind - (tile.num - 1);
+    const patterns = [
+      [tile.num - 2, tile.num - 1],
+      [tile.num - 1, tile.num + 1],
+      [tile.num + 1, tile.num + 2]
+    ];
+    patterns.forEach((pair) => {
+      if (pair[0] < 1 || pair[1] > 9) return;
+      const first = hand.find((item) => item.kind === base + pair[0] - 1);
+      const second = hand.find((item) => item.kind === base + pair[1] - 1);
+      if (first && second) result.push([first, second]);
+    });
+    return result;
+  }
+
+  function mjFanInfo(game, index, selfDraw, kongDraw) {
+    const hand = game.hands[index];
+    const melds = game.melds[index];
+    const all = hand.concat(melds.reduce((tiles, meld) => tiles.concat(meld), []));
+    const suited = all.filter((tile) => tile.suit === '万' || tile.suit === '筒' || tile.suit === '条');
+    const suits = new Set(suited.map((tile) => tile.suit));
+    const hasHonor = all.some((tile) => tile.honor);
+    const counts = mjCounts(hand);
+    let fan = 1;
+    let label = '平胡';
+
+    const sevenPairs =
+      melds.length === 0 &&
+      hand.length === 14 &&
+      counts.every((count) => count === 0 || count === 2);
+    if (sevenPairs) {
+      fan = 4;
+      label = '七对';
+    } else if (suits.size === 1 && !hasHonor) {
+      fan = 3;
+      label = '清一色';
+    } else if (suits.size === 1 && hasHonor) {
+      fan = 2;
+      label = '混一色';
+    }
+
+    const allTriplets = (function () {
+      if (!all.length) return false;
+      const local = mjCounts(hand);
+      for (let pair = 0; pair < local.length; pair += 1) {
+        if (local[pair] < 2) continue;
+        local[pair] -= 2;
+        if (local.every((count) => count % 3 === 0)) {
+          local[pair] += 2;
+          return melds.every((meld) => meld.length >= 3) && local.every((count) => count === 0 || count === 3);
+        }
+        local[pair] += 2;
+      }
+      return false;
+    })();
+    if (allTriplets && label === '平胡') {
+      fan = 2;
+      label = '碰碰胡';
+    }
+
+    if (selfDraw) fan += 1;
+    if (kongDraw) fan += 1;
+    fan = Math.min(fan, 10);
+    return { fan, label };
   }
 
   function chooseMjDiscard(hand) {
@@ -10649,7 +11069,7 @@ html.desktop-app .app-shell {
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.bet = Math.max(1, Math.floor(opts.bet || 50));
+      this.bet = Math.max(1, Math.floor(opts.bet || 500));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.wall = [];
       this.hands = [[], [], [], []];
@@ -10659,6 +11079,7 @@ html.desktop-app .app-shell {
       this.phase = 'idle';
       this.pendingClaim = null;
       this.winner = null;
+      this.winInfo = null;
       this.message = '';
       this.stake = 0;
       this.players = ['你', '阿岚', '小满', '老周'];
@@ -10683,6 +11104,7 @@ html.desktop-app .app-shell {
       this.phase = 'discard';
       this.pendingClaim = null;
       this.winner = null;
+      this.winInfo = null;
       this.message = '你坐庄，先摸一张';
       this.drawFor(0);
       return { ok: true, state: this.state() };
@@ -10700,13 +11122,34 @@ html.desktop-app .app-shell {
       const tile = this.wall.pop();
       this.hands[index].push(tile);
       this.hands[index] = sortMjTiles(this.hands[index]);
-      if (isWinningMj(this.hands[index], this.melds[index].length)) {
-        this.finishWin(index, '自摸');
+      if (isWinningMj(this.hands[index], this.melds[index].length, mjKongCount(this.melds[index]))) {
+        this.finishWin(index, '自摸', true, false);
         return;
       }
       this.phase = 'discard';
       this.current = index;
       this.message = index === 0 ? '轮到你了，选一张牌打出' : `${this.players[index]}摸牌`;
+    }
+
+    drawReplacement(index) {
+      if (this.phase === 'over') return;
+      if (!this.wall.length) {
+        this.phase = 'over';
+        this.winner = null;
+        this.message = '牌墙摸完了，本局流局，筹码退回';
+        this.wallet.credit(this.stake);
+        return;
+      }
+      const tile = this.wall.pop();
+      this.hands[index].push(tile);
+      this.hands[index] = sortMjTiles(this.hands[index]);
+      if (isWinningMj(this.hands[index], this.melds[index].length, mjKongCount(this.melds[index]))) {
+        this.finishWin(index, '杠上开花', true, true);
+        return;
+      }
+      this.phase = 'discard';
+      this.current = index;
+      this.message = index === 0 ? '杠后补牌，请打出一张' : `${this.players[index]}杠后补牌`;
     }
 
     discard(index, tileId) {
@@ -10720,22 +11163,83 @@ html.desktop-app .app-shell {
       this.hands[index] = sortMjTiles(this.hands[index]);
 
       if (index !== 0) {
-        if (this.canWinWith(0, tile)) {
-          this.pendingClaim = { tile, from: index, canWin: true, canPong: this.canPong(0, tile) };
+        const canWin = this.canWinWith(0, tile);
+        const canPong = this.canPong(0, tile);
+        const canKong = this.canKong(0, tile);
+        const chiOptions = index === 3 ? mjChiOptions(this.hands[0], tile) : [];
+        if (canWin || canPong || canKong || chiOptions.length) {
+          this.pendingClaim = {
+            tile,
+            from: index,
+            canWin,
+            canPong,
+            canKong,
+            canChi: chiOptions.length > 0,
+            chiOptions
+          };
           this.phase = 'claim';
-          this.message = `${this.players[index]}打出${tile.label}，你可以胡`;
-          return { ok: true, state: this.state() };
-        }
-        if (this.canPong(0, tile)) {
-          this.pendingClaim = { tile, from: index, canWin: false, canPong: true };
-          this.phase = 'claim';
-          this.message = `${this.players[index]}打出${tile.label}，你可以碰`;
+          this.message = canWin
+            ? `${this.players[index]}打出${tile.label}，你可以胡`
+            : canKong
+            ? `${this.players[index]}打出${tile.label}，你可以杠`
+            : canPong
+            ? `${this.players[index]}打出${tile.label}，你可以碰`
+            : `${this.players[index]}打出${tile.label}，你可以吃`;
           return { ok: true, state: this.state() };
         }
       }
 
-      this.advanceTurn(index);
+      const claimed = this.resolveAiClaims(tile, index);
+      if (!claimed) this.advanceTurn(index);
       return { ok: true, state: this.state() };
+    }
+
+    resolveAiClaims(tile, from) {
+      for (let index = 1; index < 4; index += 1) {
+        if (index === from) continue;
+        if (this.canWinWith(index, tile)) {
+          this.hands[index].push(tile);
+          this.finishWin(index, '点炮', false, false);
+          return true;
+        }
+        if (this.canKong(index, tile)) {
+          let removed = 0;
+          this.hands[index] = this.hands[index].filter((item) => {
+            if (removed < 3 && item.kind === tile.kind) {
+              removed += 1;
+              return false;
+            }
+            return true;
+          });
+          this.melds[index].push([tile, tile, tile, tile]);
+          if (this.discards.length && this.discards[this.discards.length - 1].tile.id === tile.id) {
+            this.discards.pop();
+          }
+          this.current = index;
+          this.message = `${this.players[index]}杠了${tile.label}`;
+          this.drawReplacement(index);
+          return true;
+        }
+        if (this.canPong(index, tile)) {
+          let removed = 0;
+          this.hands[index] = this.hands[index].filter((item) => {
+            if (removed < 2 && item.kind === tile.kind) {
+              removed += 1;
+              return false;
+            }
+            return true;
+          });
+          this.melds[index].push([tile, tile, tile]);
+          if (this.discards.length && this.discards[this.discards.length - 1].tile.id === tile.id) {
+            this.discards.pop();
+          }
+          this.current = index;
+          this.phase = 'discard';
+          this.message = `${this.players[index]}碰了${tile.label}`;
+          return true;
+        }
+      }
+      return false;
     }
 
     advanceTurn(from) {
@@ -10748,8 +11252,16 @@ html.desktop-app .app-shell {
       return this.hands[index].filter((item) => item.kind === tile.kind).length >= 2;
     }
 
+    canKong(index, tile) {
+      return this.hands[index].filter((item) => item.kind === tile.kind).length >= 3;
+    }
+
     canWinWith(index, tile) {
-      return isWinningMj(this.hands[index].concat(tile), this.melds[index].length);
+      return isWinningMj(
+        this.hands[index].concat(tile),
+        this.melds[index].length,
+        mjKongCount(this.melds[index])
+      );
     }
 
     claimPong() {
@@ -10766,14 +11278,84 @@ html.desktop-app .app-shell {
         return true;
       });
       this.melds[0].push([tile, tile, tile]);
-      if (this.discards.length && this.discards[this.discards.length - 1].tile.id === tile.id) {
-        this.discards.pop();
-      }
+      this.removeLastDiscard(tile);
       this.current = 0;
       this.phase = 'discard';
       this.pendingClaim = null;
       this.message = `你碰了${tile.label}，请打出一张牌`;
       return { ok: true, state: this.state() };
+    }
+
+    claimChi() {
+      if (
+        this.phase !== 'claim' ||
+        !this.pendingClaim ||
+        !this.pendingClaim.canChi ||
+        !this.pendingClaim.chiOptions.length
+      ) {
+        return { ok: false, message: '现在不能吃' };
+      }
+      const tile = this.pendingClaim.tile;
+      const pair = this.pendingClaim.chiOptions[0];
+      const ids = new Set(pair.map((item) => item.id));
+      this.hands[0] = this.hands[0].filter((item) => !ids.has(item.id));
+      this.melds[0].push(pair.concat(tile));
+      this.removeLastDiscard(tile);
+      this.current = 0;
+      this.phase = 'discard';
+      this.pendingClaim = null;
+      this.message = `你吃了${tile.label}，请打出一张牌`;
+      return { ok: true, state: this.state() };
+    }
+
+    claimKong() {
+      if (this.phase !== 'claim' || !this.pendingClaim || !this.pendingClaim.canKong) {
+        return { ok: false, message: '现在不能杠' };
+      }
+      const tile = this.pendingClaim.tile;
+      let removed = 0;
+      this.hands[0] = this.hands[0].filter((item) => {
+        if (removed < 3 && item.kind === tile.kind) {
+          removed += 1;
+          return false;
+        }
+        return true;
+      });
+      this.melds[0].push([tile, tile, tile, tile]);
+      this.removeLastDiscard(tile);
+      this.pendingClaim = null;
+      this.current = 0;
+      this.message = `你杠了${tile.label}，补一张牌`;
+      this.drawReplacement(0);
+      return { ok: true, state: this.state() };
+    }
+
+    concealedKongKinds() {
+      const counts = mjCounts(this.hands[0]);
+      return counts
+        .map((count, kind) => ({ count, kind }))
+        .filter((item) => item.count >= 4)
+        .map((item) => item.kind);
+    }
+
+    claimConcealedKong(kind) {
+      if (this.phase !== 'discard' || this.current !== 0) {
+        return { ok: false, message: '现在不能暗杠' };
+      }
+      const matching = this.hands[0].filter((tile) => tile.kind === kind);
+      if (matching.length < 4) return { ok: false, message: '手里没有四张相同的牌' };
+      const ids = new Set(matching.slice(0, 4).map((tile) => tile.id));
+      this.hands[0] = this.hands[0].filter((tile) => !ids.has(tile.id));
+      this.melds[0].push(matching.slice(0, 4));
+      this.message = `暗杠${matching[0].label}，补一张牌`;
+      this.drawReplacement(0);
+      return { ok: true, state: this.state() };
+    }
+
+    removeLastDiscard(tile) {
+      if (this.discards.length && this.discards[this.discards.length - 1].tile.id === tile.id) {
+        this.discards.pop();
+      }
     }
 
     claimWin() {
@@ -10782,17 +11364,18 @@ html.desktop-app .app-shell {
       }
       const tile = this.pendingClaim.tile;
       this.hands[0].push(tile);
-      this.finishWin(0, '点炮');
+      this.finishWin(0, '点炮', false, false);
       return { ok: true, state: this.state() };
     }
 
     passClaim() {
       if (this.phase !== 'claim' || !this.pendingClaim) {
-        return { ok: false, message: '现在没有可处理的碰/胡' };
+        return { ok: false, message: '现在没有可处理的吃/碰/杠/胡' };
       }
-      const from = this.pendingClaim.from;
+      const claim = this.pendingClaim;
       this.pendingClaim = null;
-      this.advanceTurn(from);
+      const claimed = this.resolveAiClaims(claim.tile, claim.from);
+      if (!claimed) this.advanceTurn(claim.from);
       return { ok: true, state: this.state() };
     }
 
@@ -10804,14 +11387,21 @@ html.desktop-app .app-shell {
       return this.discard(index, tile.id);
     }
 
-    finishWin(index, method) {
+    finishWin(index, method, selfDraw, kongDraw) {
       this.phase = 'over';
       this.winner = index;
+      const info = mjFanInfo(this, index, selfDraw, kongDraw);
+      this.winInfo = {
+        method,
+        fan: info.fan,
+        label: info.label
+      };
       if (index === 0) {
-        this.wallet.credit(this.stake * 3);
-        this.message = `${method}！你胡了，赢下 ${this.stake * 2} 筹码`;
+        const winAmount = this.stake * info.fan;
+        this.wallet.credit(this.stake + winAmount);
+        this.message = `${method} · ${info.label} ${info.fan} 番，你胡了，赢下 ${winAmount} 筹码`;
       } else {
-        this.message = `${this.players[index]}${method}胡了，这局输了`;
+        this.message = `${this.players[index]}${method}胡了（${info.label} ${info.fan} 番），这局输了`;
       }
     }
 
@@ -10825,6 +11415,8 @@ html.desktop-app .app-shell {
         current: this.current,
         pendingClaim: this.pendingClaim,
         winner: this.winner,
+        winInfo: this.winInfo || null,
+        concealedKongs: this.phase === 'discard' && this.current === 0 ? this.concealedKongKinds() : [],
         message: this.message,
         stake: this.stake,
         bet: this.bet,
@@ -10874,7 +11466,7 @@ html.desktop-app .app-shell {
   let wallet = null;
   let root = null;
   let activeGame = null;
-  let currentBet = 50;
+  let currentBet = 500;
   let timer = null;
 
   let bj = null;
@@ -10890,16 +11482,16 @@ html.desktop-app .app-shell {
       kicker: 'MAHJONG · 推倒胡',
       icon: '東',
       tone: 'jade',
-      desc: '四人单机推倒胡，可碰、可胡。',
-      note: '简化规则：不吃牌，不计番，胡牌即结算。'
+      desc: '四人单机推倒胡，可吃、碰、杠、胡。',
+      note: '休闲规则：可吃、碰、杠、胡，带基础番型。'
     },
     doudizhu: {
       title: '斗地主',
       kicker: 'DOU DIZHU · 三人局',
       icon: '斗',
       tone: 'coral',
-      desc: '叫地主、出牌、管牌，和两个 AI 打完一副。',
-      note: '支持单张、对子、三带、顺子、连对、飞机、炸弹和王炸。'
+      desc: '叫分抢地主、出牌、管牌，和两个 AI 打完一副。',
+      note: '支持 1/2/3 分叫地主、飞机带单/带对、四带二、炸弹、王炸与春天翻倍。'
     },
     blackjack: {
       title: '21 点',
@@ -10959,7 +11551,7 @@ html.desktop-app .app-shell {
     const daily = root.querySelector('[data-action="daily"]');
     if (daily) {
       daily.disabled = !wallet.dailyAvailable();
-      daily.textContent = wallet.dailyAvailable() ? '领取每日 200' : '今日已领取';
+      daily.textContent = wallet.dailyAvailable() ? '领取每日 2,000' : '今日已领取';
     }
     const rescue = root.querySelector('[data-action="rescue"]');
     if (rescue) {
@@ -11009,7 +11601,7 @@ html.desktop-app .app-shell {
 
   function betButtons(actionPrefix) {
     return `<div class="bet-options" role="group" aria-label="底注">
-      ${[10, 50, 100, 500]
+      ${[100, 500, 1000, 5000]
         .map(
           (value) =>
             `<button class="bet-chip ${value === currentBet ? 'is-active' : ''}" type="button" data-bet="${value}" ${
@@ -11086,11 +11678,11 @@ html.desktop-app .app-shell {
           <b class="chip-wallet-value" data-chip-balance>${money(chips())}</b>
           <div class="chip-wallet-actions">
             <button class="chip-wallet-button" type="button" data-action="daily">${
-              wallet.dailyAvailable() ? '领取每日 200' : '今日已领取'
+              wallet.dailyAvailable() ? '领取每日 2,000' : '今日已领取'
             }</button>
             <button class="chip-wallet-button is-ghost" type="button" data-action="rescue" ${
               wallet.rescueAvailable() ? '' : 'hidden'
-            }>领取救济 100</button>
+            }>领取救济 1,000</button>
           </div>
           <small>每天可领一次；筹码只用于本机娱乐。</small>
         </div>
@@ -11100,7 +11692,7 @@ html.desktop-app .app-shell {
         <span class="casino-fair-note">单机 · 不涉及现金</span>
       </div>
       <div class="casino-grid">${cards}</div>
-      <p class="casino-footnote">所有筹码、输赢和进度只保存在本机。没有充值、提现或联网排行；每天可以领取一次 200 筹码，余额低于 50 时还可以领取一次 100 救济。</p>
+      <p class="casino-footnote">所有筹码、输赢和进度只保存在本机。没有充值、提现或联网排行；每天可以领取一次 2,000 筹码，余额低于 500 时还可以领取一次 1,000 救济。</p>
     </div>`;
     updateChips();
   }
@@ -11118,7 +11710,7 @@ html.desktop-app .app-shell {
     clearTimer();
     activeGame = key;
     lastFocus = document.activeElement;
-    currentBet = 50;
+    currentBet = 500;
     ddzSelected = new Set();
     bj = null;
     tc = null;
@@ -11298,17 +11890,32 @@ html.desktop-app .app-shell {
     const state = ddz.state();
     if (state.phase === 'bidding') {
       const hand = state.hands[0].map((card) => ddzCard(card, false, false)).join('');
+      const isTurn = state.bidder === 0;
+      const bidLog = state.bids
+        .map((entry) => `${escapeHtml(state.players[entry.player])}${entry.value === 0 ? '不叫' : `叫 ${entry.value} 分`}`)
+        .join(' · ');
+      const actions = isTurn
+        ? `<button class="primary-button" type="button" data-action="ddz-bid" data-value="1">叫 1 分</button>
+           <button class="secondary-button" type="button" data-action="ddz-bid" data-value="2" ${
+             state.highestBid >= 2 ? 'disabled' : ''
+           }>叫 2 分</button>
+           <button class="secondary-button" type="button" data-action="ddz-bid" data-value="3" ${
+             state.highestBid >= 3 ? 'disabled' : ''
+           }>叫 3 分</button>
+           <button class="secondary-button" type="button" data-action="ddz-pass-bid">不叫</button>`
+        : `<span class="casino-thinking">${escapeHtml(state.players[state.bidder])}正在叫分…</span>`;
       root.innerHTML = shell(
         '斗地主',
         GAME_META.doudizhu.kicker,
         `<section class="ddz-bid">
-          <div class="ddz-bid-head"><span class="casino-kicker">CALL THE LANDLORD</span><h3>叫地主</h3><p>看看手牌，决定要不要拿三张底牌。</p></div>
+          <div class="ddz-bid-head"><span class="casino-kicker">AUCTION · CALL THE LANDLORD</span><h3>叫地主</h3><p>按顺序叫 1 / 2 / 3 分，最高分成为地主；三家都不叫则重新发牌。</p></div>
           <div class="ddz-bid-hand">${hand}</div>
-          <div class="casino-actionbar">
-            <button class="primary-button" type="button" data-action="ddz-call">叫地主</button>
-            <button class="secondary-button" type="button" data-action="ddz-skip-bid">不叫，当农民</button>
+          <div class="ddz-bid-status">
+            <span>当前最高 <b>${state.highestBid} 分</b></span>
+            <span>${bidLog || '还没有人叫分'}</span>
           </div>
-          <p class="casino-bet-note">底注 ${state.stake} · 你当前 ${state.hands[0].length} 张牌</p>
+          <div class="casino-actionbar">${actions}</div>
+          <p class="casino-bet-note">底注 ${state.stake} · 你当前 ${state.hands[0].length} 张牌 · 倍率 ${state.multiplier}</p>
         </section>`
       );
       updateChips();
@@ -11362,6 +11969,9 @@ html.desktop-app .app-shell {
         <div class="ddz-center">
           <div class="ddz-center-label">${last ? '上一手' : '新一轮'}</div>
           ${lastCards}
+          <div class="ddz-bottom-cards"><span>底牌</span>${state.bottom
+            .map((card) => cardHtml(card, false, 'is-mini'))
+            .join('')}</div>
           <div class="ddz-landlord-note">${
             state.landlord === null ? '' : state.landlord === 0 ? '你是地主' : '你是农民'
           }</div>
@@ -11371,7 +11981,7 @@ html.desktop-app .app-shell {
           <div class="ddz-hand">${hand}</div>
         </div>
         <div class="casino-actionbar ddz-actionbar">${actionBar}
-          <span class="casino-bet-note">底注 ${state.stake} · 余额 <b data-chip-balance>${money(chips())}</b></span>
+          <span class="casino-bet-note">底注 ${state.stake} · ${state.multiplier} 倍 · 余额 <b data-chip-balance>${money(chips())}</b></span>
         </div>
       </section>`
     );
@@ -11393,7 +12003,19 @@ html.desktop-app .app-shell {
 
   function scheduleDdzAi() {
     clearTimer();
-    if (!ddz || ddz.phase !== 'playing' || ddz.current === 0) return;
+    if (!ddz) return;
+    if (ddz.phase === 'bidding' && ddz.bidder !== 0) {
+      timer = global.setTimeout(() => {
+        timer = null;
+        if (!ddz || ddz.phase !== 'bidding' || ddz.bidder === 0) return;
+        ddz.aiBid();
+        sound('click');
+        renderDdz();
+        scheduleDdzAi();
+      }, 650);
+      return;
+    }
+    if (ddz.phase !== 'playing' || ddz.current === 0) return;
     timer = global.setTimeout(() => {
       timer = null;
       if (!ddz || ddz.phase !== 'playing' || ddz.current === 0) return;
@@ -11410,10 +12032,13 @@ html.desktop-app .app-shell {
 
   function mjSeat(index, position) {
     const isLandlord = index === 0;
+    const meldCount = mj.melds[index] ? mj.melds[index].length : 0;
     return `<div class="mj-seat ${position}">
       <span class="mj-avatar">${index === 0 ? '你' : ['', '岚', '满', '周'][index]}</span>
       <strong>${escapeHtml(mj.players[index])}</strong>
-      <small>${index === 0 ? '本家' : 'AI'} · ${mj.hands[index].length} 张${isLandlord ? ' · 庄' : ''}</small>
+      <small>${index === 0 ? '本家' : 'AI'} · ${mj.hands[index].length} 张${meldCount ? ` · ${meldCount} 副露` : ''}${
+        isLandlord ? ' · 庄' : ''
+      }</small>
     </div>`;
   }
 
@@ -11448,7 +12073,9 @@ html.desktop-app .app-shell {
         <strong>${escapeHtml(mj.players[state.pendingClaim.from])}打出，你可以操作</strong>
         <div class="casino-actionbar">
           ${state.pendingClaim.canWin ? '<button class="primary-button" type="button" data-action="mj-win">胡</button>' : ''}
+          ${state.pendingClaim.canKong ? '<button class="secondary-button" type="button" data-action="mj-kong">杠</button>' : ''}
           ${state.pendingClaim.canPong ? '<button class="secondary-button" type="button" data-action="mj-pong">碰</button>' : ''}
+          ${state.pendingClaim.canChi ? '<button class="secondary-button" type="button" data-action="mj-chi">吃</button>' : ''}
           <button class="secondary-button" type="button" data-action="mj-pass-claim">过</button>
         </div>
       </div>`;
@@ -11458,7 +12085,15 @@ html.desktop-app .app-shell {
         <button class="primary-button" type="button" data-action="mj-again">再来一局</button>
         <button class="secondary-button" type="button" data-action="back">回牌桌</button>`;
     } else if (state.current === 0) {
-      actions = '<span class="mj-turn-hint">轮到你 · 点一张手牌打出</span>';
+      const kongButtons = (state.concealedKongs || [])
+        .map((kind) => {
+          const tile = state.hands[0].find((item) => item.kind === kind);
+          return `<button class="secondary-button" type="button" data-action="mj-concealed-kong" data-kind="${kind}">暗杠${escapeHtml(
+            tile ? tile.label : ''
+          )}</button>`;
+        })
+        .join('');
+      actions = `<span class="mj-turn-hint">轮到你 · 点一张手牌打出</span>${kongButtons}`;
     } else {
       actions = `<span class="casino-thinking">${escapeHtml(mj.players[state.current])}摸牌 / 出牌中…</span>`;
     }
@@ -11479,7 +12114,7 @@ html.desktop-app .app-shell {
         <div class="mj-actionbar">${actions}
           <span class="casino-bet-note">底注 ${state.stake} · 余额 <b data-chip-balance>${money(chips())}</b></span>
         </div>
-        <p class="mj-note">推倒胡简化规则：不吃牌，可碰、可胡；不计番，胡牌即结算。</p>
+        <p class="mj-note">休闲推倒胡：可吃、碰、杠、胡；带基础番型，不计完整番表。</p>
       </section>`
     );
     updateChips();
@@ -11573,14 +12208,17 @@ html.desktop-app .app-shell {
         return renderThreeCard();
       }
       if (action === 'doudizhu-start') return startDdz();
-      if (action === 'ddz-call') {
-        ddz.callLandlord(true);
+      if (action === 'ddz-bid') {
+        const value = Number(actionElement.getAttribute('data-value'));
+        const result = ddz.bid(value);
+        if (!result.ok) return toast(result.message);
         sound('click');
         renderDdz();
-        return;
+        return scheduleDdzAi();
       }
-      if (action === 'ddz-skip-bid') {
-        ddz.callLandlord(false);
+      if (action === 'ddz-pass-bid') {
+        const result = ddz.bid(0);
+        if (!result.ok) return toast(result.message);
         sound('click');
         renderDdz();
         return scheduleDdzAi();
@@ -11621,6 +12259,28 @@ html.desktop-app .app-shell {
       if (action === 'mahjong-start') return startMahjong();
       if (action === 'mj-pong') {
         const result = mj.claimPong();
+        if (!result.ok) return toast(result.message);
+        sound('click');
+        renderMahjong();
+        return;
+      }
+      if (action === 'mj-chi') {
+        const result = mj.claimChi();
+        if (!result.ok) return toast(result.message);
+        sound('click');
+        renderMahjong();
+        return;
+      }
+      if (action === 'mj-kong') {
+        const result = mj.claimKong();
+        if (!result.ok) return toast(result.message);
+        sound('click');
+        renderMahjong();
+        return;
+      }
+      if (action === 'mj-concealed-kong') {
+        const kind = Number(actionElement.getAttribute('data-kind'));
+        const result = mj.claimConcealedKong(kind);
         if (!result.ok) return toast(result.message);
         sound('click');
         renderMahjong();
@@ -12186,7 +12846,7 @@ html.desktop-app .app-shell {
     const value = Number(balance);
     chipBalance.textContent = Number.isFinite(value)
       ? value.toLocaleString('zh-CN')
-      : '1,000';
+      : '10,000';
   }
 
   function updateHeaderBadge() {
@@ -15672,7 +16332,7 @@ html.desktop-app .app-shell {
     casino: [
       {
         title: '筹码',
-        text: '初始 1,000 筹码。每天可以在牌桌领取 200；余额低于 50 时还能领取一次 100 救济。筹码只在本机娱乐，不涉及现金、充值或提现。'
+        text: '初始 10,000 筹码。每天可以在牌桌领取 2,000；余额低于 500 时还能领取一次 1,000 救济。筹码只在本机娱乐，不涉及现金、充值或提现。'
       },
       {
         title: '21 点',
@@ -15684,7 +16344,7 @@ html.desktop-app .app-shell {
       },
       {
         title: '斗地主 / 麻将',
-        text: '斗地主支持叫地主、出牌、管牌和过牌；麻将采用推倒胡简化规则，可碰、可胡，不吃牌、不计番。'
+        text: '斗地主支持 1/2/3 分抢地主、春天、炸弹翻倍与完整牌型；麻将采用休闲推倒胡，可吃、碰、杠、胡，并带基础番型。'
       }
     ]
   };

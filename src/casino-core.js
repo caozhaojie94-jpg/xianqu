@@ -10,10 +10,11 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const STORAGE_KEY = 'xianqu.chips.v1';
-  const START_BALANCE = 1000;
-  const DAILY_BONUS = 200;
-  const RESCUE_BONUS = 100;
+  const STORAGE_KEY = 'xianqu.chips.v2';
+  const LEGACY_STORAGE_KEY = 'xianqu.chips.v1';
+  const START_BALANCE = 10000;
+  const DAILY_BONUS = 2000;
+  const RESCUE_BONUS = 1000;
 
   function todayKey() {
     const now = new Date();
@@ -52,11 +53,25 @@
 
     load() {
       const saved = readJson(this.key);
-      if (!saved) return;
-      const balance = Number(saved.balance);
-      this.balance = Number.isFinite(balance) && balance >= 0 ? Math.floor(balance) : START_BALANCE;
-      this.lastDaily = typeof saved.lastDaily === 'string' ? saved.lastDaily : '';
-      this.lastRescue = typeof saved.lastRescue === 'string' ? saved.lastRescue : '';
+      if (saved) {
+        const balance = Number(saved.balance);
+        this.balance = Number.isFinite(balance) && balance >= 0 ? Math.floor(balance) : START_BALANCE;
+        this.lastDaily = typeof saved.lastDaily === 'string' ? saved.lastDaily : '';
+        this.lastRescue = typeof saved.lastRescue === 'string' ? saved.lastRescue : '';
+        return;
+      }
+
+      // 1.5 版的筹码是 1,000 起；升级到 1.6 时整体放大十倍。
+      const legacy = readJson(LEGACY_STORAGE_KEY);
+      if (legacy) {
+        const oldBalance = Number(legacy.balance);
+        this.balance = Number.isFinite(oldBalance)
+          ? Math.max(START_BALANCE, Math.floor(oldBalance * 10))
+          : START_BALANCE;
+        this.lastDaily = typeof legacy.lastDaily === 'string' ? legacy.lastDaily : '';
+        this.lastRescue = typeof legacy.lastRescue === 'string' ? legacy.lastRescue : '';
+        this.save();
+      }
     }
 
     save() {
@@ -118,7 +133,7 @@
     }
 
     rescueAvailable() {
-      return this.balance < 50 && this.lastRescue !== todayKey();
+      return this.balance < 500 && this.lastRescue !== todayKey();
     }
 
     claimRescue() {
@@ -221,7 +236,7 @@
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.bet = Math.max(1, Math.floor(opts.bet || 50));
+      this.bet = Math.max(1, Math.floor(opts.bet || 500));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.deck = [];
       this.player = [];
@@ -402,7 +417,7 @@
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.bet = Math.max(1, Math.floor(opts.bet || 50));
+      this.bet = Math.max(1, Math.floor(opts.bet || 500));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.players = [];
       this.phase = 'idle';
@@ -558,6 +573,40 @@
     return counts;
   }
 
+  function ddzConsecutive(values) {
+    for (let i = 1; i < values.length; i += 1) {
+      if (values[i] !== values[i - 1] + 1) return false;
+    }
+    return true;
+  }
+
+  function findAirplaneCore(counts, k, wingType) {
+    for (let start = 3; start + k - 1 <= 14; start += 1) {
+      const seq = [];
+      for (let i = 0; i < k; i += 1) seq.push(start + i);
+      if (!seq.every((value) => counts[value] >= 3)) continue;
+      const remaining = Object.assign({}, counts);
+      seq.forEach((value) => {
+        remaining[value] -= 3;
+      });
+      const restValues = Object.keys(remaining)
+        .map(Number)
+        .filter((value) => remaining[value] > 0);
+      const restCount = restValues.reduce((sum, value) => sum + remaining[value], 0);
+      if (wingType === 'single' && restCount === k) {
+        return { rank: seq[seq.length - 1], length: k * 4, label: '飞机带单' };
+      }
+      if (
+        wingType === 'pair' &&
+        restCount === k * 2 &&
+        restValues.every((value) => remaining[value] === 2)
+      ) {
+        return { rank: seq[seq.length - 1], length: k * 5, label: '飞机带对' };
+      }
+    }
+    return null;
+  }
+
   function classifyDdz(cards) {
     const list = sortDdzCards(cards);
     const n = list.length;
@@ -572,6 +621,28 @@
     if (n === 4 && values.length === 1 && counts[values[0]] === 4) {
       return { type: 'bomb', rank: values[0], length: 4, label: '炸弹' };
     }
+
+    const bombGroup = groups.find((group) => group.count === 4);
+    if (bombGroup) {
+      const rest = groups.filter((group) => group !== bombGroup);
+      const restCount = rest.reduce((sum, group) => sum + group.count, 0);
+      if (n === 6 && restCount === 2) {
+        return { type: 'fourTwoSingle', rank: bombGroup.value, length: 6, label: '四带二' };
+      }
+      if (n === 8 && restCount === 4 && rest.every((group) => group.count === 2)) {
+        return { type: 'fourTwoPair', rank: bombGroup.value, length: 8, label: '四带两对' };
+      }
+    }
+
+    if (n >= 8 && n % 4 === 0) {
+      const airplaneSingle = findAirplaneCore(counts, n / 4, 'single');
+      if (airplaneSingle) return { type: 'airplaneSingle', ...airplaneSingle };
+    }
+    if (n >= 10 && n % 5 === 0) {
+      const airplanePair = findAirplaneCore(counts, n / 5, 'pair');
+      if (airplanePair) return { type: 'airplanePair', ...airplanePair };
+    }
+
     if (n === 1) {
       return { type: 'single', rank: values[0], length: 1, label: '单张' };
     }
@@ -597,20 +668,25 @@
     }
 
     const sortedValues = values.slice().sort((a, b) => a - b);
-    const consecutive = function (arr) {
-      for (let i = 1; i < arr.length; i += 1) {
-        if (arr[i] !== arr[i - 1] + 1) return false;
-      }
-      return true;
-    };
-
-    if (n >= 5 && values.length === n && consecutive(sortedValues) && sortedValues[n - 1] <= 14) {
+    if (n >= 5 && values.length === n && ddzConsecutive(sortedValues) && sortedValues[n - 1] <= 14) {
       return { type: 'straight', rank: sortedValues[n - 1], length: n, label: '顺子' };
     }
-    if (n >= 6 && n % 2 === 0 && groups.every((group) => group.count === 2) && consecutive(sortedValues) && sortedValues[sortedValues.length - 1] <= 14) {
+    if (
+      n >= 6 &&
+      n % 2 === 0 &&
+      groups.every((group) => group.count === 2) &&
+      ddzConsecutive(sortedValues) &&
+      sortedValues[sortedValues.length - 1] <= 14
+    ) {
       return { type: 'pairStraight', rank: sortedValues[sortedValues.length - 1], length: n, label: '连对' };
     }
-    if (n >= 6 && n % 3 === 0 && groups.every((group) => group.count === 3) && consecutive(sortedValues) && sortedValues[sortedValues.length - 1] <= 14) {
+    if (
+      n >= 6 &&
+      n % 3 === 0 &&
+      groups.every((group) => group.count === 3) &&
+      ddzConsecutive(sortedValues) &&
+      sortedValues[sortedValues.length - 1] <= 14
+    ) {
       return { type: 'airplane', rank: sortedValues[sortedValues.length - 1], length: n, label: '飞机' };
     }
     return null;
@@ -673,6 +749,49 @@
       });
     });
 
+    values.forEach((bombValue) => {
+      if (groups[bombValue].length < 4) return;
+      const restSingles = [];
+      values.forEach((value) => {
+        if (value === bombValue) return;
+        restSingles.push(...groups[value]);
+      });
+      if (restSingles.length >= 2) {
+        push(groups[bombValue].slice(0, 4).concat(restSingles.slice(0, 2)));
+      }
+      const restPairs = [];
+      values.forEach((value) => {
+        if (value === bombValue || groups[value].length < 2) return;
+        restPairs.push(groups[value].slice(0, 2));
+      });
+      if (restPairs.length >= 2) {
+        push(groups[bombValue].slice(0, 4).concat(restPairs[0], restPairs[1]));
+      }
+    });
+
+    for (let start = 3; start <= 13; start += 1) {
+      for (let length = 2; start + length - 1 <= 14; length += 1) {
+        const seq = [];
+        for (let i = 0; i < length; i += 1) seq.push(start + i);
+        if (!seq.every((value) => groups[value] && groups[value].length >= 3)) continue;
+        const core = seq.reduce((cards, value) => cards.concat(take(value, 3)), []);
+        const wings = [];
+        values.forEach((value) => {
+          if (seq.includes(value)) return;
+          groups[value].forEach((card) => wings.push(card));
+        });
+        if (wings.length >= length) push(core.concat(wings.slice(0, length)));
+        const pairWings = [];
+        values.forEach((value) => {
+          if (seq.includes(value) || groups[value].length < 2) return;
+          pairWings.push(groups[value].slice(0, 2));
+        });
+        if (pairWings.length >= length) {
+          push(core.concat(...pairWings.slice(0, length)));
+        }
+      }
+    }
+
     for (let start = 3; start <= 10; start += 1) {
       for (let length = 5; start + length - 1 <= 14; length += 1) {
         const seq = [];
@@ -733,7 +852,7 @@
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.bet = Math.max(1, Math.floor(opts.bet || 50));
+      this.bet = Math.max(1, Math.floor(opts.bet || 500));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.hands = [[], [], []];
       this.bottom = [];
@@ -745,6 +864,15 @@
       this.winner = null;
       this.message = '';
       this.stake = 0;
+      this.bids = [];
+      this.bidder = 0;
+      this.highestBid = 0;
+      this.highestBidder = null;
+      this.bidActions = 0;
+      this.multiplier = 1;
+      this.bombCount = 0;
+      this.playedCounts = [0, 0, 0];
+      this.playedHands = [0, 0, 0];
     }
 
     start() {
@@ -752,6 +880,11 @@
         return { ok: false, message: '筹码不足，先去领一下补给吧' };
       }
       this.stake = this.bet;
+      this.deal();
+      return { ok: true, state: this.state() };
+    }
+
+    deal() {
       const deck = shuffle(makeDdzDeck(), this.random);
       this.hands = [[], [], []];
       for (let i = 0; i < 51; i += 1) this.hands[i % 3].push(deck.pop());
@@ -763,20 +896,91 @@
       this.passes = 0;
       this.phase = 'bidding';
       this.winner = null;
-      this.message = '看牌后决定要不要叫地主';
+      this.bids = [];
+      this.bidder = 0;
+      this.highestBid = 0;
+      this.highestBidder = null;
+      this.bidActions = 0;
+      this.multiplier = 1;
+      this.bombCount = 0;
+      this.playedCounts = [0, 0, 0];
+      this.playedHands = [0, 0, 0];
+      this.message = '叫分：1 分、2 分、3 分，或者不叫';
+    }
+
+    handBidStrength(index) {
+      const hand = this.hands[index];
+      let score = 0;
+      hand.forEach((card) => {
+        if (card.value >= 15) score += 2.4;
+        else if (card.value === 14) score += 1.2;
+        else if (card.value === 13) score += 0.8;
+      });
+      const counts = ddzCounts(hand);
+      Object.values(counts).forEach((count) => {
+        if (count === 4) score += 3.2;
+        else if (count === 3) score += 1.2;
+      });
+      if (counts[16] && counts[17]) score += 3;
+      return score;
+    }
+
+    bid(value) {
+      if (this.phase !== 'bidding') return { ok: false, message: '现在不能叫分' };
+      const bid = Number(value);
+      if (![0, 1, 2, 3].includes(bid)) return { ok: false, message: '只能叫 1、2、3 分或不叫' };
+      if (bid > 0 && bid <= this.highestBid) {
+        return { ok: false, message: `叫分必须高于 ${this.highestBid} 分` };
+      }
+      if (bid > 0) {
+        this.highestBid = bid;
+        this.highestBidder = this.bidder;
+      }
+      this.bids.push({ player: this.bidder, value: bid });
+      this.bidActions += 1;
+
+      if (this.highestBid === 3 || this.bidActions >= 3) {
+        this.finalizeBidding();
+        return { ok: true, state: this.state() };
+      }
+      this.bidder = (this.bidder + 1) % 3;
+      this.message = bid === 0
+        ? `${this.playerName((this.bidder + 2) % 3)}不叫`
+        : `${this.playerName((this.bidder + 2) % 3)}叫 ${bid} 分`;
       return { ok: true, state: this.state() };
     }
 
-    callLandlord(want) {
-      if (this.phase !== 'bidding') return { ok: false, message: '现在不能叫地主' };
-      this.landlord = want ? 0 : 1;
+    finalizeBidding() {
+      if (this.highestBidder === null || this.highestBid === 0) {
+        this.deal();
+        this.message = '三家都不叫，重新发牌';
+        return;
+      }
+      this.landlord = this.highestBidder;
+      this.multiplier = this.highestBid;
       this.hands[this.landlord] = sortDdzCards(this.hands[this.landlord].concat(this.bottom));
       this.phase = 'playing';
       this.current = this.landlord;
       this.lastPlay = null;
       this.passes = 0;
-      this.message = this.landlord === 0 ? '你成为地主，先出牌' : '阿岚成为地主，你先看牌';
-      return { ok: true, state: this.state() };
+      this.message = this.landlord === 0
+        ? '你成为地主，先出牌'
+        : `${this.playerName(this.landlord)}成为地主`;
+    }
+
+    aiBid() {
+      if (this.phase !== 'bidding' || this.bidder === 0) return null;
+      const index = this.bidder;
+      const score = this.handBidStrength(index);
+      let bid = 0;
+      if (score >= 8) bid = 3;
+      else if (score >= 5.5) bid = 2;
+      else if (score >= 3.5) bid = 1;
+      if (bid > 0 && bid <= this.highestBid) {
+        bid = score >= this.highestBid + 2.5 ? this.highestBid + 1 : 0;
+      }
+      if (bid > 3) bid = 0;
+      return this.bid(bid);
     }
 
     play(index, cards) {
@@ -796,6 +1000,12 @@
       this.hands[index] = this.hands[index].filter((card) => !ids.has(card.id));
       this.lastPlay = { player: index, cards: sortDdzCards(cards), pattern };
       this.passes = 0;
+      this.playedCounts[index] += cards.length;
+      this.playedHands[index] += 1;
+      if (pattern.type === 'bomb' || pattern.type === 'rocket') {
+        this.bombCount += 1;
+        this.multiplier = Math.min(16, this.multiplier * 2);
+      }
       if (!this.hands[index].length) {
         this.finish(index);
       } else {
@@ -828,6 +1038,15 @@
     aiTurn() {
       if (this.phase !== 'playing' || this.current === 0) return null;
       const index = this.current;
+      if (
+        this.landlord !== index &&
+        this.lastPlay &&
+        this.lastPlay.player !== this.landlord &&
+        this.lastPlay.player !== index &&
+        this.hands[this.lastPlay.player].length <= 5
+      ) {
+        return this.pass(index);
+      }
       const move = chooseDdzMove(this.hands[index], this.lastPlay ? this.lastPlay.pattern : null, this.random);
       if (move) return this.play(index, move.cards);
       return this.pass(index);
@@ -837,12 +1056,23 @@
       this.phase = 'over';
       this.winner = index;
       const landlordWon = index === this.landlord;
+      const farmers = [0, 1, 2].filter((seat) => seat !== this.landlord);
+      const farmerPlayed = farmers.reduce((sum, seat) => sum + this.playedCounts[seat], 0);
+      let spring = '';
+      if (landlordWon && farmerPlayed === 0) {
+        this.multiplier = Math.min(32, this.multiplier * 2);
+        spring = ' · 春天';
+      } else if (!landlordWon && this.playedHands[this.landlord] <= 1) {
+        this.multiplier = Math.min(32, this.multiplier * 2);
+        spring = ' · 反春天';
+      }
       const playerSideWon = this.landlord === 0 ? landlordWon : !landlordWon;
+      const winAmount = this.stake * this.multiplier;
       if (playerSideWon) {
-        this.wallet.credit(this.stake * 2);
-        this.message = this.landlord === 0 ? '地主获胜，你赢下筹码' : '农民获胜，你赢下筹码';
+        this.wallet.credit(this.stake + winAmount);
+        this.message = `${this.landlord === 0 ? '地主' : '农民'}获胜${spring} · ${this.multiplier} 倍，你赢下 ${winAmount} 筹码`;
       } else {
-        this.message = this.landlord === 0 ? '农民获胜，这局输了' : '地主获胜，这局输了';
+        this.message = `${this.landlord === 0 ? '农民' : '地主'}获胜${spring} · ${this.multiplier} 倍，这局输了`;
       }
     }
 
@@ -866,6 +1096,13 @@
         message: this.message,
         stake: this.stake,
         bet: this.bet,
+        multiplier: this.multiplier,
+        bombs: this.bombCount,
+        bids: this.bids.slice(),
+        bidder: this.bidder,
+        highestBid: this.highestBid,
+        highestBidder: this.highestBidder,
+        bidActions: this.bidActions,
         players: ['你', '阿岚', '小满']
       };
     }
@@ -948,11 +1185,16 @@
     return false;
   }
 
-  function isWinningMj(tiles, meldCount) {
+  function mjKongCount(melds) {
+    return (melds || []).filter((meld) => meld.length === 4).length;
+  }
+
+  function isWinningMj(tiles, meldCount, kongCount) {
     const melds = meldCount || 0;
+    const kongs = kongCount || 0;
     const counts = mjCounts(tiles);
     const total = counts.reduce((sum, count) => sum + count, 0);
-    if (total !== 14 - melds * 3) return false;
+    if (total !== 14 - melds * 3 - kongs) return false;
 
     if (melds === 0 && counts.every((count) => count === 0 || count === 2)) {
       return true;
@@ -968,6 +1210,75 @@
       counts[kind] += 2;
     }
     return false;
+  }
+
+  function mjChiOptions(hand, tile) {
+    if (tile.honor) return [];
+    const result = [];
+    const base = tile.kind - (tile.num - 1);
+    const patterns = [
+      [tile.num - 2, tile.num - 1],
+      [tile.num - 1, tile.num + 1],
+      [tile.num + 1, tile.num + 2]
+    ];
+    patterns.forEach((pair) => {
+      if (pair[0] < 1 || pair[1] > 9) return;
+      const first = hand.find((item) => item.kind === base + pair[0] - 1);
+      const second = hand.find((item) => item.kind === base + pair[1] - 1);
+      if (first && second) result.push([first, second]);
+    });
+    return result;
+  }
+
+  function mjFanInfo(game, index, selfDraw, kongDraw) {
+    const hand = game.hands[index];
+    const melds = game.melds[index];
+    const all = hand.concat(melds.reduce((tiles, meld) => tiles.concat(meld), []));
+    const suited = all.filter((tile) => tile.suit === '万' || tile.suit === '筒' || tile.suit === '条');
+    const suits = new Set(suited.map((tile) => tile.suit));
+    const hasHonor = all.some((tile) => tile.honor);
+    const counts = mjCounts(hand);
+    let fan = 1;
+    let label = '平胡';
+
+    const sevenPairs =
+      melds.length === 0 &&
+      hand.length === 14 &&
+      counts.every((count) => count === 0 || count === 2);
+    if (sevenPairs) {
+      fan = 4;
+      label = '七对';
+    } else if (suits.size === 1 && !hasHonor) {
+      fan = 3;
+      label = '清一色';
+    } else if (suits.size === 1 && hasHonor) {
+      fan = 2;
+      label = '混一色';
+    }
+
+    const allTriplets = (function () {
+      if (!all.length) return false;
+      const local = mjCounts(hand);
+      for (let pair = 0; pair < local.length; pair += 1) {
+        if (local[pair] < 2) continue;
+        local[pair] -= 2;
+        if (local.every((count) => count % 3 === 0)) {
+          local[pair] += 2;
+          return melds.every((meld) => meld.length >= 3) && local.every((count) => count === 0 || count === 3);
+        }
+        local[pair] += 2;
+      }
+      return false;
+    })();
+    if (allTriplets && label === '平胡') {
+      fan = 2;
+      label = '碰碰胡';
+    }
+
+    if (selfDraw) fan += 1;
+    if (kongDraw) fan += 1;
+    fan = Math.min(fan, 10);
+    return { fan, label };
   }
 
   function chooseMjDiscard(hand) {
@@ -1005,7 +1316,7 @@
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.bet = Math.max(1, Math.floor(opts.bet || 50));
+      this.bet = Math.max(1, Math.floor(opts.bet || 500));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.wall = [];
       this.hands = [[], [], [], []];
@@ -1015,6 +1326,7 @@
       this.phase = 'idle';
       this.pendingClaim = null;
       this.winner = null;
+      this.winInfo = null;
       this.message = '';
       this.stake = 0;
       this.players = ['你', '阿岚', '小满', '老周'];
@@ -1039,6 +1351,7 @@
       this.phase = 'discard';
       this.pendingClaim = null;
       this.winner = null;
+      this.winInfo = null;
       this.message = '你坐庄，先摸一张';
       this.drawFor(0);
       return { ok: true, state: this.state() };
@@ -1056,13 +1369,34 @@
       const tile = this.wall.pop();
       this.hands[index].push(tile);
       this.hands[index] = sortMjTiles(this.hands[index]);
-      if (isWinningMj(this.hands[index], this.melds[index].length)) {
-        this.finishWin(index, '自摸');
+      if (isWinningMj(this.hands[index], this.melds[index].length, mjKongCount(this.melds[index]))) {
+        this.finishWin(index, '自摸', true, false);
         return;
       }
       this.phase = 'discard';
       this.current = index;
       this.message = index === 0 ? '轮到你了，选一张牌打出' : `${this.players[index]}摸牌`;
+    }
+
+    drawReplacement(index) {
+      if (this.phase === 'over') return;
+      if (!this.wall.length) {
+        this.phase = 'over';
+        this.winner = null;
+        this.message = '牌墙摸完了，本局流局，筹码退回';
+        this.wallet.credit(this.stake);
+        return;
+      }
+      const tile = this.wall.pop();
+      this.hands[index].push(tile);
+      this.hands[index] = sortMjTiles(this.hands[index]);
+      if (isWinningMj(this.hands[index], this.melds[index].length, mjKongCount(this.melds[index]))) {
+        this.finishWin(index, '杠上开花', true, true);
+        return;
+      }
+      this.phase = 'discard';
+      this.current = index;
+      this.message = index === 0 ? '杠后补牌，请打出一张' : `${this.players[index]}杠后补牌`;
     }
 
     discard(index, tileId) {
@@ -1076,22 +1410,83 @@
       this.hands[index] = sortMjTiles(this.hands[index]);
 
       if (index !== 0) {
-        if (this.canWinWith(0, tile)) {
-          this.pendingClaim = { tile, from: index, canWin: true, canPong: this.canPong(0, tile) };
+        const canWin = this.canWinWith(0, tile);
+        const canPong = this.canPong(0, tile);
+        const canKong = this.canKong(0, tile);
+        const chiOptions = index === 3 ? mjChiOptions(this.hands[0], tile) : [];
+        if (canWin || canPong || canKong || chiOptions.length) {
+          this.pendingClaim = {
+            tile,
+            from: index,
+            canWin,
+            canPong,
+            canKong,
+            canChi: chiOptions.length > 0,
+            chiOptions
+          };
           this.phase = 'claim';
-          this.message = `${this.players[index]}打出${tile.label}，你可以胡`;
-          return { ok: true, state: this.state() };
-        }
-        if (this.canPong(0, tile)) {
-          this.pendingClaim = { tile, from: index, canWin: false, canPong: true };
-          this.phase = 'claim';
-          this.message = `${this.players[index]}打出${tile.label}，你可以碰`;
+          this.message = canWin
+            ? `${this.players[index]}打出${tile.label}，你可以胡`
+            : canKong
+            ? `${this.players[index]}打出${tile.label}，你可以杠`
+            : canPong
+            ? `${this.players[index]}打出${tile.label}，你可以碰`
+            : `${this.players[index]}打出${tile.label}，你可以吃`;
           return { ok: true, state: this.state() };
         }
       }
 
-      this.advanceTurn(index);
+      const claimed = this.resolveAiClaims(tile, index);
+      if (!claimed) this.advanceTurn(index);
       return { ok: true, state: this.state() };
+    }
+
+    resolveAiClaims(tile, from) {
+      for (let index = 1; index < 4; index += 1) {
+        if (index === from) continue;
+        if (this.canWinWith(index, tile)) {
+          this.hands[index].push(tile);
+          this.finishWin(index, '点炮', false, false);
+          return true;
+        }
+        if (this.canKong(index, tile)) {
+          let removed = 0;
+          this.hands[index] = this.hands[index].filter((item) => {
+            if (removed < 3 && item.kind === tile.kind) {
+              removed += 1;
+              return false;
+            }
+            return true;
+          });
+          this.melds[index].push([tile, tile, tile, tile]);
+          if (this.discards.length && this.discards[this.discards.length - 1].tile.id === tile.id) {
+            this.discards.pop();
+          }
+          this.current = index;
+          this.message = `${this.players[index]}杠了${tile.label}`;
+          this.drawReplacement(index);
+          return true;
+        }
+        if (this.canPong(index, tile)) {
+          let removed = 0;
+          this.hands[index] = this.hands[index].filter((item) => {
+            if (removed < 2 && item.kind === tile.kind) {
+              removed += 1;
+              return false;
+            }
+            return true;
+          });
+          this.melds[index].push([tile, tile, tile]);
+          if (this.discards.length && this.discards[this.discards.length - 1].tile.id === tile.id) {
+            this.discards.pop();
+          }
+          this.current = index;
+          this.phase = 'discard';
+          this.message = `${this.players[index]}碰了${tile.label}`;
+          return true;
+        }
+      }
+      return false;
     }
 
     advanceTurn(from) {
@@ -1104,8 +1499,16 @@
       return this.hands[index].filter((item) => item.kind === tile.kind).length >= 2;
     }
 
+    canKong(index, tile) {
+      return this.hands[index].filter((item) => item.kind === tile.kind).length >= 3;
+    }
+
     canWinWith(index, tile) {
-      return isWinningMj(this.hands[index].concat(tile), this.melds[index].length);
+      return isWinningMj(
+        this.hands[index].concat(tile),
+        this.melds[index].length,
+        mjKongCount(this.melds[index])
+      );
     }
 
     claimPong() {
@@ -1122,14 +1525,84 @@
         return true;
       });
       this.melds[0].push([tile, tile, tile]);
-      if (this.discards.length && this.discards[this.discards.length - 1].tile.id === tile.id) {
-        this.discards.pop();
-      }
+      this.removeLastDiscard(tile);
       this.current = 0;
       this.phase = 'discard';
       this.pendingClaim = null;
       this.message = `你碰了${tile.label}，请打出一张牌`;
       return { ok: true, state: this.state() };
+    }
+
+    claimChi() {
+      if (
+        this.phase !== 'claim' ||
+        !this.pendingClaim ||
+        !this.pendingClaim.canChi ||
+        !this.pendingClaim.chiOptions.length
+      ) {
+        return { ok: false, message: '现在不能吃' };
+      }
+      const tile = this.pendingClaim.tile;
+      const pair = this.pendingClaim.chiOptions[0];
+      const ids = new Set(pair.map((item) => item.id));
+      this.hands[0] = this.hands[0].filter((item) => !ids.has(item.id));
+      this.melds[0].push(pair.concat(tile));
+      this.removeLastDiscard(tile);
+      this.current = 0;
+      this.phase = 'discard';
+      this.pendingClaim = null;
+      this.message = `你吃了${tile.label}，请打出一张牌`;
+      return { ok: true, state: this.state() };
+    }
+
+    claimKong() {
+      if (this.phase !== 'claim' || !this.pendingClaim || !this.pendingClaim.canKong) {
+        return { ok: false, message: '现在不能杠' };
+      }
+      const tile = this.pendingClaim.tile;
+      let removed = 0;
+      this.hands[0] = this.hands[0].filter((item) => {
+        if (removed < 3 && item.kind === tile.kind) {
+          removed += 1;
+          return false;
+        }
+        return true;
+      });
+      this.melds[0].push([tile, tile, tile, tile]);
+      this.removeLastDiscard(tile);
+      this.pendingClaim = null;
+      this.current = 0;
+      this.message = `你杠了${tile.label}，补一张牌`;
+      this.drawReplacement(0);
+      return { ok: true, state: this.state() };
+    }
+
+    concealedKongKinds() {
+      const counts = mjCounts(this.hands[0]);
+      return counts
+        .map((count, kind) => ({ count, kind }))
+        .filter((item) => item.count >= 4)
+        .map((item) => item.kind);
+    }
+
+    claimConcealedKong(kind) {
+      if (this.phase !== 'discard' || this.current !== 0) {
+        return { ok: false, message: '现在不能暗杠' };
+      }
+      const matching = this.hands[0].filter((tile) => tile.kind === kind);
+      if (matching.length < 4) return { ok: false, message: '手里没有四张相同的牌' };
+      const ids = new Set(matching.slice(0, 4).map((tile) => tile.id));
+      this.hands[0] = this.hands[0].filter((tile) => !ids.has(tile.id));
+      this.melds[0].push(matching.slice(0, 4));
+      this.message = `暗杠${matching[0].label}，补一张牌`;
+      this.drawReplacement(0);
+      return { ok: true, state: this.state() };
+    }
+
+    removeLastDiscard(tile) {
+      if (this.discards.length && this.discards[this.discards.length - 1].tile.id === tile.id) {
+        this.discards.pop();
+      }
     }
 
     claimWin() {
@@ -1138,17 +1611,18 @@
       }
       const tile = this.pendingClaim.tile;
       this.hands[0].push(tile);
-      this.finishWin(0, '点炮');
+      this.finishWin(0, '点炮', false, false);
       return { ok: true, state: this.state() };
     }
 
     passClaim() {
       if (this.phase !== 'claim' || !this.pendingClaim) {
-        return { ok: false, message: '现在没有可处理的碰/胡' };
+        return { ok: false, message: '现在没有可处理的吃/碰/杠/胡' };
       }
-      const from = this.pendingClaim.from;
+      const claim = this.pendingClaim;
       this.pendingClaim = null;
-      this.advanceTurn(from);
+      const claimed = this.resolveAiClaims(claim.tile, claim.from);
+      if (!claimed) this.advanceTurn(claim.from);
       return { ok: true, state: this.state() };
     }
 
@@ -1160,14 +1634,21 @@
       return this.discard(index, tile.id);
     }
 
-    finishWin(index, method) {
+    finishWin(index, method, selfDraw, kongDraw) {
       this.phase = 'over';
       this.winner = index;
+      const info = mjFanInfo(this, index, selfDraw, kongDraw);
+      this.winInfo = {
+        method,
+        fan: info.fan,
+        label: info.label
+      };
       if (index === 0) {
-        this.wallet.credit(this.stake * 3);
-        this.message = `${method}！你胡了，赢下 ${this.stake * 2} 筹码`;
+        const winAmount = this.stake * info.fan;
+        this.wallet.credit(this.stake + winAmount);
+        this.message = `${method} · ${info.label} ${info.fan} 番，你胡了，赢下 ${winAmount} 筹码`;
       } else {
-        this.message = `${this.players[index]}${method}胡了，这局输了`;
+        this.message = `${this.players[index]}${method}胡了（${info.label} ${info.fan} 番），这局输了`;
       }
     }
 
@@ -1181,6 +1662,8 @@
         current: this.current,
         pendingClaim: this.pendingClaim,
         winner: this.winner,
+        winInfo: this.winInfo || null,
+        concealedKongs: this.phase === 'discard' && this.current === 0 ? this.concealedKongKinds() : [],
         message: this.message,
         stake: this.stake,
         bet: this.bet,
