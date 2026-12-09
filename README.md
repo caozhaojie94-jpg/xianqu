@@ -2,7 +2,7 @@
 
 一个苹果风格的 Windows 桌面小合集：十种游戏，加上一个本地 TXT 小说阅读器。单文件 `exe`，双击即开，不经过浏览器，不需要安装，也完全不需要联网。
 
-当前版本：**1.5.0**（五子棋挑战难度强化；新增麻将、斗地主、21 点、三张牌与本机筹码）。
+当前版本：**1.6.0**（麻将与斗地主规则加强；筹码整体放大十倍）。
 
 项目地址：<https://github.com/caozhaojie94-jpg/xianqu>
 
@@ -27,10 +27,10 @@
 
 - **21 点**：要牌 / 停牌 / 加倍，庄家 17 点停牌，黑杰克按 3:2 赔付；
 - **三张牌**：跟注或弃牌，牌型为豹子 > 顺金 > 金花 > 顺子 > 对子 > 单张；
-- **斗地主**：叫地主、出牌、管牌，支持单张、对子、三带、顺子、连对、飞机、炸弹和王炸；
-- **麻将**：四人推倒胡简化规则，可碰、可胡，不吃牌、不计番。
+- **斗地主**：叫 1/2/3 分抢地主，支持单张、对子、三带、顺子、连对、飞机带单/带对、四带二、炸弹、王炸、春天与反春天；
+- **麻将**：四人推倒胡休闲规则，可吃、碰、杠、胡，带平胡/碰碰胡/混一色/清一色/七对等基础番型。
 
-筹码初始 1,000，每天可领取 200，余额低于 50 时还可以领取一次 100 救济。筹码只用于本机娱乐，没有充值、提现、联网排行或现金价值。所有牌局和筹码只保存在本机。
+筹码初始 10,000，每天可领取 2,000，余额低于 500 时还可以领取一次 1,000 救济。筹码只用于本机娱乐，没有充值、提现、联网排行或现金价值。所有牌局和筹码只保存在本机。
 
 ## 单机台球
 
@@ -82,17 +82,17 @@
 ## 下载与运行
 
 1. 打开 [Releases](https://github.com/caozhaojie94-jpg/xianqu/releases/latest)；
-2. 下载 `Xianqu-Desktop-v1.5.0-Windows.zip` 并完整解压到一个文件夹；
+2. 下载 `Xianqu-Desktop-v1.6.0-Windows.zip` 并完整解压到一个文件夹；
 3. 双击 `闲趣.exe`。
 
 直接下载：
 
-- [Xianqu-Desktop-v1.5.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.5.0/Xianqu-Desktop-v1.5.0-Windows.zip)
-- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.5.0/Xianqu.exe)
+- [Xianqu-Desktop-v1.6.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.6.0/Xianqu-Desktop-v1.6.0-Windows.zip)
+- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.6.0/Xianqu.exe)
 
 压缩包内只有两个文件：
 
-- `闲趣.exe`：主程序，图标、界面、六种游戏和阅读器都在里面；
+- `闲趣.exe`：主程序，图标、界面、十种游戏和阅读器都在里面；
 - `使用说明.txt`：给收到文件的人看的简短说明。
 
 这是独立的 Windows 应用窗口，不会打开浏览器标签页或地址栏，也不会在系统中安装服务、驱动或后台常驻程序。
