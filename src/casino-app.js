@@ -108,23 +108,107 @@
 
   function cardHtml(card, hidden, extraClass) {
     if (!card || hidden) {
-      return `<span class="pcard back ${extraClass || ''}" aria-label="暗牌"><i></i></span>`;
+      return `<span class="pcard back ${extraClass || ''}" aria-label="暗牌">
+        <i class="pcard-back-mark">♠</i>
+      </span>`;
     }
     const red = card.red ? ' is-red' : '';
     const label = card.label === '10' ? '10' : card.label;
+    const corner = `<span class="pcard-corner is-top"><b>${escapeHtml(label)}</b><em>${escapeHtml(
+      card.suitSymbol || ''
+    )}</em></span>`;
     return `<span class="pcard${red} ${extraClass || ''}" aria-label="${escapeHtml(
       label + ' ' + (card.suitSymbol || '')
     )}">
-      <b>${escapeHtml(label)}</b>
-      <em>${escapeHtml(card.suitSymbol || '')}</em>
+      ${corner}
+      ${cardCenter(card)}
+      <span class="pcard-corner is-bottom"><b>${escapeHtml(label)}</b><em>${escapeHtml(
+        card.suitSymbol || ''
+      )}</em></span>
     </span>`;
   }
 
-  function rowCards(cards, options) {
-    const opts = options || {};
-    return `<div class="pcard-row ${opts.className || ''}">${cards
-      .map((card) => cardHtml(card, opts.hidden, opts.extraClass))
-      .join('')}</div>`;
+  function cardCenter(card) {
+    if (!card) return '';
+    if (card.value >= 16) {
+      return `<span class="pcard-center is-joker">${escapeHtml(card.label)}</span>`;
+    }
+    if (card.value >= 11 && card.value <= 13) {
+      return `<span class="pcard-center is-court"><b>${escapeHtml(card.label)}</b><em>${escapeHtml(
+        card.suitSymbol
+      )}</em></span>`;
+    }
+    if (card.value === 14) {
+      return `<span class="pcard-center is-ace">${escapeHtml(card.suitSymbol)}</span>`;
+    }
+    const layouts = {
+      2: [[1, 2], [5, 2]],
+      3: [[1, 2], [3, 2], [5, 2]],
+      4: [[1, 1], [1, 3], [5, 1], [5, 3]],
+      5: [[1, 1], [1, 3], [3, 2], [5, 1], [5, 3]],
+      6: [[1, 1], [1, 3], [3, 1], [3, 3], [5, 1], [5, 3]],
+      7: [[1, 1], [1, 3], [2, 2], [3, 1], [3, 3], [5, 1], [5, 3]],
+      8: [[1, 1], [1, 3], [2, 2], [3, 1], [3, 3], [4, 2], [5, 1], [5, 3]],
+      9: [[1, 1], [1, 2], [1, 3], [3, 1], [3, 2], [3, 3], [5, 1], [5, 2], [5, 3]],
+      10: [[1, 1], [1, 3], [2, 2], [3, 1], [3, 3], [4, 2], [5, 1], [5, 3], [2, 1], [4, 3]]
+    };
+    const positions = layouts[card.value] || [];
+    return `<span class="pcard-center pcard-pips">${positions
+      .map(
+        (position) =>
+          `<i style="grid-row:${position[0]};grid-column:${position[1]}">${escapeHtml(
+            card.suitSymbol
+          )}</i>`
+      )
+      .join('')}</span>`;
+  }
+
+  function mjPipLayout(kind) {
+    if (kind === 1) return [[2, 2]];
+    if (kind === 2) return [[1, 2], [3, 2]];
+    if (kind === 3) return [[1, 1], [2, 2], [3, 3]];
+    if (kind === 4) return [[1, 1], [1, 3], [3, 1], [3, 3]];
+    if (kind === 5) return [[1, 1], [1, 3], [2, 2], [3, 1], [3, 3]];
+    if (kind === 6) return [[1, 1], [1, 3], [2, 1], [2, 3], [3, 1], [3, 3]];
+    if (kind === 7) return [[1, 1], [1, 2], [1, 3], [2, 1], [2, 3], [3, 1], [3, 3]];
+    if (kind === 8) return [[1, 1], [1, 3], [2, 1], [2, 3], [3, 1], [3, 3], [2, 2], [3, 2]];
+    return [[1, 1], [1, 2], [1, 3], [2, 1], [2, 2], [2, 3], [3, 1], [3, 2], [3, 3]];
+  }
+
+  function mjFaceHtml(tile) {
+    if (tile.suit === '万') {
+      const numerals = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
+      return `<span class="mj-wan"><b>${numerals[tile.num - 1]}</b><em>萬</em></span>`;
+    }
+    if (tile.suit === '筒') {
+      const pips = mjPipLayout(tile.num)
+        .map(
+          (position) =>
+            `<i class="mj-pip" style="grid-row:${position[0]};grid-column:${position[1]}"></i>`
+        )
+        .join('');
+      return `<span class="mj-pips">${pips}</span>`;
+    }
+    if (tile.suit === '条') {
+      const pips = mjPipLayout(tile.num)
+        .map(
+          (position) =>
+            `<i class="mj-bamboo" style="grid-row:${position[0]};grid-column:${position[1]}"></i>`
+        )
+        .join('');
+      return `<span class="mj-bamboos">${pips}</span>`;
+    }
+    if (tile.suit === '风') {
+      return `<span class="mj-honor is-wind">${escapeHtml(tile.label)}</span>`;
+    }
+    if (tile.suit === '箭') {
+      if (tile.label === '白') {
+        return '<span class="mj-honor is-white"><i></i></span>';
+      }
+      const tone = tile.label === '中' ? 'is-red' : 'is-green';
+      return `<span class="mj-honor ${tone}">${escapeHtml(tile.label)}</span>`;
+    }
+    return `<span class="mj-honor">${escapeHtml(tile.label)}</span>`;
   }
 
   function tileHtml(tile, options) {
@@ -142,7 +226,16 @@
       .join(' ');
     return `<button class="${className}" type="button" data-tile-id="${escapeHtml(
       tile.id
-    )}" aria-label="${escapeHtml(tile.label)}"><span>${escapeHtml(tile.label)}</span></button>`;
+    )}" aria-label="${escapeHtml(tile.label)}"><span class="mj-tile-face">${mjFaceHtml(
+      tile
+    )}</span></button>`;
+  }
+
+  function rowCards(cards, options) {
+    const opts = options || {};
+    return `<div class="pcard-row ${opts.className || ''}">${cards
+      .map((card) => cardHtml(card, opts.hidden, opts.extraClass))
+      .join('')}</div>`;
   }
 
   function betButtons(actionPrefix) {
@@ -479,9 +572,17 @@
     const seat = (index, position) => {
       const isLandlord = state.landlord === index;
       const isCurrent = state.current === index && state.phase === 'playing';
+      const backs =
+        index === 0
+          ? ''
+          : `<span class="ddz-seat-backs" aria-hidden="true">${Array.from(
+              { length: Math.min(5, state.handCounts[index]) },
+              () => '<i></i>'
+            ).join('')}</span>`;
       return `<div class="ddz-seat ${position} ${isCurrent ? 'is-current' : ''}">
         <span class="ddz-avatar">${index === 0 ? '你' : index === 1 ? '岚' : '满'}</span>
         <span class="ddz-seat-copy"><strong>${state.players[index]}${isLandlord ? ' · 地主' : ''}</strong><small>${state.handCounts[index]} 张${isCurrent ? ' · 出牌中' : ''}</small></span>
+        ${backs}
       </div>`;
     };
 
@@ -579,12 +680,22 @@
   function mjSeat(index, position) {
     const isLandlord = index === 0;
     const meldCount = mj.melds[index] ? mj.melds[index].length : 0;
+    const rack =
+      index === 0
+        ? ''
+        : `<span class="mj-ai-rack" aria-hidden="true">${Array.from(
+            { length: Math.min(13, mj.hands[index].length) },
+            () => '<i></i>'
+          ).join('')}</span>`;
     return `<div class="mj-seat ${position}">
       <span class="mj-avatar">${index === 0 ? '你' : ['', '岚', '满', '周'][index]}</span>
-      <strong>${escapeHtml(mj.players[index])}</strong>
-      <small>${index === 0 ? '本家' : 'AI'} · ${mj.hands[index].length} 张${meldCount ? ` · ${meldCount} 副露` : ''}${
-        isLandlord ? ' · 庄' : ''
-      }</small>
+      <span class="mj-seat-copy">
+        <strong>${escapeHtml(mj.players[index])}</strong>
+        <small>${index === 0 ? '本家' : 'AI'} · ${mj.hands[index].length} 张${meldCount ? ` · ${meldCount} 副露` : ''}${
+          isLandlord ? ' · 庄' : ''
+        }</small>
+            ${rack}
+      </span>
     </div>`;
   }
 

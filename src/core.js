@@ -440,7 +440,7 @@
     if (Date.now() > deadline) throw GOMOKU_SEARCH_TIMEOUT;
     if (depth <= 0) return evaluateBoardFor(board, aiPlayer);
 
-    const maxBranch = depth >= 4 ? 7 : depth >= 3 ? 9 : 7;
+    const maxBranch = depth >= 5 ? 6 : depth >= 3 ? 9 : 7;
     const moves = rankMoves(board, turn, function () {
       return 0.5;
     }).slice(0, maxBranch);
@@ -642,8 +642,8 @@
 
     // 从浅到深迭代；超时则保留上一层已经算出的最佳落点。
     let best = ranked[0];
-    const deadline = Date.now() + 1800;
-    for (let depth = 2; depth <= 5; depth += 1) {
+    const deadline = Date.now() + 2800;
+    for (let depth = 2; depth <= 7; depth += 1) {
       try {
         const result = gomokuSearchRoot(board, player, depth, deadline);
         if (result) best = result;
