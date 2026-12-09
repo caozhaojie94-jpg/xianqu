@@ -7311,7 +7311,7 @@ html.desktop-app .app-shell {
           <span class="shortcut-keys"><kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>H</kbd></span>
           快速收起
         </p>
-        <p class="version">闲趣 for Desktop · 1.7.0</p>
+        <p class="version">闲趣 for Desktop · 1.8.0</p>
       </footer>
     </aside>
 
@@ -8393,6 +8393,42 @@ html.desktop-app .app-shell {
   const GOMOKU_SEARCH_WIN = 1e14;
   const GOMOKU_SEARCH_TIMEOUT = {};
 
+  // 两套 32 位 Zobrist 键，用于置换表，避免单哈希碰撞。
+  const ZOBRIST = (function () {
+    let seed = 0x9e3779b9;
+    const next = function () {
+      seed ^= seed << 13;
+      seed ^= seed >>> 17;
+      seed ^= seed << 5;
+      return seed >>> 0;
+    };
+    const z1 = [];
+    const z2 = [];
+    for (let r = 0; r < SIZE; r += 1) {
+      z1.push([]);
+      z2.push([]);
+      for (let c = 0; c < SIZE; c += 1) {
+        z1[r].push([next(), next()]);
+        z2[r].push([next(), next()]);
+      }
+    }
+    return { z1, z2 };
+  })();
+
+  function zobristHash(board) {
+    let h1 = 0;
+    let h2 = 0;
+    for (let r = 0; r < SIZE; r += 1) {
+      for (let c = 0; c < SIZE; c += 1) {
+        const player = board[r][c];
+        if (player === EMPTY) continue;
+        h1 ^= ZOBRIST.z1[r][c][player - 1];
+        h2 ^= ZOBRIST.z2[r][c][player - 1];
+      }
+    }
+    return { h1: h1 >>> 0, h2: h2 >>> 0 };
+  }
+
   function hasFiveAt(board, row, col, player) {
     for (let d = 0; d < DIRECTIONS.length; d += 1) {
       const dr = DIRECTIONS[d][0];
@@ -8478,10 +8514,21 @@ html.desktop-app .app-shell {
     return aiScore - opponentScore * 1.12;
   }
 
-  function gomokuSearch(board, turn, depth, alpha, beta, aiPlayer, deadline) {
+  function gomokuSearch(board, turn, depth, alpha, beta, aiPlayer, deadline, hash, table) {
     if (Date.now() > deadline) throw GOMOKU_SEARCH_TIMEOUT;
     if (depth <= 0) return evaluateBoardFor(board, aiPlayer);
 
+    const key = `${hash.h1}:${hash.h2}:${turn}:${depth}`;
+    const cached = table.get(key);
+    if (cached) {
+      if (cached.flag === 'exact') return cached.value;
+      if (cached.flag === 'lower' && cached.value > alpha) alpha = cached.value;
+      if (cached.flag === 'upper' && cached.value < beta) beta = cached.value;
+      if (alpha >= beta) return cached.value;
+    }
+
+    const alphaStart = alpha;
+    const betaStart = beta;
     const maxBranch = depth >= 5 ? 6 : depth >= 3 ? 9 : 7;
     const moves = rankMoves(board, turn, function () {
       return 0.5;
@@ -8494,6 +8541,10 @@ html.desktop-app .app-shell {
     for (let i = 0; i < moves.length; i += 1) {
       const move = moves[i];
       board[move.row][move.col] = turn;
+      const nextHash = {
+        h1: (hash.h1 ^ ZOBRIST.z1[move.row][move.col][turn - 1]) >>> 0,
+        h2: (hash.h2 ^ ZOBRIST.z2[move.row][move.col][turn - 1]) >>> 0
+      };
       let value;
       if (hasFiveAt(board, move.row, move.col, turn)) {
         value = turn === aiPlayer
@@ -8501,7 +8552,7 @@ html.desktop-app .app-shell {
           : -GOMOKU_SEARCH_WIN + (10 - depth);
       } else {
         const next = turn === BLACK ? WHITE : BLACK;
-        value = gomokuSearch(board, next, depth - 1, alpha, beta, aiPlayer, deadline);
+        value = gomokuSearch(board, next, depth - 1, alpha, beta, aiPlayer, deadline, nextHash, table);
       }
       board[move.row][move.col] = EMPTY;
 
@@ -8514,10 +8565,14 @@ html.desktop-app .app-shell {
       }
       if (beta <= alpha) break;
     }
+
+    const flag = best <= alphaStart ? 'upper' : best >= betaStart ? 'lower' : 'exact';
+    table.set(key, { value: best, flag });
+    if (table.size > 180000) table.clear();
     return best;
   }
 
-  function gomokuSearchRoot(board, player, depth, deadline) {
+  function gomokuSearchRoot(board, player, depth, deadline, table) {
     const maxBranch = 10;
     const moves = rankMoves(board, player, function () {
       return 0.5;
@@ -8526,11 +8581,17 @@ html.desktop-app .app-shell {
 
     let best = moves[0];
     let alpha = -Infinity;
+    const beta = Infinity;
     const opponent = player === BLACK ? WHITE : BLACK;
+    const rootHash = zobristHash(board);
 
     for (let i = 0; i < moves.length; i += 1) {
       const move = moves[i];
       board[move.row][move.col] = player;
+      const nextHash = {
+        h1: (rootHash.h1 ^ ZOBRIST.z1[move.row][move.col][player - 1]) >>> 0,
+        h2: (rootHash.h2 ^ ZOBRIST.z2[move.row][move.col][player - 1]) >>> 0
+      };
       let value;
       if (hasFiveAt(board, move.row, move.col, player)) {
         value = GOMOKU_SEARCH_WIN;
@@ -8540,9 +8601,11 @@ html.desktop-app .app-shell {
           opponent,
           depth - 1,
           alpha,
-          Infinity,
+          beta,
           player,
-          deadline
+          deadline,
+          nextHash,
+          table
         );
       }
       board[move.row][move.col] = EMPTY;
@@ -8616,6 +8679,79 @@ html.desktop-app .app-shell {
     return null;
   }
 
+  /**
+   * 双威胁 / 活三延伸搜索（VCT 的保守版）。
+   * 只扩展活四、双活三、四三这类对手必须认真处理的棋，
+   * 对手应手取防守评分最高的一小组，避免把普通搜索拖成全盘枚举。
+   */
+  function vctSearch(board, player, depth, deadline) {
+    if (Date.now() > deadline || depth <= 0) return null;
+    const opponent = player === BLACK ? WHITE : BLACK;
+    const wins = immediateWinningCells(board, player);
+    if (wins.length > 0) return { row: wins[0][0], col: wins[0][1] };
+    if (immediateWinningCells(board, opponent).length > 0) return null;
+
+    const ranked = rankMoves(board, player, function () {
+      return 0.5;
+    });
+    const threats = ranked
+      .filter(function (move) {
+        return move.attack.openFour || move.attack.maxType >= TYPE.four || move.attack.threats >= 2;
+      })
+      .slice(0, 10);
+
+    for (let i = 0; i < threats.length; i += 1) {
+      const move = threats[i];
+      board[move.row][move.col] = player;
+      if (hasFiveAt(board, move.row, move.col, player)) {
+        board[move.row][move.col] = EMPTY;
+        return { row: move.row, col: move.col };
+      }
+
+      const myWins = immediateWinningCells(board, player);
+      if (myWins.length >= 2) {
+        board[move.row][move.col] = EMPTY;
+        return { row: move.row, col: move.col };
+      }
+
+      let replies = [];
+      if (myWins.length === 1) {
+        replies = [myWins[0]];
+      } else if (move.attack.threats >= 2) {
+        replies = rankMoves(board, opponent, function () {
+          return 0.5;
+        })
+          .slice(0, 8)
+          .map(function (reply) {
+            return [reply.row, reply.col];
+          });
+      }
+
+      let allDefensesLose = replies.length > 0;
+      for (let r = 0; r < replies.length; r += 1) {
+        const reply = replies[r];
+        if (board[reply[0]][reply[1]] !== EMPTY) continue;
+        board[reply[0]][reply[1]] = opponent;
+        let refuted = false;
+        if (hasFiveAt(board, reply[0], reply[1], opponent)) {
+          refuted = true;
+        } else {
+          const deeper = vctSearch(board, player, depth - 1, deadline);
+          refuted = !deeper;
+        }
+        board[reply[0]][reply[1]] = EMPTY;
+        if (refuted) {
+          allDefensesLose = false;
+          break;
+        }
+      }
+
+      board[move.row][move.col] = EMPTY;
+      if (allDefensesLose) return { row: move.row, col: move.col };
+    }
+    return null;
+  }
+
   function chooseHardMove(board, player, rng) {
     const winning = immediateWinningCells(board, player);
     if (winning.length > 0) {
@@ -8646,6 +8782,9 @@ html.desktop-app .app-shell {
     // 先找连续冲四的强制胜；这是普通 5 层搜索最容易漏掉的棋。
     const vcf = vcfSearch(board, player, 10, Date.now() + 800);
     if (vcf) return vcf;
+
+    const vct = vctSearch(board, player, 6, Date.now() + 650);
+    if (vct) return vct;
 
     const opponentThreats = scanThreats(board, opponent);
 
@@ -8685,9 +8824,10 @@ html.desktop-app .app-shell {
     // 从浅到深迭代；超时则保留上一层已经算出的最佳落点。
     let best = ranked[0];
     const deadline = Date.now() + 2800;
+    const table = new Map();
     for (let depth = 2; depth <= 7; depth += 1) {
       try {
-        const result = gomokuSearchRoot(board, player, depth, deadline);
+        const result = gomokuSearchRoot(board, player, depth, deadline, table);
         if (result) best = result;
       } catch (error) {
         if (error !== GOMOKU_SEARCH_TIMEOUT) throw error;
