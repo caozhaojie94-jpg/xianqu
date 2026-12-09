@@ -10,6 +10,7 @@ const read = (name) => fs.readFileSync(path.join(root, 'src', name), 'utf8');
 let output = read('index.html')
   .replace('<link rel="stylesheet" href="styles.css">', () => `<style>\n${read('styles.css')}\n  </style>`)
   .replace('<link rel="stylesheet" href="casino.css">', () => `<style>\n${read('casino.css')}\n  </style>`)
+  .replace('<link rel="stylesheet" href="casino-v2.css">', () => `<style>\n${read('casino-v2.css')}\n  </style>`)
   .replace('<script src="core.js"></script>', () => `<script>\n${read('core.js')}\n  </script>`)
   .replace('<script src="casino-core.js"></script>', () => `<script>\n${read('casino-core.js')}\n  </script>`)
   .replace('<script src="casino-app.js"></script>', () => `<script>\n${read('casino-app.js')}\n  </script>`)

@@ -1,0 +1,627 @@
+/* ==========================================================================
+   v1.7 · 更像真实纸牌 / 麻将牌的视觉层
+   ========================================================================== */
+
+.pcard.back .pcard-back-mark {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(230, 198, 128, 0.34);
+  border-radius: 50%;
+  color: rgba(240, 210, 146, 0.62);
+  font-size: 15px;
+  transform: translate(-50%, -50%);
+}
+
+.pcard.back .pcard-back-mark::after {
+  display: none;
+}
+
+.mj-tile span {
+  writing-mode: horizontal-tb;
+}
+
+/* 下面的牌面规则放在原有 casino.css 之后，用来覆盖旧版平面牌面。 */
+.pcard {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  width: 76px;
+  height: 108px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(82, 68, 45, 0.24);
+  border-radius: 9px;
+  color: #202027;
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 34%),
+    repeating-linear-gradient(0deg, rgba(104, 82, 47, 0.035) 0 1px, rgba(104, 82, 47, 0) 1px 3px),
+    linear-gradient(150deg, #fffef9 0%, #fbf8ee 54%, #eee8d9 100%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.95) inset,
+    0 -3px 0 rgba(193, 177, 143, 0.48) inset,
+    0 2px 3px rgba(30, 22, 10, 0.14),
+    0 12px 20px -14px rgba(25, 18, 8, 0.5);
+  font-family: var(--font-display);
+  line-height: 1;
+}
+
+.pcard::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(157, 131, 86, 0.16);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.pcard::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 48%;
+  border-radius: 9px 9px 50% 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+
+.pcard .pcard-corner {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  color: #24242a;
+  line-height: 0.92;
+}
+
+.pcard .pcard-corner b {
+  font-size: 17px;
+  font-weight: 720;
+  letter-spacing: -0.06em;
+}
+
+.pcard .pcard-corner em {
+  font-size: 14px;
+  font-style: normal;
+}
+
+.pcard .pcard-corner.is-top {
+  top: 6px;
+  left: 7px;
+}
+
+.pcard .pcard-corner.is-bottom {
+  right: 7px;
+  bottom: 6px;
+  transform: rotate(180deg);
+}
+
+.pcard.is-red .pcard-corner,
+.pcard.is-red .pcard-center {
+  color: #bc3535;
+}
+
+.pcard .pcard-center {
+  position: absolute;
+  z-index: 1;
+  inset: 17px 14px 17px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #25252b;
+}
+
+.pcard .pcard-center.is-ace {
+  font-size: 38px;
+  line-height: 1;
+}
+
+.pcard .pcard-center.is-court {
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid rgba(188, 53, 53, 0.18);
+  border-radius: 5px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.4), rgba(238, 226, 204, 0.42));
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.pcard .pcard-center.is-court b {
+  font-size: 31px;
+  font-weight: 600;
+  line-height: 0.95;
+}
+
+.pcard .pcard-center.is-court em {
+  font-size: 16px;
+  font-style: normal;
+}
+
+.pcard .pcard-center.is-joker {
+  font-size: 13px;
+  font-weight: 730;
+  letter-spacing: 0.04em;
+  writing-mode: vertical-rl;
+}
+
+.pcard .pcard-pips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  gap: 1px;
+  padding: 1px 5px;
+}
+
+.pcard .pcard-pips i {
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1;
+}
+
+.pcard.back {
+  border-color: rgba(16, 27, 48, 0.6);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(224, 190, 119, 0.22), transparent 54%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.055) 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 5px),
+    linear-gradient(145deg, #31405c 0%, #18263c 58%, #0e1a2b 100%);
+  box-shadow:
+    0 0 0 3px rgba(16, 27, 48, 0.12),
+    0 1px 0 rgba(255, 255, 255, 0.16) inset,
+    0 12px 20px -14px rgba(10, 16, 28, 0.7);
+}
+
+.pcard.back::before {
+  inset: 5px;
+  border: 1px solid rgba(230, 198, 128, 0.28);
+  border-radius: 5px;
+  background:
+    linear-gradient(45deg, transparent 47%, rgba(230, 198, 128, 0.12) 48% 52%, transparent 53%),
+    linear-gradient(-45deg, transparent 47%, rgba(230, 198, 128, 0.12) 48% 52%, transparent 53%);
+  background-size: 12px 12px;
+}
+
+.pcard.back::after {
+  display: none;
+}
+
+.pcard .pcard-back-mark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(230, 198, 128, 0.34);
+  border-radius: 50%;
+  color: rgba(240, 210, 146, 0.62);
+  font-size: 15px;
+  transform: translate(-50%, -50%);
+}
+
+.pcard-row.is-compact {
+  min-height: 78px;
+  gap: 5px;
+}
+
+.pcard-row.is-compact .pcard {
+  width: 54px;
+  height: 76px;
+  border-radius: 7px;
+}
+
+.pcard-row.is-compact .pcard .pcard-corner b {
+  font-size: 13px;
+}
+
+.pcard-row.is-compact .pcard .pcard-corner em {
+  font-size: 11px;
+}
+
+.pcard-row.is-compact .pcard .pcard-pips i {
+  font-size: 8px;
+}
+
+.pcard-row.is-compact .pcard .pcard-center.is-ace {
+  font-size: 27px;
+}
+
+.pcard-row.is-compact .pcard .pcard-center.is-court b {
+  font-size: 22px;
+}
+
+.ddz-card-button .pcard {
+  width: 58px;
+  height: 82px;
+  padding: 0;
+  border-radius: 7px;
+}
+
+.ddz-card-button .pcard .pcard-corner b {
+  font-size: 13px;
+}
+
+.ddz-card-button .pcard .pcard-corner em {
+  font-size: 11px;
+}
+
+.ddz-card-button .pcard .pcard-corner.is-top {
+  top: 5px;
+  left: 5px;
+}
+
+.ddz-card-button .pcard .pcard-corner.is-bottom {
+  right: 5px;
+  bottom: 5px;
+}
+
+.ddz-card-button .pcard .pcard-center {
+  inset: 20px 7px 20px;
+}
+
+.ddz-card-button .pcard .pcard-pips i {
+  font-size: 8px;
+}
+
+.ddz-card-button .pcard .pcard-center.is-ace {
+  font-size: 26px;
+}
+
+.ddz-card-button .pcard .pcard-center.is-court b {
+  font-size: 20px;
+}
+
+.ddz-bid-hand .pcard {
+  width: 50px;
+  height: 72px;
+  border-radius: 6px;
+}
+
+.ddz-bid-hand .pcard .pcard-corner b {
+  font-size: 12px;
+}
+
+.ddz-bid-hand .pcard .pcard-corner em {
+  font-size: 10px;
+}
+
+.ddz-bid-hand .pcard .pcard-corner.is-top {
+  top: 4px;
+  left: 4px;
+}
+
+.ddz-bid-hand .pcard .pcard-corner.is-bottom {
+  right: 4px;
+  bottom: 4px;
+}
+
+.ddz-bid-hand .pcard .pcard-center {
+  inset: 18px 6px;
+}
+
+.ddz-bid-hand .pcard .pcard-pips i {
+  font-size: 7px;
+}
+
+.ddz-card-button .pcard .pcard-corner.is-bottom,
+.ddz-bid-hand .pcard .pcard-corner.is-bottom {
+  display: none;
+}
+
+.ddz-bottom-cards .pcard.is-mini {
+  width: 28px;
+  height: 38px;
+  margin-left: 0;
+  border-radius: 4px;
+}
+
+.ddz-bottom-cards .pcard.is-mini .pcard-corner.is-top {
+  top: 3px;
+  left: 3px;
+  gap: 0;
+}
+
+.ddz-bottom-cards .pcard.is-mini .pcard-corner b {
+  font-size: 8px;
+}
+
+.ddz-bottom-cards .pcard.is-mini .pcard-corner em {
+  font-size: 7px;
+}
+
+.ddz-bottom-cards .pcard.is-mini .pcard-center,
+.ddz-bottom-cards .pcard.is-mini .pcard-corner.is-bottom {
+  display: none;
+}
+
+/* 小牌只展示左上角，避免叠牌时出现两排重复点数。 */
+.ddz-card-button .pcard .pcard-center,
+.ddz-bid-hand .pcard .pcard-center {
+  opacity: 0.8;
+}
+
+/* 麻将对手的牌背，让桌面更像真实四人麻将。 */
+.mj-seat-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.mj-ai-rack {
+  display: flex;
+  gap: 1px;
+  margin-top: 3px;
+}
+
+.mj-ai-rack i {
+  display: block;
+  width: 8px;
+  height: 17px;
+  border: 1px solid rgba(244, 228, 188, 0.72);
+  border-radius: 2px;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.28), transparent 35%),
+    linear-gradient(160deg, #3c755b 0%, #1d4937 100%);
+  box-shadow:
+    0 1px 0 rgba(12, 29, 22, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.mj-ai-rack i::before {
+  content: "";
+  display: block;
+  width: 4px;
+  height: 9px;
+  margin: 3px auto 0;
+  border: 1px solid rgba(240, 218, 168, 0.3);
+  border-radius: 1px;
+}
+
+/* 斗地主 AI 的手牌背，仅作数量/质感提示。 */
+.ddz-seat-backs {
+  display: flex;
+  gap: 1px;
+  margin-left: auto;
+}
+
+.ddz-seat-backs i {
+  display: block;
+  width: 12px;
+  height: 18px;
+  border: 1px solid rgba(234, 204, 150, 0.22);
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.08) 0 1px, transparent 1px 4px),
+    linear-gradient(145deg, #31415e, #142137);
+}
+
+/* --------------------------------------------------------------------------
+   麻将牌
+   -------------------------------------------------------------------------- */
+
+.mj-tile {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  justify-content: stretch;
+  width: 38px;
+  height: 55px;
+  padding: 0 0 3px;
+  overflow: visible;
+  border: 0;
+  border-radius: 7px;
+  color: #26322c;
+  background: linear-gradient(180deg, #c8b88f 0%, #a68f61 100%);
+  box-shadow:
+    0 2px 0 #8f7952,
+    0 5px 8px -5px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.mj-tile .mj-tile-face {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  padding: 3px 2px 4px;
+  overflow: hidden;
+  border: 1px solid #d4c59f;
+  border-radius: 6px;
+  color: #26322c;
+  background:
+    linear-gradient(150deg, rgba(255, 255, 255, 0.84), transparent 40%),
+    repeating-linear-gradient(0deg, rgba(125, 103, 65, 0.025) 0 1px, transparent 1px 3px),
+    linear-gradient(150deg, #fffdf3 0%, #f7efdc 58%, #e9dec4 100%);
+  box-shadow:
+    0 1px 0 #fff inset,
+    0 -2px 3px rgba(120, 98, 60, 0.14) inset,
+    0 0 0 1px rgba(255, 255, 255, 0.28);
+  writing-mode: horizontal-tb;
+}
+
+.mj-tile:hover {
+  z-index: 4;
+  transform: translateY(-4px);
+  box-shadow:
+    0 2px 0 #8f7952,
+    0 8px 13px -7px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.mj-tile.is-wan .mj-tile-face,
+.mj-tile.is-tong .mj-tile-face,
+.mj-tile.is-tiao .mj-tile-face,
+.mj-tile.is-honor .mj-tile-face {
+  color: inherit;
+}
+
+.mj-wan {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  color: #a12727;
+  line-height: 0.95;
+}
+
+.mj-wan b {
+  font-family: "KaiTi", "STKaiti", "Microsoft YaHei", serif;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.mj-wan em {
+  font-family: "KaiTi", "STKaiti", "Microsoft YaHei", serif;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.mj-pips,
+.mj-bamboos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  width: 100%;
+  height: 100%;
+  padding: 2px 3px;
+  gap: 1px;
+}
+
+.mj-pip {
+  display: block;
+  align-self: center;
+  justify-self: center;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 30%, #e8f4ff 0 18%, transparent 20%),
+    radial-gradient(circle at 50% 50%, #3f83b7 0 46%, #1d527e 48% 72%, #f7f1df 74% 100%);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
+}
+
+.mj-bamboo {
+  display: block;
+  align-self: center;
+  justify-self: center;
+  width: 4px;
+  height: 13px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4d9a5b 0%, #2f7541 48%, #215a31 100%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.25) inset,
+    0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+.mj-bamboo:nth-child(3n + 2) {
+  background: linear-gradient(180deg, #be4c3d 0%, #8c2f29 100%);
+}
+
+.mj-honor {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-family: "KaiTi", "STKaiti", "Microsoft YaHei", serif;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.mj-honor.is-wind {
+  color: #254d7c;
+}
+
+.mj-honor.is-red {
+  color: #a72323;
+}
+
+.mj-honor.is-green {
+  color: #247044;
+}
+
+.mj-honor.is-white {
+  color: #2d5e8c;
+}
+
+.mj-honor.is-white i {
+  display: block;
+  width: 17px;
+  height: 23px;
+  border: 2px solid #2d5e8c;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35) inset;
+}
+
+.mj-tile.is-small {
+  width: 25px;
+  height: 35px;
+  padding-bottom: 2px;
+  border-radius: 5px;
+  box-shadow:
+    0 1px 0 #8f7952,
+    0 3px 5px -3px rgba(0, 0, 0, 0.45);
+}
+
+.mj-tile.is-small .mj-tile-face {
+  padding: 1px;
+  border-radius: 4px;
+}
+
+.mj-tile.is-small .mj-wan b {
+  font-size: 10px;
+}
+
+.mj-tile.is-small .mj-wan em {
+  font-size: 9px;
+}
+
+.mj-tile.is-small .mj-pips,
+.mj-tile.is-small .mj-bamboos {
+  padding: 1px 2px;
+  gap: 0;
+}
+
+.mj-tile.is-small .mj-pip {
+  width: 4px;
+  height: 4px;
+}
+
+.mj-tile.is-small .mj-bamboo {
+  width: 2px;
+  height: 7px;
+}
+
+.mj-tile.is-small .mj-honor {
+  font-size: 14px;
+}
+
+.mj-tile.is-small .mj-honor.is-white i {
+  width: 9px;
+  height: 13px;
+  border-width: 1px;
+}
+
+.mj-tile.is-selected {
+  transform: translateY(-6px);
+  box-shadow:
+    0 0 0 2px #e7b85f,
+    0 2px 0 #8f7952,
+    0 8px 12px -7px rgba(0, 0, 0, 0.45);
+}
