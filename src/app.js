@@ -347,6 +347,9 @@
   const minesView = $('#minesView');
   const puzzleView = $('#puzzleView');
   const poolView = $('#poolView');
+  const casinoView = $('#casinoView');
+  const chipPill = $('#chipPill');
+  const chipBalance = $('#chipBalance');
   const hideButton = $('#hideButton');
 
   const tilesBoard = $('#tilesBoard');
@@ -462,6 +465,14 @@
     soundLabel.textContent = soundEnabled ? '已开启' : '已关闭';
   }
 
+  function updateHeaderChips(balance) {
+    if (!chipBalance) return;
+    const value = Number(balance);
+    chipBalance.textContent = Number.isFinite(value)
+      ? value.toLocaleString('zh-CN')
+      : '1,000';
+  }
+
   function updateHeaderBadge() {
     if (activeGame === 'guess') {
       headerBadgeText.textContent = bestScore === null ? '等待首次挑战' : `最佳 ${bestScore} 次`;
@@ -479,6 +490,8 @@
       headerBadgeText.textContent = readerBooks.length ? `本机 ${readerBooks.length} 本` : '本机书架';
     } else if (activeGame === 'pool') {
       headerBadgeText.textContent = '单机 AI 对战';
+    } else if (activeGame === 'casino') {
+      headerBadgeText.textContent = '四张单机牌桌';
     }
   }
 
@@ -521,6 +534,12 @@
         subtitle: '中八、九球、斯诺克，一个人也能打完一局。',
         documentTitle: '闲趣 · 台球'
       },
+      casino: {
+        eyebrow: 'THE CARD ROOM',
+        title: '牌桌',
+        subtitle: '麻将、斗地主、21 点、三张牌，用本机筹码开一桌。',
+        documentTitle: '闲趣 · 牌桌'
+      },
       reader: {
         eyebrow: 'LOCAL READER',
         title: '小说阅读',
@@ -546,6 +565,7 @@
       mines: minesView,
       puzzle: puzzleView,
       pool: poolView,
+      casino: casinoView,
       reader: readerView
     };
     Object.keys(views).forEach((key) => {
@@ -569,6 +589,14 @@
       });
     } else if (previousGame === 'pool') {
       stopPoolLoop();
+    }
+
+    if (window.LeisureCasino) {
+      if (nextGame === 'casino') {
+        window.LeisureCasino.enter();
+      } else if (previousGame === 'casino') {
+        window.LeisureCasino.leave();
+      }
     }
 
     eyebrow.textContent = meta.eyebrow;
@@ -3828,7 +3856,7 @@
       },
       {
         title: '选择你的对手',
-        text: '「轻松」会保留更多变化，「标准」攻守平衡，「挑战」会做一步前瞻，更难对付。'
+        text: '「轻松」会保留更多变化，「标准」攻守平衡，「挑战」会进行多层搜索，主动制造双三、冲四并封堵你的成五路线。'
       },
       {
         title: '悔棋与复盘',
@@ -3924,6 +3952,24 @@
         title: '排版与编码',
         text: '右上角「排版」可以调字号、行距、版心宽度和背景主题。遇到乱码时可以在排版面板里换编码重新解析。'
       }
+    ],
+    casino: [
+      {
+        title: '筹码',
+        text: '初始 1,000 筹码。每天可以在牌桌领取 200；余额低于 50 时还能领取一次 100 救济。筹码只在本机娱乐，不涉及现金、充值或提现。'
+      },
+      {
+        title: '21 点',
+        text: '要牌让点数接近 21，停牌后庄家补到 17 点。首两张牌可以加倍；黑杰克按 3:2 赔付，超过 21 点立即输。'
+      },
+      {
+        title: '三张牌',
+        text: '每人三张牌，牌型从大到小为豹子、顺金、金花、顺子、对子、单张。看牌后跟注或弃牌，最后亮牌比大小。'
+      },
+      {
+        title: '斗地主 / 麻将',
+        text: '斗地主支持叫地主、出牌、管牌和过牌；麻将采用推倒胡简化规则，可碰、可胡，不吃牌、不计番。'
+      }
     ]
   };
 
@@ -3934,6 +3980,7 @@
     mines: '扫雷',
     puzzle: '数字华容道',
     pool: '台球',
+    casino: '牌桌',
     reader: '小说阅读'
   };
 
@@ -4312,12 +4359,23 @@
     resetPuzzleRound(false);
     initializeReaderSettings();
     initializePool();
+    if (window.LeisureCasino) {
+      window.LeisureCasino.init({
+        showToast,
+        sound: Sound,
+        onChips: updateHeaderChips
+      });
+      updateHeaderChips(window.LeisureCasino.getBalance());
+    }
+    if (chipPill) {
+      chipPill.addEventListener('click', () => setActiveGame('casino'));
+    }
     updateGomokuUI();
     bindEvents();
     loadReaderBooks();
 
     const hash = window.location.hash.replace('#', '');
-    const initialGame = ['gomoku', 'tiles', 'mines', 'puzzle', 'pool', 'reader'].includes(hash)
+    const initialGame = ['gomoku', 'tiles', 'mines', 'puzzle', 'pool', 'casino', 'reader'].includes(hash)
       ? hash
       : 'guess';
     setActiveGame(initialGame, { keepFocus: true });

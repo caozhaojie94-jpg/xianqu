@@ -1,4 +1,4 @@
-﻿/*
+/*
  * 闲趣 · 游戏核心
  * 纯逻辑，不依赖 DOM；浏览器中挂在 window.LeisureCore，Node 中可 require。
  */
@@ -348,6 +348,248 @@
     };
   }
 
+  const GOMOKU_SEARCH_WIN = 1e14;
+  const GOMOKU_SEARCH_TIMEOUT = {};
+
+  function hasFiveAt(board, row, col, player) {
+    for (let d = 0; d < DIRECTIONS.length; d += 1) {
+      const dr = DIRECTIONS[d][0];
+      const dc = DIRECTIONS[d][1];
+      let count = 1;
+      for (let step = 1; step < 5; step += 1) {
+        const r = row + dr * step;
+        const c = col + dc * step;
+        if (!inBounds(r, c) || board[r][c] !== player) break;
+        count += 1;
+      }
+      for (let step = 1; step < 5; step += 1) {
+        const r = row - dr * step;
+        const c = col - dc * step;
+        if (!inBounds(r, c) || board[r][c] !== player) break;
+        count += 1;
+      }
+      if (count >= 5) return true;
+    }
+    return false;
+  }
+
+  function gomokuRunScore(length, openEnds) {
+    if (length >= 5) return 1e12;
+    if (length === 4) return openEnds === 2 ? 1e9 : openEnds === 1 ? 1e6 : 0;
+    if (length === 3) return openEnds === 2 ? 1e5 : openEnds === 1 ? 2e3 : 0;
+    if (length === 2) return openEnds === 2 ? 90 : openEnds === 1 ? 12 : 0;
+    return 0;
+  }
+
+  /**
+   * 棋盘静态评估。按连续棋子的长度和两端开放程度计分，
+   * 从挑战难度的搜索叶节点调用。
+   */
+  function evaluateBoardFor(board, aiPlayer) {
+    const opponent = aiPlayer === BLACK ? WHITE : BLACK;
+    let aiScore = 0;
+    let opponentScore = 0;
+    const dirs = [
+      [0, 1],
+      [1, 0],
+      [1, 1],
+      [1, -1]
+    ];
+
+    for (let row = 0; row < SIZE; row += 1) {
+      for (let col = 0; col < SIZE; col += 1) {
+        const player = board[row][col];
+        if (player === EMPTY) continue;
+        for (let d = 0; d < dirs.length; d += 1) {
+          const dr = dirs[d][0];
+          const dc = dirs[d][1];
+          const pr = row - dr;
+          const pc = col - dc;
+          if (inBounds(pr, pc) && board[pr][pc] === player) continue;
+
+          let length = 0;
+          let r = row;
+          let c = col;
+          while (inBounds(r, c) && board[r][c] === player) {
+            length += 1;
+            r += dr;
+            c += dc;
+          }
+          let openEnds = 0;
+          if (inBounds(pr, pc) && board[pr][pc] === EMPTY) openEnds += 1;
+          if (inBounds(r, c) && board[r][c] === EMPTY) openEnds += 1;
+          const value = gomokuRunScore(length, openEnds);
+          if (player === aiPlayer) aiScore += value;
+          else opponentScore += value;
+        }
+      }
+    }
+
+    // 中心略重要，鼓励挑战难度主动争夺中央。
+    for (let row = 5; row <= 9; row += 1) {
+      for (let col = 5; col <= 9; col += 1) {
+        if (board[row][col] === aiPlayer) aiScore += 2;
+        else if (board[row][col] === opponent) opponentScore += 2;
+      }
+    }
+
+    return aiScore - opponentScore * 1.12;
+  }
+
+  function gomokuSearch(board, turn, depth, alpha, beta, aiPlayer, deadline) {
+    if (Date.now() > deadline) throw GOMOKU_SEARCH_TIMEOUT;
+    if (depth <= 0) return evaluateBoardFor(board, aiPlayer);
+
+    const maxBranch = depth >= 3 ? 9 : 7;
+    const moves = rankMoves(board, turn, function () {
+      return 0.5;
+    }).slice(0, maxBranch);
+    if (moves.length === 0) return evaluateBoardFor(board, aiPlayer);
+
+    const maximizing = turn === aiPlayer;
+    let best = maximizing ? -Infinity : Infinity;
+
+    for (let i = 0; i < moves.length; i += 1) {
+      const move = moves[i];
+      board[move.row][move.col] = turn;
+      let value;
+      if (hasFiveAt(board, move.row, move.col, turn)) {
+        value = turn === aiPlayer
+          ? GOMOKU_SEARCH_WIN - (10 - depth)
+          : -GOMOKU_SEARCH_WIN + (10 - depth);
+      } else {
+        const next = turn === BLACK ? WHITE : BLACK;
+        value = gomokuSearch(board, next, depth - 1, alpha, beta, aiPlayer, deadline);
+      }
+      board[move.row][move.col] = EMPTY;
+
+      if (maximizing) {
+        if (value > best) best = value;
+        if (best > alpha) alpha = best;
+      } else {
+        if (value < best) best = value;
+        if (best < beta) beta = best;
+      }
+      if (beta <= alpha) break;
+    }
+    return best;
+  }
+
+  function gomokuSearchRoot(board, player, depth, deadline) {
+    const maxBranch = 10;
+    const moves = rankMoves(board, player, function () {
+      return 0.5;
+    }).slice(0, maxBranch);
+    if (moves.length === 0) return null;
+
+    let best = moves[0];
+    let alpha = -Infinity;
+    const opponent = player === BLACK ? WHITE : BLACK;
+
+    for (let i = 0; i < moves.length; i += 1) {
+      const move = moves[i];
+      board[move.row][move.col] = player;
+      let value;
+      if (hasFiveAt(board, move.row, move.col, player)) {
+        value = GOMOKU_SEARCH_WIN;
+      } else {
+        value = gomokuSearch(
+          board,
+          opponent,
+          depth - 1,
+          alpha,
+          Infinity,
+          player,
+          deadline
+        );
+      }
+      board[move.row][move.col] = EMPTY;
+      if (value > alpha) {
+        alpha = value;
+        best = move;
+      }
+    }
+    return best;
+  }
+
+  function chooseHardMove(board, player, rng) {
+    const winning = immediateWinningCells(board, player);
+    if (winning.length > 0) {
+      return { row: winning[0][0], col: winning[0][1] };
+    }
+
+    const opponent = player === BLACK ? WHITE : BLACK;
+    const opponentWins = immediateWinningCells(board, opponent);
+    if (opponentWins.length > 0) {
+      return { row: opponentWins[0][0], col: opponentWins[0][1] };
+    }
+
+    const ranked = rankMoves(board, player, function () {
+      return 0.5;
+    });
+    if (ranked.length === 0) return null;
+
+    const openFour = ranked.find(function (move) {
+      return move.attack.openFour;
+    });
+    if (openFour) return { row: openFour.row, col: openFour.col };
+
+    const blockOpenFour = ranked.find(function (move) {
+      return move.defense.openFour;
+    });
+    if (blockOpenFour) return { row: blockOpenFour.row, col: blockOpenFour.col };
+
+    const opponentThreats = scanThreats(board, opponent);
+
+    // 对手已经有「冲四」或「双三」时，先拆掉最危险的成型点。
+    if (opponentThreats.bestType >= TYPE.four) {
+      const blockFour = ranked.find(function (move) {
+        return move.defense.maxType >= TYPE.four;
+      });
+      if (blockFour) return { row: blockFour.row, col: blockFour.col };
+    }
+
+    // 自己能造出双活三/双四时优先抢攻，这是五子棋最直接的胜法。
+    const doubleAttack = ranked.find(function (move) {
+      return move.attack.threats >= 2 && move.attack.maxType >= TYPE.openThree;
+    });
+    if (doubleAttack) return { row: doubleAttack.row, col: doubleAttack.col };
+
+    if (opponentThreats.doubleThreats > 0) {
+      const blockDouble = ranked.find(function (move) {
+        return move.defense.threats >= 2;
+      });
+      if (blockDouble) return { row: blockDouble.row, col: blockDouble.col };
+    }
+    if (opponentThreats.bestType >= TYPE.openThree) {
+      // 自己能冲四时优先进攻，否则堵住对手的活三。
+      const ownFour = ranked.find(function (move) {
+        return move.attack.maxType >= TYPE.four;
+      });
+      if (!ownFour) {
+        const blockThree = ranked.find(function (move) {
+          return move.defense.maxType >= TYPE.openThree;
+        });
+        if (blockThree) return { row: blockThree.row, col: blockThree.col };
+      }
+    }
+
+    // 从浅到深迭代；超时则保留上一层已经算出的最佳落点。
+    let best = ranked[0];
+    const deadline = Date.now() + 1800;
+    for (let depth = 2; depth <= 5; depth += 1) {
+      try {
+        const result = gomokuSearchRoot(board, player, depth, deadline);
+        if (result) best = result;
+      } catch (error) {
+        if (error !== GOMOKU_SEARCH_TIMEOUT) throw error;
+        break;
+      }
+      if (Date.now() > deadline) break;
+    }
+    return { row: best.row, col: best.col };
+  }
+
   function chooseMove(board, player, difficulty, randomFn) {
     const level = difficulty || 'normal';
     const rng = randomFn || Math.random;
@@ -379,39 +621,7 @@
       return { row: ranked[0].row, col: ranked[0].col };
     }
 
-    // 挑战难度：在候选点中做一步前瞻，避免走出让对手直接成五的位置。
-    const opponent = player === BLACK ? WHITE : BLACK;
-    const shortlist = ranked.slice(0, Math.min(8, ranked.length));
-    let best = shortlist[0];
-    let bestScore = -Infinity;
-
-    for (let i = 0; i < shortlist.length; i += 1) {
-      const move = shortlist[i];
-      board[move.row][move.col] = player;
-      const opponentThreats = scanThreats(board, opponent);
-      const myThreats = scanThreats(board, player);
-      board[move.row][move.col] = EMPTY;
-
-      let value = move.score;
-      if (opponentThreats.wins.length > 0) {
-        value -= 2e10 * opponentThreats.wins.length;
-      } else if (opponentThreats.bestType >= TYPE.openFour) {
-        value -= 4e8;
-      } else if (opponentThreats.doubleThreats > 0) {
-        value -= 8e7;
-      }
-
-      if (myThreats.wins.length >= 2) value += 4e9;
-      else if (myThreats.wins.length === 1) value += 8e7;
-      else if (myThreats.bestType >= TYPE.openFour) value += 2e7;
-
-      if (value > bestScore) {
-        bestScore = value;
-        best = move;
-      }
-    }
-
-    return { row: best.row, col: best.col };
+    return chooseHardMove(board, player, rng);
   }
 
   /* ------------------------------------------------------------------ */

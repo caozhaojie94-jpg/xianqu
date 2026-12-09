@@ -1,0 +1,851 @@
+/*
+ * 闲趣 · 牌桌界面
+ * 依赖 CasinoCore；由 app.js 在初始化时挂载。
+ */
+(function (global) {
+  'use strict';
+
+  const Core = global.CasinoCore;
+  if (!Core) return;
+
+  let host = {};
+  let wallet = null;
+  let root = null;
+  let activeGame = null;
+  let currentBet = 50;
+  let timer = null;
+
+  let bj = null;
+  let tc = null;
+  let ddz = null;
+  let mj = null;
+  let ddzSelected = new Set();
+  let lastFocus = null;
+
+  const GAME_META = {
+    mahjong: {
+      title: '麻将',
+      kicker: 'MAHJONG · 推倒胡',
+      icon: '東',
+      tone: 'jade',
+      desc: '四人单机推倒胡，可碰、可胡。',
+      note: '简化规则：不吃牌，不计番，胡牌即结算。'
+    },
+    doudizhu: {
+      title: '斗地主',
+      kicker: 'DOU DIZHU · 三人局',
+      icon: '斗',
+      tone: 'coral',
+      desc: '叫地主、出牌、管牌，和两个 AI 打完一副。',
+      note: '支持单张、对子、三带、顺子、连对、飞机、炸弹和王炸。'
+    },
+    blackjack: {
+      title: '21 点',
+      kicker: 'BLACKJACK · 21',
+      icon: '21',
+      tone: 'ink',
+      desc: '要牌、停牌、加倍，和庄家比谁更接近 21。',
+      note: '庄家 17 点停牌，黑杰克按 3:2 赔付。'
+    },
+    threecard: {
+      title: '三张牌',
+      kicker: 'THREE CARD · 比大小',
+      icon: '3',
+      tone: 'gold',
+      desc: '三张牌比大小，跟注或弃牌，赢下底池。',
+      note: '牌型：豹子 > 顺金 > 金花 > 顺子 > 对子 > 单张。'
+    }
+  };
+
+  function money(value) {
+    return Number(value || 0).toLocaleString('zh-CN');
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function clearTimer() {
+    if (timer) {
+      global.clearTimeout(timer);
+      timer = null;
+    }
+  }
+
+  function sound(name) {
+    if (host.sound && typeof host.sound[name] === 'function') host.sound[name]();
+  }
+
+  function toast(message) {
+    if (typeof host.showToast === 'function') host.showToast(message);
+  }
+
+  function chips() {
+    return wallet ? wallet.balance : 0;
+  }
+
+  function updateChips() {
+    if (!root) return;
+    root.querySelectorAll('[data-chip-balance]').forEach((element) => {
+      element.textContent = money(chips());
+    });
+    const daily = root.querySelector('[data-action="daily"]');
+    if (daily) {
+      daily.disabled = !wallet.dailyAvailable();
+      daily.textContent = wallet.dailyAvailable() ? '领取每日 200' : '今日已领取';
+    }
+    const rescue = root.querySelector('[data-action="rescue"]');
+    if (rescue) {
+      rescue.hidden = !wallet.rescueAvailable();
+    }
+    if (typeof host.onChips === 'function') host.onChips(chips());
+  }
+
+  function cardHtml(card, hidden, extraClass) {
+    if (!card || hidden) {
+      return `<span class="pcard back ${extraClass || ''}" aria-label="暗牌"><i></i></span>`;
+    }
+    const red = card.red ? ' is-red' : '';
+    const label = card.label === '10' ? '10' : card.label;
+    return `<span class="pcard${red} ${extraClass || ''}" aria-label="${escapeHtml(
+      label + ' ' + (card.suitSymbol || '')
+    )}">
+      <b>${escapeHtml(label)}</b>
+      <em>${escapeHtml(card.suitSymbol || '')}</em>
+    </span>`;
+  }
+
+  function rowCards(cards, options) {
+    const opts = options || {};
+    return `<div class="pcard-row ${opts.className || ''}">${cards
+      .map((card) => cardHtml(card, opts.hidden, opts.extraClass))
+      .join('')}</div>`;
+  }
+
+  function tileHtml(tile, options) {
+    const opts = options || {};
+    const className = [
+      'mj-tile',
+      tile.honor ? 'is-honor' : '',
+      tile.suit === '万' ? 'is-wan' : '',
+      tile.suit === '筒' ? 'is-tong' : '',
+      tile.suit === '条' ? 'is-tiao' : '',
+      opts.selected ? 'is-selected' : '',
+      opts.small ? 'is-small' : ''
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return `<button class="${className}" type="button" data-tile-id="${escapeHtml(
+      tile.id
+    )}" aria-label="${escapeHtml(tile.label)}"><span>${escapeHtml(tile.label)}</span></button>`;
+  }
+
+  function betButtons(actionPrefix) {
+    return `<div class="bet-options" role="group" aria-label="底注">
+      ${[10, 50, 100, 500]
+        .map(
+          (value) =>
+            `<button class="bet-chip ${value === currentBet ? 'is-active' : ''}" type="button" data-bet="${value}" ${
+              chips() < value ? 'disabled' : ''
+            }>${value}</button>`
+        )
+        .join('')}
+    </div>`;
+  }
+
+  function startPanel(gameKey, extraNote, extraHtml) {
+    const meta = GAME_META[gameKey];
+    return `<section class="casino-start">
+      <div class="casino-start-icon tone-${meta.tone}">${meta.icon}</div>
+      <div class="casino-start-copy">
+        <span class="casino-kicker">${meta.kicker}</span>
+        <h3>${meta.title}</h3>
+        <p>${meta.desc}</p>
+        <p class="casino-start-note">${extraNote || meta.note}</p>
+        ${extraHtml || ''}
+      </div>
+      <div class="casino-start-actions">
+        <div class="bet-label">本局底注 <b>${currentBet}</b> 筹码 · 余额 <span data-chip-balance>${money(chips())}</span></div>
+        ${betButtons(gameKey)}
+        <button class="primary-button casino-start-button" type="button" data-action="${gameKey}-start" ${
+          chips() < currentBet ? 'disabled' : ''
+        }>开始牌局</button>
+        <p class="casino-start-hint">${chips() < currentBet ? '筹码不足，先回牌桌领补给。' : '输赢只影响本机筹码，不涉及现金。'}</p>
+      </div>
+    </section>`;
+  }
+
+  function shell(title, kicker, body) {
+    return `<div class="casino-game-view">
+      <div class="casino-game-bar">
+        <button class="casino-back" type="button" data-action="back">← 返回牌桌</button>
+        <div class="casino-game-title">
+          <span class="casino-kicker">${kicker}</span>
+          <h3>${title}</h3>
+        </div>
+        <div class="casino-mini-wallet">筹码 <b data-chip-balance>${money(chips())}</b></div>
+      </div>
+      ${body}
+    </div>`;
+  }
+
+  function renderLobby() {
+    if (!root) return;
+    const cards = Object.keys(GAME_META)
+      .map((key) => {
+        const meta = GAME_META[key];
+        return `<button class="casino-card tone-${meta.tone}" type="button" data-casino="${key}">
+          <span class="casino-card-icon">${meta.icon}</span>
+          <span class="casino-card-body">
+            <span class="casino-kicker">${meta.kicker}</span>
+            <strong>${meta.title}</strong>
+            <small>${meta.desc}</small>
+          </span>
+          <span class="casino-card-arrow">↗</span>
+        </button>`;
+      })
+      .join('');
+
+    root.innerHTML = `<div class="casino-lobby">
+      <section class="casino-hero">
+        <div class="casino-hero-copy">
+          <span class="casino-kicker">THE CARD ROOM</span>
+          <h2>牌桌</h2>
+          <p>四张桌子，一副牌，一点筹码。全部单机，随时开一局。</p>
+          <div class="casino-hero-tags"><span>单机 AI</span><span>筹码仅本机</span><span>无需联网</span></div>
+        </div>
+        <div class="chip-wallet">
+          <span class="chip-wallet-label">我的筹码</span>
+          <b class="chip-wallet-value" data-chip-balance>${money(chips())}</b>
+          <div class="chip-wallet-actions">
+            <button class="chip-wallet-button" type="button" data-action="daily">${
+              wallet.dailyAvailable() ? '领取每日 200' : '今日已领取'
+            }</button>
+            <button class="chip-wallet-button is-ghost" type="button" data-action="rescue" ${
+              wallet.rescueAvailable() ? '' : 'hidden'
+            }>领取救济 100</button>
+          </div>
+          <small>每天可领一次；筹码只用于本机娱乐。</small>
+        </div>
+      </section>
+      <div class="casino-section-head">
+        <div><span class="casino-kicker">CHOOSE A TABLE</span><h3>选一张桌子</h3></div>
+        <span class="casino-fair-note">单机 · 不涉及现金</span>
+      </div>
+      <div class="casino-grid">${cards}</div>
+      <p class="casino-footnote">所有筹码、输赢和进度只保存在本机。没有充值、提现或联网排行；每天可以领取一次 200 筹码，余额低于 50 时还可以领取一次 100 救济。</p>
+    </div>`;
+    updateChips();
+  }
+
+  function renderGame() {
+    if (!root) return;
+    if (activeGame === 'blackjack') renderBlackjack();
+    else if (activeGame === 'threecard') renderThreeCard();
+    else if (activeGame === 'doudizhu') renderDdz();
+    else if (activeGame === 'mahjong') renderMahjong();
+  }
+
+  function openGame(key) {
+    if (!GAME_META[key]) return;
+    clearTimer();
+    activeGame = key;
+    lastFocus = document.activeElement;
+    currentBet = 50;
+    ddzSelected = new Set();
+    bj = null;
+    tc = null;
+    ddz = null;
+    mj = null;
+    renderGame();
+    root.querySelector('[data-action="back"]')?.focus({ preventScroll: true });
+  }
+
+  function backToLobby() {
+    clearTimer();
+    activeGame = null;
+    bj = null;
+    tc = null;
+    ddz = null;
+    mj = null;
+    ddzSelected = new Set();
+    renderLobby();
+    if (lastFocus && typeof lastFocus.focus === 'function') {
+      lastFocus.focus({ preventScroll: true });
+    }
+  }
+
+  function newGame(coreGame) {
+    return coreGame;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 21 点                                                               */
+  /* ------------------------------------------------------------------ */
+
+  function renderBlackjack() {
+    if (!bj) {
+      root.innerHTML = shell('21 点', GAME_META.blackjack.kicker, startPanel('blackjack'));
+      updateChips();
+      return;
+    }
+    const state = bj.state();
+    const dealerCards = state.dealer.map((card) => cardHtml(card, !card));
+    const playerCards = state.player.map((card) => cardHtml(card));
+    let status = '要牌、停牌，还是加倍？';
+    if (state.phase === 'over') status = state.message;
+    else if (state.playerTotal > 21) status = '爆牌了';
+
+    root.innerHTML = shell(
+      '21 点',
+      GAME_META.blackjack.kicker,
+      `<section class="blackjack-table">
+        <div class="bj-felt">
+          <div class="bj-side">
+            <span class="bj-side-label">庄家 <b>${state.dealerTotal}</b></span>
+            <div class="pcard-row">${dealerCards.join('')}</div>
+          </div>
+          <div class="bj-vs">♠</div>
+          <div class="bj-side is-player">
+            <span class="bj-side-label">你 <b>${state.playerTotal}</b></span>
+            <div class="pcard-row">${playerCards.join('')}</div>
+          </div>
+          <div class="bj-message ${state.phase === 'over' ? 'is-result' : ''}">${escapeHtml(status)}</div>
+        </div>
+        <div class="casino-actionbar">
+          ${
+            state.phase === 'player'
+              ? `<button class="primary-button" type="button" data-action="bj-hit">要牌</button>
+                 <button class="secondary-button" type="button" data-action="bj-stand">停牌</button>
+                 <button class="secondary-button" type="button" data-action="bj-double" ${
+                   state.player.length !== 2 || chips() < state.bet ? 'disabled' : ''
+                 }>加倍</button>`
+              : `<button class="primary-button" type="button" data-action="bj-again">再来一局</button>
+                 <button class="secondary-button" type="button" data-action="back">回牌桌</button>`
+          }
+          <span class="casino-bet-note">本局底注 ${state.stake} · 余额 <b data-chip-balance>${money(chips())}</b></span>
+        </div>
+      </section>`
+    );
+    updateChips();
+  }
+
+  function startBlackjack() {
+    bj = new Core.BlackjackGame(wallet, { bet: currentBet });
+    const result = bj.start();
+    if (!result.ok) {
+      toast(result.message);
+      sound('error');
+      return;
+    }
+    sound('click');
+    renderBlackjack();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 三张牌                                                              */
+  /* ------------------------------------------------------------------ */
+
+  function renderThreeCard() {
+    if (!tc) {
+      root.innerHTML = shell('三张牌', GAME_META.threecard.kicker, startPanel('threecard'));
+      updateChips();
+      return;
+    }
+    const state = tc.state();
+    const reveal = state.phase === 'over';
+    const player = state.players[0];
+    const aiCards = state.players
+      .slice(1)
+      .map(
+        (player) => `<div class="tc-seat">
+          <span class="tc-seat-name">${escapeHtml(player.name)}${player.folded ? ' · 已弃牌' : ''}</span>
+          <div class="pcard-row is-compact">${player.cards
+            .map((card) => cardHtml(card, !reveal || player.folded))
+            .join('')}</div>
+          <small>${reveal ? player.hand.name : '暗牌'}</small>
+        </div>`
+      )
+      .join('');
+    let status = state.phase === 'over' ? state.message : '看牌后跟注，或者弃牌。';
+    root.innerHTML = shell(
+      '三张牌',
+      GAME_META.threecard.kicker,
+      `<section class="tc-table">
+        <div class="tc-felt">
+          <div class="tc-ai-row">${aiCards}</div>
+          <div class="tc-vs">底池 <b>${state.pot}</b></div>
+          <div class="tc-player">
+            <span class="tc-seat-name">你 · ${player.hand.name}${player.folded ? ' · 已弃牌' : ''}</span>
+            <div class="pcard-row">${player.cards.map((card) => cardHtml(card)).join('')}</div>
+          </div>
+          <div class="tc-message ${state.phase === 'over' ? 'is-result' : ''}">${escapeHtml(status)}</div>
+        </div>
+        <div class="casino-actionbar">
+          ${
+            state.phase === 'player'
+              ? `<button class="primary-button" type="button" data-action="tc-call" ${
+                  chips() < state.bet ? 'disabled' : ''
+                }>跟注 ${state.bet}</button>
+                 <button class="secondary-button" type="button" data-action="tc-fold">弃牌</button>`
+              : `<button class="primary-button" type="button" data-action="tc-again">再来一局</button>
+                 <button class="secondary-button" type="button" data-action="back">回牌桌</button>`
+          }
+          <span class="casino-bet-note">已投入 ${state.stake} · 余额 <b data-chip-balance>${money(chips())}</b></span>
+        </div>
+      </section>`
+    );
+    updateChips();
+  }
+
+  function startThreeCard() {
+    tc = new Core.ThreeCardGame(wallet, { bet: currentBet });
+    const result = tc.start();
+    if (!result.ok) {
+      toast(result.message);
+      sound('error');
+      return;
+    }
+    sound('click');
+    renderThreeCard();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 斗地主                                                              */
+  /* ------------------------------------------------------------------ */
+
+  function ddzCard(card, selectable, selected) {
+    const html = cardHtml(card, false, `ddz-card ${selected ? 'is-selected' : ''}`);
+    if (!selectable) return html;
+    return `<button class="ddz-card-button" type="button" data-card-id="${escapeHtml(
+      card.id
+    )}" aria-pressed="${selected ? 'true' : 'false'}">${html}</button>`;
+  }
+
+  function renderDdz() {
+    if (!ddz) {
+      root.innerHTML = shell('斗地主', GAME_META.doudizhu.kicker, startPanel('doudizhu'));
+      updateChips();
+      return;
+    }
+    const state = ddz.state();
+    if (state.phase === 'bidding') {
+      const hand = state.hands[0].map((card) => ddzCard(card, false, false)).join('');
+      root.innerHTML = shell(
+        '斗地主',
+        GAME_META.doudizhu.kicker,
+        `<section class="ddz-bid">
+          <div class="ddz-bid-head"><span class="casino-kicker">CALL THE LANDLORD</span><h3>叫地主</h3><p>看看手牌，决定要不要拿三张底牌。</p></div>
+          <div class="ddz-bid-hand">${hand}</div>
+          <div class="casino-actionbar">
+            <button class="primary-button" type="button" data-action="ddz-call">叫地主</button>
+            <button class="secondary-button" type="button" data-action="ddz-skip-bid">不叫，当农民</button>
+          </div>
+          <p class="casino-bet-note">底注 ${state.stake} · 你当前 ${state.hands[0].length} 张牌</p>
+        </section>`
+      );
+      updateChips();
+      return;
+    }
+
+    const selectedCards = state.hands[0].filter((card) => ddzSelected.has(card.id));
+    const last = state.lastPlay;
+    const lastCards = last
+      ? `<div class="ddz-last"><span>${escapeHtml(state.players[last.player])} · ${last.pattern.label}</span><div class="pcard-row is-compact">${last.cards
+          .map((card) => cardHtml(card))
+          .join('')}</div></div>`
+      : '<div class="ddz-last is-empty">等待领出</div>';
+
+    const seat = (index, position) => {
+      const isLandlord = state.landlord === index;
+      const isCurrent = state.current === index && state.phase === 'playing';
+      return `<div class="ddz-seat ${position} ${isCurrent ? 'is-current' : ''}">
+        <span class="ddz-avatar">${index === 0 ? '你' : index === 1 ? '岚' : '满'}</span>
+        <span class="ddz-seat-copy"><strong>${state.players[index]}${isLandlord ? ' · 地主' : ''}</strong><small>${state.handCounts[index]} 张${isCurrent ? ' · 出牌中' : ''}</small></span>
+      </div>`;
+    };
+
+    const hand = state.hands[0]
+      .map((card) => ddzCard(card, state.phase === 'playing' && state.current === 0, ddzSelected.has(card.id)))
+      .join('');
+
+    let actionBar = '';
+    if (state.phase === 'over') {
+      const wins = /你赢下/.test(state.message);
+      actionBar = `<div class="ddz-result ${wins ? 'is-win' : 'is-lose'}">${escapeHtml(state.message)}</div>
+        <button class="primary-button" type="button" data-action="ddz-again">再来一局</button>
+        <button class="secondary-button" type="button" data-action="back">回牌桌</button>`;
+    } else if (state.current === 0) {
+      actionBar = `<button class="primary-button" type="button" data-action="ddz-play" ${
+        selectedCards.length ? '' : 'disabled'
+      }>出牌${selectedCards.length ? ` (${selectedCards.length})` : ''}</button>
+        <button class="secondary-button" type="button" data-action="ddz-pass" ${
+          last ? '' : 'disabled'
+        }>不出</button>
+        <button class="secondary-button" type="button" data-action="ddz-hint">提示</button>`;
+    } else {
+      actionBar = `<span class="casino-thinking">阿岚 / 小满思考中…</span>`;
+    }
+
+    root.innerHTML = shell(
+      '斗地主',
+      GAME_META.doudizhu.kicker,
+      `<section class="ddz-table">
+        <div class="ddz-top-row">${seat(1, 'left')}${seat(2, 'right')}</div>
+        <div class="ddz-center">
+          <div class="ddz-center-label">${last ? '上一手' : '新一轮'}</div>
+          ${lastCards}
+          <div class="ddz-landlord-note">${
+            state.landlord === null ? '' : state.landlord === 0 ? '你是地主' : '你是农民'
+          }</div>
+        </div>
+        <div class="ddz-player-area">
+          ${seat(0, 'bottom')}
+          <div class="ddz-hand">${hand}</div>
+        </div>
+        <div class="casino-actionbar ddz-actionbar">${actionBar}
+          <span class="casino-bet-note">底注 ${state.stake} · 余额 <b data-chip-balance>${money(chips())}</b></span>
+        </div>
+      </section>`
+    );
+    updateChips();
+  }
+
+  function startDdz() {
+    ddz = new Core.DouDizhuGame(wallet, { bet: currentBet });
+    const result = ddz.start();
+    if (!result.ok) {
+      toast(result.message);
+      sound('error');
+      return;
+    }
+    ddzSelected = new Set();
+    sound('click');
+    renderDdz();
+  }
+
+  function scheduleDdzAi() {
+    clearTimer();
+    if (!ddz || ddz.phase !== 'playing' || ddz.current === 0) return;
+    timer = global.setTimeout(() => {
+      timer = null;
+      if (!ddz || ddz.phase !== 'playing' || ddz.current === 0) return;
+      ddz.aiTurn();
+      sound('click');
+      renderDdz();
+      scheduleDdzAi();
+    }, 700);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 麻将                                                                */
+  /* ------------------------------------------------------------------ */
+
+  function mjSeat(index, position) {
+    const isLandlord = index === 0;
+    return `<div class="mj-seat ${position}">
+      <span class="mj-avatar">${index === 0 ? '你' : ['', '岚', '满', '周'][index]}</span>
+      <strong>${escapeHtml(mj.players[index])}</strong>
+      <small>${index === 0 ? '本家' : 'AI'} · ${mj.hands[index].length} 张${isLandlord ? ' · 庄' : ''}</small>
+    </div>`;
+  }
+
+  function renderMahjong() {
+    if (!mj) {
+      root.innerHTML = shell('麻将', GAME_META.mahjong.kicker, startPanel('mahjong'));
+      updateChips();
+      return;
+    }
+    const state = mj.state();
+    const playerTiles = state.hands[0].map((tile) => tileHtml(tile)).join('');
+    const river = state.discards
+      .slice(-28)
+      .map((item) => tileHtml(item.tile, { small: true }))
+      .join('');
+    const melds = state.melds[0]
+      .map(
+        (meld) =>
+          `<div class="mj-meld">${meld
+            .map((tile) => tileHtml(tile, { small: true }))
+            .join('')}</div>`
+      )
+      .join('');
+    const aiSeats = [1, 2, 3]
+      .map((index) => mjSeat(index, `mj-seat-${index}`))
+      .join('');
+
+    let actions = '';
+    if (state.phase === 'claim' && state.pendingClaim) {
+      actions = `<div class="mj-claim">
+        <span class="mj-claim-tile">${escapeHtml(state.pendingClaim.tile.label)}</span>
+        <strong>${escapeHtml(mj.players[state.pendingClaim.from])}打出，你可以操作</strong>
+        <div class="casino-actionbar">
+          ${state.pendingClaim.canWin ? '<button class="primary-button" type="button" data-action="mj-win">胡</button>' : ''}
+          ${state.pendingClaim.canPong ? '<button class="secondary-button" type="button" data-action="mj-pong">碰</button>' : ''}
+          <button class="secondary-button" type="button" data-action="mj-pass-claim">过</button>
+        </div>
+      </div>`;
+    } else if (state.phase === 'over') {
+      const wins = state.winner === 0;
+      actions = `<div class="ddz-result ${wins ? 'is-win' : 'is-lose'}">${escapeHtml(state.message)}</div>
+        <button class="primary-button" type="button" data-action="mj-again">再来一局</button>
+        <button class="secondary-button" type="button" data-action="back">回牌桌</button>`;
+    } else if (state.current === 0) {
+      actions = '<span class="mj-turn-hint">轮到你 · 点一张手牌打出</span>';
+    } else {
+      actions = `<span class="casino-thinking">${escapeHtml(mj.players[state.current])}摸牌 / 出牌中…</span>`;
+    }
+
+    root.innerHTML = shell(
+      '麻将',
+      GAME_META.mahjong.kicker,
+      `<section class="mj-table">
+        <div class="mj-top">${aiSeats}</div>
+        <div class="mj-middle">
+          <div class="mj-wall"><span>牌墙</span><b>${state.wallCount}</b><small>张</small></div>
+          <div class="mj-river">${river || '<span class="mj-river-empty">牌河还没有牌</span>'}</div>
+        </div>
+        <div class="mj-player">
+          <div class="mj-player-head">${mjSeat(0, 'mj-seat-0')}<div class="mj-melds">${melds}</div></div>
+          <div class="mj-hand">${playerTiles}</div>
+        </div>
+        <div class="mj-actionbar">${actions}
+          <span class="casino-bet-note">底注 ${state.stake} · 余额 <b data-chip-balance>${money(chips())}</b></span>
+        </div>
+        <p class="mj-note">推倒胡简化规则：不吃牌，可碰、可胡；不计番，胡牌即结算。</p>
+      </section>`
+    );
+    updateChips();
+  }
+
+  function startMahjong() {
+    mj = new Core.MahjongGame(wallet, { bet: currentBet });
+    const result = mj.start();
+    if (!result.ok) {
+      toast(result.message);
+      sound('error');
+      return;
+    }
+    sound('click');
+    renderMahjong();
+    scheduleMjAi();
+  }
+
+  function scheduleMjAi() {
+    clearTimer();
+    if (!mj || mj.phase !== 'discard' || mj.current === 0) return;
+    timer = global.setTimeout(() => {
+      timer = null;
+      if (!mj || mj.phase !== 'discard' || mj.current === 0) return;
+      mj.aiDiscard();
+      sound('click');
+      renderMahjong();
+      scheduleMjAi();
+    }, 650);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 事件                                                                */
+  /* ------------------------------------------------------------------ */
+
+  function handleClick(event) {
+    const actionElement = event.target.closest('[data-action]');
+    if (actionElement && root.contains(actionElement)) {
+      const action = actionElement.getAttribute('data-action');
+      if (action === 'back') return backToLobby();
+      if (action === 'daily') {
+        const result = wallet.claimDaily();
+        toast(result.ok ? `领取 ${result.amount} 筹码` : result.message);
+        if (result.ok) sound('win');
+        renderLobby();
+        return;
+      }
+      if (action === 'rescue') {
+        const result = wallet.claimRescue();
+        toast(result.ok ? `领取 ${result.amount} 筹码救济` : result.message);
+        if (result.ok) sound('win');
+        renderLobby();
+        return;
+      }
+      if (action === 'blackjack-start') return startBlackjack();
+      if (action === 'bj-hit') {
+        const result = bj.hit();
+        if (!result.ok) return toast(result.message);
+        sound('click');
+        return renderBlackjack();
+      }
+      if (action === 'bj-stand') {
+        bj.stand();
+        sound('click');
+        return renderBlackjack();
+      }
+      if (action === 'bj-double') {
+        const result = bj.double();
+        if (!result.ok) return toast(result.message);
+        sound('click');
+        return renderBlackjack();
+      }
+      if (action === 'bj-again') {
+        bj = null;
+        return renderBlackjack();
+      }
+      if (action === 'threecard-start') return startThreeCard();
+      if (action === 'tc-call') {
+        const result = tc.call();
+        if (!result.ok) return toast(result.message);
+        sound(result.state.result === 'win' ? 'win' : 'click');
+        return renderThreeCard();
+      }
+      if (action === 'tc-fold') {
+        tc.fold();
+        sound('lose');
+        return renderThreeCard();
+      }
+      if (action === 'tc-again') {
+        tc = null;
+        return renderThreeCard();
+      }
+      if (action === 'doudizhu-start') return startDdz();
+      if (action === 'ddz-call') {
+        ddz.callLandlord(true);
+        sound('click');
+        renderDdz();
+        return;
+      }
+      if (action === 'ddz-skip-bid') {
+        ddz.callLandlord(false);
+        sound('click');
+        renderDdz();
+        return scheduleDdzAi();
+      }
+      if (action === 'ddz-play') {
+        if (!ddz || ddz.current !== 0) return;
+        const cards = ddz.hands[0].filter((card) => ddzSelected.has(card.id));
+        const result = ddz.play(0, cards);
+        if (!result.ok) {
+          sound('error');
+          return toast(result.message);
+        }
+        ddzSelected = new Set();
+        sound('click');
+        renderDdz();
+        return scheduleDdzAi();
+      }
+      if (action === 'ddz-pass') {
+        const result = ddz.pass(0);
+        if (!result.ok) return toast(result.message);
+        sound('click');
+        renderDdz();
+        return scheduleDdzAi();
+      }
+      if (action === 'ddz-hint') {
+        if (!ddz || ddz.current !== 0) return;
+        const move = Core.chooseDdzMove(ddz.hands[0], ddz.lastPlay ? ddz.lastPlay.pattern : null);
+        if (!move) return toast('没有能管上的牌，只能不出');
+        ddzSelected = new Set(move.cards.map((card) => card.id));
+        renderDdz();
+        return;
+      }
+      if (action === 'ddz-again') {
+        ddz = null;
+        ddzSelected = new Set();
+        return renderDdz();
+      }
+      if (action === 'mahjong-start') return startMahjong();
+      if (action === 'mj-pong') {
+        const result = mj.claimPong();
+        if (!result.ok) return toast(result.message);
+        sound('click');
+        renderMahjong();
+        return;
+      }
+      if (action === 'mj-win') {
+        mj.claimWin();
+        sound('win');
+        return renderMahjong();
+      }
+      if (action === 'mj-pass-claim') {
+        mj.passClaim();
+        sound('click');
+        renderMahjong();
+        return scheduleMjAi();
+      }
+      if (action === 'mj-again') {
+        mj = null;
+        return renderMahjong();
+      }
+    }
+
+    const betElement = event.target.closest('[data-bet]');
+    if (betElement && root.contains(betElement)) {
+      const value = Number(betElement.dataset.bet);
+      if (Number.isFinite(value)) {
+        currentBet = value;
+        sound('click');
+        renderGame();
+      }
+      return;
+    }
+
+    const lobbyCard = event.target.closest('[data-casino]');
+    if (lobbyCard && root.contains(lobbyCard)) {
+      openGame(lobbyCard.getAttribute('data-casino'));
+      return;
+    }
+
+    const ddzCardElement = event.target.closest('[data-card-id]');
+    if (ddzCardElement && ddz && ddz.phase === 'playing' && ddz.current === 0) {
+      const id = ddzCardElement.getAttribute('data-card-id');
+      if (ddzSelected.has(id)) ddzSelected.delete(id);
+      else ddzSelected.add(id);
+      sound('click');
+      renderDdz();
+      return;
+    }
+
+    const tileElement = event.target.closest('[data-tile-id]');
+    if (tileElement && mj && mj.phase === 'discard' && mj.current === 0) {
+      const result = mj.discard(0, tileElement.getAttribute('data-tile-id'));
+      if (!result.ok) return toast(result.message);
+      sound('click');
+      renderMahjong();
+      return scheduleMjAi();
+    }
+  }
+
+  function init(options) {
+    host = options || {};
+    wallet = new Core.ChipWallet();
+    root = document.getElementById('casinoRoot');
+    if (!root) return;
+    root.addEventListener('click', handleClick);
+    wallet.onChange(updateChips);
+    renderLobby();
+  }
+
+  global.LeisureCasino = {
+    init,
+    enter() {
+      if (!root) return;
+      if (activeGame) renderGame();
+      else renderLobby();
+      updateChips();
+      if (activeGame === 'doudizhu') scheduleDdzAi();
+      if (activeGame === 'mahjong') scheduleMjAi();
+    },
+    leave() {
+      clearTimer();
+    },
+    getBalance() {
+      return chips();
+    },
+    reset() {
+      backToLobby();
+    }
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

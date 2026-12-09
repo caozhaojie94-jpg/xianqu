@@ -1,8 +1,8 @@
-﻿# 闲趣 · 单机游戏与阅读（Windows 桌面版）
+# 闲趣 · 单机游戏与阅读（Windows 桌面版）
 
-一个苹果风格的 Windows 桌面小合集：六种游戏，加上一个本地 TXT 小说阅读器。单文件 `exe`，双击即开，不经过浏览器，不需要安装，也完全不需要联网。
+一个苹果风格的 Windows 桌面小合集：十种游戏，加上一个本地 TXT 小说阅读器。单文件 `exe`，双击即开，不经过浏览器，不需要安装，也完全不需要联网。
 
-当前版本：**1.4.1**（台球满蓄力再次增强，空桌测试中八约可翻库 9 次）。
+当前版本：**1.5.0**（五子棋挑战难度强化；新增麻将、斗地主、21 点、三张牌与本机筹码）。
 
 项目地址：<https://github.com/caozhaojie94-jpg/xianqu>
 
@@ -13,12 +13,24 @@
 | 内容 | 玩法 |
 |---|---|
 | **猜数字** | 1–100 随机数字，根据大小提示缩小范围，挑战最少次数 |
-| **五子棋** | 15×15 棋盘，和本地 AI「小白」对弈，支持三档难度与悔棋 |
+| **五子棋** | 15×15 棋盘，和本地 AI「小白」对弈，支持三档难度、挑战搜索与悔棋 |
 | **2048** | 用方向键或 WASD 滑动合并数字，挑战更高分 |
 | **扫雷** | 9×9 / 12×12 / 16×16 三档棋盘，首点安全，支持插旗 |
 | **数字华容道** | 3×3 / 4×4 滑动数字归位，记录步数与最佳成绩 |
 | **台球** | 中八 / 九球 / 斯诺克三种模式，单机对战 AI |
+| **牌桌** | 麻将 / 斗地主 / 21 点 / 三张牌，本机筹码与每日补给 |
 | **小说阅读** | 导入本地 TXT，自动分章，书架、目录、进度与排版设置 |
+
+## 牌桌与本机筹码
+
+牌桌是一个单机入口，里面可以选择四张桌子：
+
+- **21 点**：要牌 / 停牌 / 加倍，庄家 17 点停牌，黑杰克按 3:2 赔付；
+- **三张牌**：跟注或弃牌，牌型为豹子 > 顺金 > 金花 > 顺子 > 对子 > 单张；
+- **斗地主**：叫地主、出牌、管牌，支持单张、对子、三带、顺子、连对、飞机、炸弹和王炸；
+- **麻将**：四人推倒胡简化规则，可碰、可胡，不吃牌、不计番。
+
+筹码初始 1,000，每天可领取 200，余额低于 50 时还可以领取一次 100 救济。筹码只用于本机娱乐，没有充值、提现、联网排行或现金价值。所有牌局和筹码只保存在本机。
 
 ## 单机台球
 
@@ -70,13 +82,13 @@
 ## 下载与运行
 
 1. 打开 [Releases](https://github.com/caozhaojie94-jpg/xianqu/releases/latest)；
-2. 下载 `Xianqu-Desktop-v1.4.1-Windows.zip` 并完整解压到一个文件夹；
+2. 下载 `Xianqu-Desktop-v1.5.0-Windows.zip` 并完整解压到一个文件夹；
 3. 双击 `闲趣.exe`。
 
 直接下载：
 
-- [Xianqu-Desktop-v1.4.1-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.4.1/Xianqu-Desktop-v1.4.1-Windows.zip)
-- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.4.1/Xianqu.exe)
+- [Xianqu-Desktop-v1.5.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.5.0/Xianqu-Desktop-v1.5.0-Windows.zip)
+- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.5.0/Xianqu.exe)
 
 压缩包内只有两个文件：
 
