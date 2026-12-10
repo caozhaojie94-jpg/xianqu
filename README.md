@@ -2,7 +2,7 @@
 
 一个苹果风格的 Windows 桌面小合集：十种游戏，加上一个本地 TXT 小说阅读器。单文件 `exe`，双击即开，不经过浏览器，不需要安装，也完全不需要联网。
 
-当前版本：**1.10.0**（三张牌改为炸金花：闷牌、看牌、加倍、比牌和多轮下注；修复对子误判）。
+当前版本：**1.11.0**（新增虚拟借贷「九出十三归」、筹码流水与盈亏/负债面板）。
 
 项目地址：<https://github.com/caozhaojie94-jpg/xianqu>
 
@@ -31,6 +31,15 @@
 - **麻将**：四人推倒胡休闲规则，可吃、碰、杠、胡，带平胡/碰碰胡/混一色/清一色/七对等基础番型。
 
 筹码初始 10,000，每天可领取 2,000，余额低于 500 时还可以领取一次 1,000 救济。筹码只用于本机娱乐，没有充值、提现、联网排行或现金价值。所有牌局和筹码只保存在本机。
+
+### 筹码账户与虚拟借贷
+
+- 牌桌右上角显示现金、负债、净资产和当前盈亏；
+- 支持「九出十三归」虚拟借款：借 1,000 实际到账 900，负债增加 1,300；
+- 可无限借款，也可随时用现金还款；
+- 每次借款、还款、下注、赔付、每日补给都会写入本机筹码流水；
+- 流水按时间倒序显示，包含金额、余额和负债变化；
+- 借款和流水都是纯虚拟数据，不涉及真实借贷。
 
 ## 单机台球
 
@@ -82,13 +91,13 @@
 ## 下载与运行
 
 1. 打开 [Releases](https://github.com/caozhaojie94-jpg/xianqu/releases/latest)；
-2. 下载 `Xianqu-Desktop-v1.10.0-Windows.zip` 并完整解压到一个文件夹；
+2. 下载 `Xianqu-Desktop-v1.11.0-Windows.zip` 并完整解压到一个文件夹；
 3. 双击 `闲趣.exe`。
 
 直接下载：
 
-- [Xianqu-Desktop-v1.10.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.10.0/Xianqu-Desktop-v1.10.0-Windows.zip)
-- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.10.0/Xianqu.exe)
+- [Xianqu-Desktop-v1.11.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.11.0/Xianqu-Desktop-v1.11.0-Windows.zip)
+- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.11.0/Xianqu.exe)
 
 压缩包内只有两个文件：
 

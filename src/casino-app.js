@@ -14,6 +14,7 @@
   let activeGame = null;
   let currentBet = 500;
   let timer = null;
+  let chipModal = null;
 
   let bj = null;
   let tc = null;
@@ -91,8 +92,23 @@
 
   function updateChips() {
     if (!root) return;
-    root.querySelectorAll('[data-chip-balance]').forEach((element) => {
+    const debt = wallet.debt || 0;
+    const net = wallet.netWorth();
+    const profit = wallet.profit();
+    document.querySelectorAll('[data-chip-balance]').forEach((element) => {
       element.textContent = money(chips());
+    });
+    document.querySelectorAll('[data-chip-debt]').forEach((element) => {
+      element.textContent = money(debt);
+    });
+    document.querySelectorAll('[data-chip-net]').forEach((element) => {
+      element.textContent = money(net);
+      element.classList.toggle('is-negative', net < 0);
+    });
+    document.querySelectorAll('[data-chip-profit]').forEach((element) => {
+      element.textContent = `${profit >= 0 ? '+' : '-'}${money(Math.abs(profit))}`;
+      element.classList.toggle('is-negative', profit < 0);
+      element.classList.toggle('is-positive', profit >= 0);
     });
     const daily = root.querySelector('[data-action="daily"]');
     if (daily) {
@@ -104,6 +120,186 @@
       rescue.hidden = !wallet.rescueAvailable();
     }
     if (typeof host.onChips === 'function') host.onChips(chips());
+  }
+
+  function ensureChipModal() {
+    if (chipModal) return chipModal;
+    chipModal = document.createElement('div');
+    chipModal.className = 'chip-modal-backdrop';
+    chipModal.hidden = true;
+    chipModal.addEventListener('click', handleChipModalClick);
+    chipModal.addEventListener('input', handleChipModalInput);
+    document.body.appendChild(chipModal);
+    return chipModal;
+  }
+
+  function openChipModal(tab) {
+    ensureChipModal();
+    chipModal.dataset.tab = tab || 'loan';
+    chipModal.hidden = false;
+    renderChipModal(chipModal.dataset.tab);
+  }
+
+  function closeChipModal() {
+    if (chipModal) chipModal.hidden = true;
+  }
+
+  function handleChipModalClick(event) {
+    const close = event.target.closest('[data-chip-close]');
+    if (close || event.target === chipModal) {
+      closeChipModal();
+      return;
+    }
+    const tab = event.target.closest('[data-chip-tab]');
+    if (tab) {
+      chipModal.dataset.tab = tab.getAttribute('data-chip-tab');
+      renderChipModal(chipModal.dataset.tab);
+      return;
+    }
+    const preset = event.target.closest('[data-loan-preset]');
+    if (preset) {
+      const input = chipModal.querySelector('#chipLoanAmount');
+      if (input) {
+        input.value = preset.getAttribute('data-loan-preset');
+        const preview = chipModal.querySelector('#chipLoanPreview');
+        if (preview) preview.textContent = loanPreview(Number(input.value));
+      }
+      return;
+    }
+    const action = event.target.closest('[data-chip-action]');
+    if (!action) return;
+    const type = action.getAttribute('data-chip-action');
+    if (type === 'borrow') {
+      const input = chipModal.querySelector('#chipLoanAmount');
+      const result = wallet.borrow(Number(input ? input.value : 0));
+      if (!result.ok) {
+        toast(result.message);
+        sound('error');
+        return;
+      }
+      toast(`到账 ${result.received}，负债 +${result.debtAdded}`);
+      sound('win');
+      renderChipModal(chipModal.dataset.tab);
+      updateChips();
+    } else if (type === 'repay') {
+      const input = chipModal.querySelector('#chipRepayAmount');
+      const result = wallet.repay(Number(input ? input.value : 0));
+      if (!result.ok) {
+        toast(result.message);
+        sound('error');
+        return;
+      }
+      toast(`已还款 ${result.repaid}`);
+      sound('click');
+      renderChipModal(chipModal.dataset.tab);
+      updateChips();
+    }
+  }
+
+  function handleChipModalInput(event) {
+    if (event.target && event.target.id === 'chipLoanAmount') {
+      const preview = chipModal.querySelector('#chipLoanPreview');
+      if (preview) preview.textContent = loanPreview(Number(event.target.value));
+    }
+  }
+
+  function loanPreview(amount) {
+    const face = Math.max(1, Math.floor(Number(amount) || 0));
+    return `到账 ${Math.floor(face * 0.9)} · 负债 +${Math.floor(face * 1.3)}`;
+  }
+
+  function renderChipModal(tab) {
+    if (!chipModal) return;
+    const debt = wallet.debt || 0;
+    const net = wallet.netWorth();
+    const profit = wallet.profit();
+    const activeTab = tab || 'loan';
+    const summary = `<div class="chip-modal-summary">
+      <div><span>现金</span><b data-chip-balance>${money(chips())}</b></div>
+      <div><span>负债</span><b data-chip-debt>${money(debt)}</b></div>
+      <div><span>净资产</span><b data-chip-net class="${net < 0 ? 'is-negative' : ''}">${money(net)}</b></div>
+      <div><span>当前盈亏</span><b data-chip-profit class="${profit >= 0 ? 'is-positive' : 'is-negative'}">${
+        profit >= 0 ? '+' : '-'
+      }${money(Math.abs(profit))}</b></div>
+    </div>`;
+    const tabs = `<div class="chip-modal-tabs">
+      <button type="button" data-chip-tab="loan" class="${activeTab === 'loan' ? 'is-active' : ''}">借款</button>
+      <button type="button" data-chip-tab="repay" class="${activeTab === 'repay' ? 'is-active' : ''}">还款</button>
+      <button type="button" data-chip-tab="ledger" class="${activeTab === 'ledger' ? 'is-active' : ''}">流水</button>
+    </div>`;
+    let body = '';
+    if (activeTab === 'loan') {
+      body = `<div class="chip-modal-body">
+        <div class="chip-bank-rule"><b>九出十三归</b><span>借 1,000 实际到账 900，负债增加 1,300；可无限借款，纯虚拟筹码。</span></div>
+        <div class="chip-loan-presets">
+          ${[1000, 5000, 10000, 50000]
+            .map((value) => `<button type="button" data-loan-preset="${value}">${money(value)}</button>`)
+            .join('')}
+        </div>
+        <label class="chip-input-label" for="chipLoanAmount">借款金额</label>
+        <div class="chip-input-row">
+          <input id="chipLoanAmount" type="number" min="1" step="100" value="10000">
+          <button class="primary-button" type="button" data-chip-action="borrow">借入</button>
+        </div>
+        <div class="chip-loan-preview" id="chipLoanPreview">${loanPreview(10000)}</div>
+        <p class="chip-modal-note">每次借款单独记账，不自动扣款；可随时还款。借款没有总额上限。</p>
+      </div>`;
+    } else if (activeTab === 'repay') {
+      body = `<div class="chip-modal-body">
+        <div class="chip-bank-rule"><b>当前负债 ${money(debt)}</b><span>用现金筹码还款；还款后负债和净资产立即更新。</span></div>
+        <label class="chip-input-label" for="chipRepayAmount">还款金额</label>
+        <div class="chip-input-row">
+          <input id="chipRepayAmount" type="number" min="1" step="100" value="${Math.min(debt, 10000)}">
+          <button class="primary-button" type="button" data-chip-action="repay" ${
+            debt <= 0 ? 'disabled' : ''
+          }>还款</button>
+        </div>
+        <p class="chip-modal-note">${debt > 0 ? `最多可还 ${money(debt)}；现金不足时无法还款。` : '当前没有负债。'}</p>
+      </div>`;
+    } else {
+      const entries = wallet.ledger || [];
+      body = `<div class="chip-modal-body">
+        <div class="chip-ledger-head"><span>最近流水</span><b>${entries.length} 条</b></div>
+        <div class="chip-ledger">
+          ${
+            entries.length
+              ? entries
+                  .slice(0, 80)
+                  .map((entry) => {
+                    const date = new Date(entry.time);
+                    const time = Number.isNaN(date.getTime())
+                      ? ''
+                      : date.toLocaleString('zh-CN', {
+                          month: '2-digit',
+                          day: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        });
+                    const amountText = `${entry.amount >= 0 ? '+' : '-'}${money(Math.abs(entry.amount))}`;
+                    const debtText = entry.debtDelta
+                      ? `负债 ${entry.debtDelta >= 0 ? '+' : '-'}${money(Math.abs(entry.debtDelta))}`
+                      : '';
+                    return `<div class="chip-ledger-row ${entry.amount >= 0 ? 'is-in' : 'is-out'}">
+                      <div class="chip-ledger-main"><strong>${escapeHtml(entry.label)}</strong><small>${time} · 余额 ${money(
+                        entry.balance
+                      )}</small></div>
+                      <div class="chip-ledger-value"><b>${amountText}</b>${debtText ? `<small>${debtText}</small>` : ''}</div>
+                    </div>`;
+                  })
+                  .join('')
+              : '<div class="chip-ledger-empty">还没有流水，借一笔或打一局牌就有了。</div>'
+          }
+        </div>
+      </div>`;
+    }
+    chipModal.innerHTML = `<section class="chip-modal" role="dialog" aria-modal="true" aria-label="筹码账户">
+      <button class="chip-modal-close" type="button" data-chip-close aria-label="关闭">×</button>
+      <div class="chip-modal-head"><span class="casino-kicker">CHIP BANK</span><h3>筹码账户</h3><p>虚拟借贷 · 九出十三归</p></div>
+      ${summary}
+      ${tabs}
+      ${body}
+      <p class="chip-modal-foot">所有筹码、借贷和流水只在本机；不涉及现金、充值、提现或真实债务。</p>
+    </section>`;
   }
 
   function cardHtml(card, hidden, extraClass) {
@@ -315,15 +511,28 @@
         <div class="chip-wallet">
           <span class="chip-wallet-label">我的筹码</span>
           <b class="chip-wallet-value" data-chip-balance>${money(chips())}</b>
+          <div class="chip-wallet-debt">
+            负债 <b data-chip-debt>${money(wallet.debt || 0)}</b>
+            <span>·</span>
+            净资产 <b data-chip-net>${money(wallet.netWorth())}</b>
+          </div>
+          <div class="chip-wallet-profit">当前盈亏 <b data-chip-profit>${wallet.profit() >= 0 ? '+' : '-'}${money(
+            Math.abs(wallet.profit())
+          )}</b></div>
           <div class="chip-wallet-actions">
+            <button class="chip-wallet-button" type="button" data-action="loan">借款</button>
+            <button class="chip-wallet-button is-ghost" type="button" data-action="repay">还款</button>
+            <button class="chip-wallet-button is-ghost" type="button" data-action="ledger">流水</button>
+          </div>
+          <div class="chip-wallet-actions chip-wallet-daily">
             <button class="chip-wallet-button" type="button" data-action="daily">${
-              wallet.dailyAvailable() ? '领取每日 2,000' : '今日已领取'
+              wallet.dailyAvailable() ? '每日 2,000' : '今日已领'
             }</button>
             <button class="chip-wallet-button is-ghost" type="button" data-action="rescue" ${
               wallet.rescueAvailable() ? '' : 'hidden'
-            }>领取救济 1,000</button>
+            }>救济 1,000</button>
           </div>
-          <small>每天可领一次；筹码只用于本机娱乐。</small>
+          <small>九出十三归 · 可无限借款 · 纯虚拟筹码。</small>
         </div>
       </section>
       <div class="casino-section-head">
@@ -331,7 +540,7 @@
         <span class="casino-fair-note">单机 · 不涉及现金</span>
       </div>
       <div class="casino-grid">${cards}</div>
-      <p class="casino-footnote">所有筹码、输赢和进度只保存在本机。没有充值、提现或联网排行；每天可以领取一次 2,000 筹码，余额低于 500 时还可以领取一次 1,000 救济。</p>
+      <p class="casino-footnote">所有筹码、输赢、借贷和流水只保存在本机。没有充值、提现或联网排行；每日可领 2,000，余额低于 500 时还可领 1,000 救济。虚拟借款按「九出十三归」记账，不涉及任何真实借贷。</p>
     </div>`;
     updateChips();
   }
@@ -876,6 +1085,18 @@
         if (result.ok) sound('win');
         renderLobby();
         return;
+      }
+      if (action === 'loan') {
+        sound('click');
+        return openChipModal('loan');
+      }
+      if (action === 'repay') {
+        sound('click');
+        return openChipModal('repay');
+      }
+      if (action === 'ledger') {
+        sound('click');
+        return openChipModal('ledger');
       }
       if (action === 'blackjack-start') return startBlackjack();
       if (action === 'bj-hit') {
