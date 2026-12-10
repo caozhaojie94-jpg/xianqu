@@ -467,37 +467,43 @@
     }
 
     const is235 = values[0] === 5 && values[1] === 3 && values[2] === 2;
+    const special235 = is235 && !flush;
     let category = 0;
-    if (is235 && !flush) category = 6;
-    else if (groups[0].count === 3) category = 5;
+    if (groups[0].count === 3) category = 5;
     else if (straight && flush) category = 4;
     else if (flush) category = 3;
     else if (straight) category = 2;
     else if (groups[0].count === 2) category = 1;
 
     const kickers = [];
-    if (category === 6) {
-      kickers.push(5, 3, 2);
-    } else {
-      groups.forEach((group) => {
-        for (let i = 0; i < group.count; i += 1) kickers.push(group.value);
-      });
-      if (category === 2 || category === 4) kickers[0] = straightHigh;
-    }
+    groups.forEach((group) => {
+      for (let i = 0; i < group.count; i += 1) kickers.push(group.value);
+    });
+    if (category === 2 || category === 4) kickers[0] = straightHigh;
 
     return {
       category,
-      name: THREE_NAMES[category],
+      name: special235 ? '特殊235' : THREE_NAMES[category],
       values,
       kickers,
       flush,
       straight,
+      is235: special235,
       strength: category * 1000000 + kickers[0] * 10000 + (kickers[1] || 0) * 100 + (kickers[2] || 0)
     };
   }
 
   function compareThree(a, b) {
-    // 先比牌型，再比点数。之前漏掉 category，导致对子 J 输给单张 A。
+    // 特殊235 只吃豹子；对其它牌型仍按普通单张比较。
+    if (a.is235 || b.is235) {
+      if (a.is235 && b.is235) return 0;
+      if (a.is235) return b.category === 5 ? 1 : compareThreeBasic(a, b);
+      return a.category === 5 ? -1 : compareThreeBasic(a, b);
+    }
+    return compareThreeBasic(a, b);
+  }
+
+  function compareThreeBasic(a, b) {
     if (a.category !== b.category) return a.category > b.category ? 1 : -1;
     for (let i = 0; i < 3; i += 1) {
       const av = a.kickers[i] || 0;
