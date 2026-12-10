@@ -358,7 +358,7 @@
   /* 三张牌                                                              */
   /* ------------------------------------------------------------------ */
 
-  const THREE_NAMES = ['单张', '对子', '拖拉机', '金花', '顺金', '豹子'];
+  const THREE_NAMES = ['单张', '对子', '拖拉机', '金花', '顺金', '豹子', '特殊235'];
 
   function evaluateThree(cards) {
     const values = cards.map((card) => card.value).sort((a, b) => b - a);
@@ -377,21 +377,28 @@
       straight = true;
     } else if (values[0] === 14 && values[1] === 3 && values[2] === 2) {
       straight = true;
-      straightHigh = 3;
+      // 炸金花顺子顺序：AKQ > A23 > KQJ > ... > 234。
+      straightHigh = 13.5;
     }
 
+    const is235 = values[0] === 5 && values[1] === 3 && values[2] === 2;
     let category = 0;
-    if (groups[0].count === 3) category = 5;
+    if (is235 && !flush) category = 6;
+    else if (groups[0].count === 3) category = 5;
     else if (straight && flush) category = 4;
     else if (flush) category = 3;
     else if (straight) category = 2;
     else if (groups[0].count === 2) category = 1;
 
     const kickers = [];
-    groups.forEach((group) => {
-      for (let i = 0; i < group.count; i += 1) kickers.push(group.value);
-    });
-    if (category === 2 || category === 4) kickers[0] = straightHigh;
+    if (category === 6) {
+      kickers.push(5, 3, 2);
+    } else {
+      groups.forEach((group) => {
+        for (let i = 0; i < group.count; i += 1) kickers.push(group.value);
+      });
+      if (category === 2 || category === 4) kickers[0] = straightHigh;
+    }
 
     return {
       category,
@@ -427,9 +434,13 @@
       this.message = '';
       this.pot = 0;
       this.stake = 0;
-      this.currentStake = 0;
-      this.humanSeen = false;
       this.humanPaid = 0;
+      this.currentStake = 0;
+      this.current = 0;
+      this.round = 1;
+      this.maxRounds = 6;
+      this.acted = new Set();
+      this.humanSeen = false;
     }
 
     start() {
@@ -442,122 +453,231 @@
       this.pot = this.bet * 3;
       const deck = shuffle(makeDeck(), this.random);
       this.players = [
-        { name: '你', cards: [drawCard(deck), drawCard(deck), drawCard(deck)], human: true, folded: false },
-        { name: '阿岚', cards: [drawCard(deck), drawCard(deck), drawCard(deck)], folded: false },
-        { name: '小满', cards: [drawCard(deck), drawCard(deck), drawCard(deck)], folded: false }
+        { name: '你', cards: [drawCard(deck), drawCard(deck), drawCard(deck)], human: true, folded: false, seen: false },
+        { name: '阿岚', cards: [drawCard(deck), drawCard(deck), drawCard(deck)], folded: false, seen: true },
+        { name: '小满', cards: [drawCard(deck), drawCard(deck), drawCard(deck)], folded: false, seen: true }
       ];
       this.players.forEach((player) => {
         player.hand = evaluateThree(player.cards);
       });
-      this.phase = 'player';
+      this.phase = 'betting';
       this.result = null;
+      this.message = '发牌完成。你可以闷牌跟注、看牌、加倍、比牌或弃牌。';
+      this.current = 0;
+      this.round = 1;
+      this.acted = new Set();
       this.humanSeen = false;
-      this.message = '你已闷牌下注。可以继续闷跟、加倍，或者先看牌。';
       return { ok: true, state: this.state() };
+    }
+
+    activePlayers() {
+      return this.players
+        .map((player, index) => ({ player, index }))
+        .filter((item) => !item.player.folded);
+    }
+
+    nextActive(from) {
+      for (let step = 1; step <= this.players.length; step += 1) {
+        const index = (from + step) % this.players.length;
+        if (!this.players[index].folded) return index;
+      }
+      return null;
+    }
+
+    callCost(index) {
+      if (index === 0 && !this.humanSeen) {
+        return Math.max(1, Math.floor(this.currentStake / 2));
+      }
+      return this.currentStake;
     }
 
     peek() {
-      if (this.phase !== 'player') return { ok: false, message: '现在不能看牌' };
-      this.humanSeen = true;
-      this.message = '你看牌了，之后按明牌价格跟注。';
-      return { ok: true, state: this.state() };
-    }
-
-    callCost() {
-      return this.humanSeen
-        ? this.currentStake
-        : Math.max(1, Math.floor(this.currentStake / 2));
-    }
-
-    call() {
-      if (this.phase !== 'player') return { ok: false, message: '现在不能跟注' };
-      const cost = this.callCost();
-      if (!this.wallet.bet(cost)) return { ok: false, message: '筹码不足，无法跟注' };
-      this.stake += cost;
-      this.humanPaid += cost;
-      this.pot += cost;
-      this.resolveAI();
-      return { ok: true, state: this.state() };
-    }
-
-    raise() {
-      if (this.phase !== 'player') return { ok: false, message: '现在不能加倍' };
-      const cost = this.currentStake * 2;
-      if (!this.wallet.bet(cost)) return { ok: false, message: '筹码不足，无法加倍' };
-      this.stake += cost;
-      this.humanPaid += cost;
-      this.pot += cost;
-      this.currentStake = cost;
-      this.message = `你加倍到 ${cost}，看其他人跟不跟。`;
-      this.resolveAI();
-      return { ok: true, state: this.state() };
-    }
-
-    fold() {
-      if (this.phase !== 'player') return { ok: false, message: '现在不能弃牌' };
-      this.players[0].folded = true;
-      this.phase = 'over';
-      this.result = 'fold';
-      this.message = '你弃牌了，损失本局已投入的筹码';
-      this.resolveAI(false);
-      return { ok: true, state: this.state() };
-    }
-
-    resolveAI(callHuman) {
-      const shouldCall = callHuman !== false;
-      this.players.slice(1).forEach((player) => {
-        if (!shouldCall) return;
-        const hand = player.hand;
-        const high = hand.values[0];
-        const threshold = hand.category >= 1 || (high >= 13 && hand.values[1] >= 10);
-        if (threshold || this.random() < 0.22) {
-          this.pot += this.currentStake;
-        } else {
-          player.folded = true;
-        }
-      });
-
-      if (shouldCall && !this.players[0].folded) {
-        const active = this.players.filter((player) => !player.folded);
-        let winner = active[0];
-        active.forEach((player) => {
-          if (compareThree(player.hand, winner.hand) > 0) winner = player;
-        });
-        if (winner.human) {
-          this.wallet.credit(this.pot);
-          this.result = 'win';
-          this.message = `你的${winner.hand.name}最大，赢下 ${this.pot} 筹码`;
-        } else {
-          this.result = 'lose';
-          this.message = `${winner.name}的${winner.hand.name}更大，这局输了`;
-        }
-      } else if (this.players[0].folded) {
-        this.result = 'fold';
+      if (this.phase !== 'betting' || this.current !== 0) {
+        return { ok: false, message: '现在不能看牌' };
       }
+      this.humanSeen = true;
+      this.players[0].seen = true;
+      this.message = `你看牌了。之后跟注按明牌价 ${this.currentStake} 计算。`;
+      return { ok: true, state: this.state() };
+    }
+
+    pay(index, amount) {
+      if (index === 0) {
+        if (!this.wallet.bet(amount)) return false;
+        this.stake += amount;
+        this.humanPaid += amount;
+      }
+      this.pot += amount;
+      return true;
+    }
+
+    call(index) {
+      if (this.phase !== 'betting' || index !== this.current) {
+        return { ok: false, message: '还没轮到你' };
+      }
+      const cost = this.callCost(index);
+      if (!this.pay(index, cost)) return { ok: false, message: '筹码不足，无法跟注' };
+      this.message = `${this.players[index].name}${index === 0 && !this.humanSeen ? '闷跟' : '跟注'} ${cost}`;
+      this.actionDone(index);
+      return { ok: true, state: this.state() };
+    }
+
+    raise(index) {
+      if (this.phase !== 'betting' || index !== this.current) {
+        return { ok: false, message: '还没轮到你' };
+      }
+      const cost = this.currentStake * 2;
+      if (!this.pay(index, cost)) return { ok: false, message: '筹码不足，无法加倍' };
+      this.currentStake = cost;
+      this.message = `${this.players[index].name}加倍到 ${cost}`;
+      this.actionDone(index);
+      return { ok: true, state: this.state() };
+    }
+
+    fold(index) {
+      if (this.phase !== 'betting' || index !== this.current) {
+        return { ok: false, message: '还没轮到你' };
+      }
+      this.players[index].folded = true;
+      this.message = `${this.players[index].name}弃牌`;
+      if (index === 0) {
+        this.showdown();
+      } else {
+        this.actionDone(index);
+      }
+      return { ok: true, state: this.state() };
+    }
+
+    canCompare() {
+      return this.activePlayers().length === 2 || this.round >= 5;
+    }
+
+    comparePlayers(first, second) {
+      return compareThree(this.players[first].hand, this.players[second].hand);
+    }
+
+    compareWith(index, target) {
+      if (this.phase !== 'betting' || index !== this.current) {
+        return { ok: false, message: '还没轮到你比牌' };
+      }
+      if (!this.canCompare()) {
+        return { ok: false, message: '至少打到第 5 手，或只剩两家时才能比牌' };
+      }
+      if (target === index || this.players[target].folded) {
+        return { ok: false, message: '比牌对象不可用' };
+      }
+      const cost = this.currentStake * 2;
+      if (!this.pay(index, cost)) return { ok: false, message: '筹码不足，无法比牌' };
+      const outcome = this.comparePlayers(index, target);
+      const loser = outcome > 0 ? target : index;
+      this.players[loser].folded = true;
+      this.message = `${this.players[index].name}与${this.players[target].name}比牌：${this.players[loser].name}出局`;
+      if (this.players[0].folded) {
+        this.showdown();
+      } else {
+        this.actionDone(index);
+      }
+      return { ok: true, state: this.state() };
+    }
+
+    actionDone(index) {
+      this.acted.add(index);
+      const active = this.activePlayers();
+      if (active.length <= 1) {
+        this.showdown();
+        return;
+      }
+      if (this.acted.size >= active.length) {
+        this.round += 1;
+        this.acted.clear();
+        if (this.round > this.maxRounds) {
+          this.showdown();
+          return;
+        }
+      }
+      this.current = this.nextActive(index);
+      if (this.current === null) this.showdown();
+    }
+
+    showdown() {
+      if (this.phase === 'over') return;
+      const active = this.activePlayers();
+      if (active.length === 0) {
+        this.phase = 'over';
+        this.result = 'fold';
+        this.message = '本局结束';
+        return;
+      }
+      let winner = active[0];
+      active.forEach((item) => {
+        if (this.comparePlayers(item.index, winner.index) > 0) winner = item;
+      });
       this.phase = 'over';
+      this.current = winner.index;
+      this.result = winner.player.human ? 'win' : 'lose';
+      if (winner.player.human) {
+        this.wallet.credit(this.pot);
+        this.message = `你的${winner.player.hand.name}最大，赢下 ${this.pot} 筹码`;
+      } else {
+        this.message = `${winner.player.name}的${winner.player.hand.name}更大，这局输了`;
+      }
+    }
+
+    aiAct() {
+      if (this.phase !== 'betting' || this.current === 0) return null;
+      const index = this.current;
+      const player = this.players[index];
+      const active = this.activePlayers();
+      const target = active.find((item) => item.index !== index);
+      if (!target) return this.showdown();
+
+      if (this.canCompare() && this.random() < 0.18) {
+        return this.compareWith(index, target.index);
+      }
+      const hand = player.hand;
+      const high = hand.values[0];
+      if (hand.category >= 4 || (hand.category === 3 && this.random() < 0.65)) {
+        return this.raise(index);
+      }
+      if (hand.category >= 1 || (high >= 13 && hand.values[1] >= 10)) {
+        return this.call(index);
+      }
+      if (this.random() < 0.12) return this.raise(index);
+      return this.fold(index);
     }
 
     state() {
+      const active = this.activePlayers();
       return {
         phase: this.phase,
-        players: this.players.map((player) => ({
+        players: this.players.map((player, index) => ({
           name: player.name,
           cards: player.cards,
           hand: player.hand,
           folded: player.folded,
-          human: Boolean(player.human)
+          human: Boolean(player.human),
+          seen: Boolean(player.seen)
         })),
         pot: this.pot,
         stake: this.stake,
         humanPaid: this.humanPaid,
         currentStake: this.currentStake,
+        callCost: this.callCost(0),
+        raiseCost: this.currentStake * 2,
+        compareCost: this.currentStake * 2,
         humanSeen: this.humanSeen,
+        current: this.current,
+        round: this.round,
+        maxRounds: this.maxRounds,
+        activeCount: active.length,
+        canCompare: this.canCompare(),
         result: this.result,
         message: this.message,
         bet: this.bet
       };
     }
   }
+
 
   /* ------------------------------------------------------------------ */
   /* 斗地主                                                              */
