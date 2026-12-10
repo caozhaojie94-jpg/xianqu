@@ -142,6 +142,12 @@
 
   function closeChipModal() {
     if (chipModal) chipModal.hidden = true;
+    refreshScreen();
+  }
+
+  function refreshScreen() {
+    if (activeGame) renderGame();
+    else renderLobby();
   }
 
   function handleChipModalClick(event) {
@@ -181,6 +187,7 @@
       sound('win');
       renderChipModal(chipModal.dataset.tab);
       updateChips();
+      refreshScreen();
     } else if (type === 'repay') {
       const input = chipModal.querySelector('#chipRepayAmount');
       const result = wallet.repay(Number(input ? input.value : 0));
@@ -193,6 +200,7 @@
       sound('click');
       renderChipModal(chipModal.dataset.tab);
       updateChips();
+      refreshScreen();
     }
   }
 
@@ -631,6 +639,7 @@
                  <button class="secondary-button" type="button" data-action="back">回牌桌</button>`
           }
           <span class="casino-bet-note">本局底注 ${state.stake} · 余额 <b data-chip-balance>${money(chips())}</b></span>
+          <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
         </div>
       </section>`
     );
@@ -736,6 +745,7 @@
           <span class="casino-bet-note">已投入 ${state.humanPaid} · 余额 <b data-chip-balance>${money(
             chips()
           )}</b></span>
+          <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
         </div>
       </section>`
     );
@@ -813,7 +823,7 @@
             <span>当前最高 <b>${state.highestBid} 分</b></span>
             <span>${bidLog || '还没有人叫分'}</span>
           </div>
-          <div class="casino-actionbar">${actions}</div>
+          <div class="casino-actionbar">${actions}<button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button></div>
           <p class="casino-bet-note">底注 ${state.stake} · 你当前 ${state.hands[0].length} 张牌 · 倍率 ${state.multiplier}</p>
         </section>`
       );
@@ -888,6 +898,7 @@
           <div class="ddz-hand">${hand}</div>
         </div>
         <div class="casino-actionbar ddz-actionbar">${actionBar}
+          <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
           <span class="casino-bet-note">底注 ${state.stake} · ${state.multiplier} 倍 · 余额 <b data-chip-balance>${money(chips())}</b></span>
         </div>
       </section>`
@@ -994,6 +1005,7 @@
           ${state.pendingClaim.canPong ? '<button class="secondary-button" type="button" data-action="mj-pong">碰</button>' : ''}
           ${state.pendingClaim.canChi ? '<button class="secondary-button" type="button" data-action="mj-chi">吃</button>' : ''}
           <button class="secondary-button" type="button" data-action="mj-pass-claim">过</button>
+          <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
         </div>
       </div>`;
     } else if (state.phase === 'over') {
@@ -1029,6 +1041,7 @@
           <div class="mj-hand">${playerTiles}</div>
         </div>
         <div class="mj-actionbar">${actions}
+          <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
           <span class="casino-bet-note">底注 ${state.stake} · 余额 <b data-chip-balance>${money(chips())}</b></span>
         </div>
         <p class="mj-note">休闲推倒胡：可吃、碰、杠、胡；带基础番型，不计完整番表。</p>

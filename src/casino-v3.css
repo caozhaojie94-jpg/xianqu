@@ -2,6 +2,14 @@
    v1.11 · 虚拟借贷 / 筹码流水
    ========================================================================== */
 
+.casino-loan-button {
+  flex: 0 0 auto;
+  min-height: 24px;
+  padding: 0 9px;
+  font-size: 10px;
+  opacity: 0.86;
+}
+
 .chip-wallet-debt,
 .chip-wallet-profit {
   color: rgba(255, 249, 236, 0.58);
