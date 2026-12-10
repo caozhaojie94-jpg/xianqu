@@ -1,0 +1,361 @@
+/* ==========================================================================
+   v1.11 · 虚拟借贷 / 筹码流水
+   ========================================================================== */
+
+.chip-wallet-debt,
+.chip-wallet-profit {
+  color: rgba(255, 249, 236, 0.58);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.chip-wallet-debt b,
+.chip-wallet-profit b {
+  color: #ffe3a5;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip-wallet-debt span {
+  margin: 0 3px;
+  color: rgba(255, 249, 236, 0.28);
+}
+
+.chip-wallet-profit b.is-negative,
+.chip-wallet-debt b.is-negative {
+  color: #ff9b91;
+}
+
+.chip-wallet-profit b.is-positive {
+  color: #9fe0b2;
+}
+
+.chip-wallet-daily {
+  margin-top: 5px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.chip-wallet-daily .chip-wallet-button {
+  min-height: 25px;
+  font-size: 9px;
+}
+
+.chip-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(8, 11, 18, 0.62);
+  backdrop-filter: blur(7px);
+}
+
+.chip-modal {
+  position: relative;
+  width: min(540px, calc(100vw - 36px));
+  max-height: min(760px, calc(100vh - 44px));
+  overflow: auto;
+  padding: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 24px;
+  color: var(--text);
+  background:
+    radial-gradient(520px 260px at 100% 0%, rgba(204, 157, 70, 0.12), transparent 62%),
+    var(--modal-bg);
+  box-shadow:
+    0 30px 80px -32px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.chip-modal-close {
+  position: absolute;
+  top: 13px;
+  right: 14px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--separator);
+  border-radius: 50%;
+  color: var(--text-2);
+  background: var(--card-soft);
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chip-modal-head h3 {
+  margin: 3px 0 2px;
+  font-family: var(--font-display);
+  font-size: 23px;
+  letter-spacing: -0.03em;
+}
+
+.chip-modal-head p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 11px;
+}
+
+.chip-modal-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin: 15px 0 13px;
+}
+
+.chip-modal-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px;
+  border: 1px solid var(--separator);
+  border-radius: 10px;
+  background: var(--card-soft);
+}
+
+.chip-modal-summary span {
+  color: var(--text-3);
+  font-size: 9px;
+}
+
+.chip-modal-summary b {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip-modal-summary b.is-negative {
+  color: var(--red);
+}
+
+.chip-modal-summary b.is-positive {
+  color: var(--green);
+}
+
+.chip-modal-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--card-soft);
+}
+
+.chip-modal-tabs button {
+  flex: 1;
+  min-height: 29px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--text-2);
+  background: transparent;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.chip-modal-tabs button.is-active {
+  color: var(--text);
+  background: var(--card-bg);
+  box-shadow: 0 4px 10px -8px rgba(0, 0, 0, 0.3);
+}
+
+.chip-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chip-bank-rule {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 11px;
+  border: 1px solid rgba(203, 158, 77, 0.2);
+  border-radius: 11px;
+  background: rgba(203, 158, 77, 0.075);
+}
+
+.chip-bank-rule b {
+  color: #9a6a1f;
+  font-size: 11px;
+}
+
+.chip-bank-rule span {
+  color: var(--text-2);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.chip-loan-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.chip-loan-presets button {
+  min-height: 27px;
+  padding: 0 9px;
+  border: 1px solid var(--separator);
+  border-radius: 7px;
+  color: var(--text-2);
+  background: var(--input-bg);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.chip-loan-presets button:hover {
+  color: var(--blue);
+  border-color: rgba(0, 113, 227, 0.2);
+}
+
+.chip-input-label {
+  color: var(--text-3);
+  font-size: 9px;
+}
+
+.chip-input-row {
+  display: flex;
+  gap: 7px;
+}
+
+.chip-input-row input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--input-bg);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  outline: none;
+}
+
+.chip-input-row input:focus {
+  border-color: rgba(0, 113, 227, 0.45);
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.08);
+}
+
+.chip-input-row .primary-button {
+  flex: 0 0 auto;
+  min-width: 76px;
+  min-height: 34px;
+  padding: 0 13px;
+  font-size: 11px;
+}
+
+.chip-loan-preview {
+  padding: 7px 9px;
+  border-radius: 8px;
+  color: var(--text-2);
+  background: var(--card-soft);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip-modal-note,
+.chip-modal-foot {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.chip-modal-foot {
+  margin-top: 13px;
+  padding-top: 9px;
+  border-top: 1px solid var(--separator);
+}
+
+.chip-ledger-head {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-2);
+  font-size: 10px;
+}
+
+.chip-ledger-head b {
+  color: var(--text-3);
+  font-weight: 500;
+}
+
+.chip-ledger {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 350px;
+  overflow: auto;
+}
+
+.chip-ledger-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 9px;
+  border: 1px solid var(--separator);
+  border-radius: 9px;
+  background: var(--card-soft);
+}
+
+.chip-ledger-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.chip-ledger-main strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip-ledger-main small,
+.chip-ledger-value small {
+  color: var(--text-3);
+  font-size: 8px;
+}
+
+.chip-ledger-value {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.chip-ledger-value b {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip-ledger-row.is-in .chip-ledger-value b {
+  color: var(--green);
+}
+
+.chip-ledger-row.is-out .chip-ledger-value b {
+  color: var(--red);
+}
+
+.chip-ledger-empty {
+  padding: 28px 10px;
+  color: var(--text-3);
+  font-size: 10px;
+  text-align: center;
+}
+
+@media (max-width: 620px) {
+  .chip-modal-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

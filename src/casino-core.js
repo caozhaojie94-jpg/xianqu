@@ -45,8 +45,11 @@
       const opts = options || {};
       this.key = opts.key || STORAGE_KEY;
       this.balance = START_BALANCE;
+      this.debt = 0;
+      this.initialCapital = START_BALANCE;
       this.lastDaily = '';
       this.lastRescue = '';
+      this.ledger = [];
       this.listeners = [];
       this.load();
     }
@@ -55,9 +58,15 @@
       const saved = readJson(this.key);
       if (saved) {
         const balance = Number(saved.balance);
+        const debt = Number(saved.debt);
         this.balance = Number.isFinite(balance) && balance >= 0 ? Math.floor(balance) : START_BALANCE;
+        this.debt = Number.isFinite(debt) && debt >= 0 ? Math.floor(debt) : 0;
+        this.initialCapital = Number.isFinite(Number(saved.initialCapital))
+          ? Math.max(1, Math.floor(Number(saved.initialCapital)))
+          : START_BALANCE;
         this.lastDaily = typeof saved.lastDaily === 'string' ? saved.lastDaily : '';
         this.lastRescue = typeof saved.lastRescue === 'string' ? saved.lastRescue : '';
+        this.ledger = Array.isArray(saved.ledger) ? saved.ledger.slice(0, 300) : [];
         return;
       }
 
@@ -77,9 +86,26 @@
     save() {
       writeJson(this.key, {
         balance: this.balance,
+        debt: this.debt,
+        initialCapital: this.initialCapital,
         lastDaily: this.lastDaily,
-        lastRescue: this.lastRescue
+        lastRescue: this.lastRescue,
+        ledger: this.ledger.slice(0, 300)
       });
+    }
+
+    record(type, label, amount, debtDelta) {
+      this.ledger.unshift({
+        type,
+        label,
+        amount: Math.floor(Number(amount) || 0),
+        debtDelta: Math.floor(Number(debtDelta) || 0),
+        balance: this.balance,
+        debt: this.debt,
+        net: this.balance - this.debt,
+        time: new Date().toISOString()
+      });
+      if (this.ledger.length > 300) this.ledger.length = 300;
     }
 
     onChange(listener) {
@@ -100,21 +126,77 @@
       return Number.isFinite(amount) && amount > 0 && this.balance >= amount;
     }
 
-    bet(amount) {
+    bet(amount, label) {
       const value = Math.floor(Number(amount));
       if (!this.canBet(value)) return false;
       this.balance -= value;
+      this.record('bet', label || '牌局下注', -value, 0);
       this.save();
       this.notify();
       return true;
     }
 
-    credit(amount) {
+    credit(amount, label) {
       const value = Math.max(0, Math.floor(Number(amount)));
       if (!value) return;
       this.balance += value;
+      this.record('payout', label || '牌局赔付', value, 0);
       this.save();
       this.notify();
+    }
+
+    borrow(principal) {
+      const face = Math.floor(Number(principal));
+      if (!Number.isFinite(face) || face < 1) {
+        return { ok: false, message: '借款金额至少为 1 筹码' };
+      }
+      const received = Math.floor(face * 0.9);
+      const debtAdded = Math.floor(face * 1.3);
+      this.balance += received;
+      this.debt += debtAdded;
+      this.record(
+        'loan',
+        `借款 ${face} · 九出十三归（到账 ${received}，负债 ${debtAdded}）`,
+        received,
+        debtAdded
+      );
+      this.save();
+      this.notify();
+      return {
+        ok: true,
+        face,
+        received,
+        debtAdded,
+        balance: this.balance,
+        debt: this.debt,
+        net: this.netWorth()
+      };
+    }
+
+    repay(amount) {
+      const requested = Math.floor(Number(amount));
+      if (!Number.isFinite(requested) || requested < 1) {
+        return { ok: false, message: '还款金额至少为 1 筹码' };
+      }
+      const value = Math.min(requested, this.debt);
+      if (value <= 0) return { ok: false, message: '当前没有负债' };
+      if (this.balance < value) {
+        return { ok: false, message: `现金不足，需要 ${value} 筹码，当前只有 ${this.balance}` };
+      }
+      this.balance -= value;
+      this.debt -= value;
+      this.record('repay', `还款 ${value}`, -value, -value);
+      this.save();
+      this.notify();
+      return { ok: true, repaid: value, balance: this.balance, debt: this.debt, net: this.netWorth() };
+    }
+
+    netWorth() {
+      return this.balance - this.debt;
+    }
+
+    profit() {
+      return this.netWorth() - this.initialCapital;
     }
 
     dailyAvailable() {
@@ -127,6 +209,7 @@
       }
       this.lastDaily = todayKey();
       this.balance += DAILY_BONUS;
+      this.record('daily', `每日补给 +${DAILY_BONUS}`, DAILY_BONUS, 0);
       this.save();
       this.notify();
       return { ok: true, amount: DAILY_BONUS };
@@ -142,11 +225,13 @@
       }
       this.lastRescue = todayKey();
       this.balance += RESCUE_BONUS;
+      this.record('rescue', `救济补给 +${RESCUE_BONUS}`, RESCUE_BONUS, 0);
       this.save();
       this.notify();
       return { ok: true, amount: RESCUE_BONUS };
     }
   }
+
 
   /* ------------------------------------------------------------------ */
   /* 扑克牌                                                              */
