@@ -48,12 +48,12 @@
       note: '庄家 17 点停牌，黑杰克按 3:2 赔付。'
     },
     threecard: {
-      title: '拖拉机',
-      kicker: 'TRACTOR · 三张牌',
-      icon: '拖',
+      title: '炸金花',
+      kicker: 'ZHA JIN HUA · 三张牌',
+      icon: '炸',
       tone: 'gold',
-      desc: '闷牌、看牌、跟注、加倍，最后比牌型。',
-      note: '牌型：豹子 > 顺金 > 金花 > 拖拉机 > 对子 > 单张。'
+      desc: '闷牌、看牌、跟注、加倍、比牌，最后亮牌。',
+      note: '牌型：特殊235 > 豹子 > 顺金 > 金花 > 拖拉机 > 对子 > 单张。'
     }
   };
 
@@ -446,7 +446,7 @@
 
   function renderThreeCard() {
     if (!tc) {
-      root.innerHTML = shell('拖拉机', GAME_META.threecard.kicker, startPanel('threecard'));
+      root.innerHTML = shell('炸金花', GAME_META.threecard.kicker, startPanel('threecard'));
       updateChips();
       return;
     }
@@ -454,10 +454,10 @@
     const showdown = state.phase === 'over';
     const humanReveal = showdown || state.humanSeen;
     const player = state.players[0];
-    const callCost = state.humanSeen
-      ? state.currentStake
-      : Math.max(1, Math.floor(state.currentStake / 2));
-    const raiseCost = state.currentStake * 2;
+    const isTurn = state.phase === 'betting' && state.current === 0;
+    const callCost = state.callCost;
+    const raiseCost = state.raiseCost;
+    const compareCost = state.compareCost;
     const aiCards = state.players
       .slice(1)
       .map(
@@ -471,13 +471,24 @@
       )
       .join('');
     let status = state.message;
-    if (state.phase === 'player') {
-      status = state.humanSeen
-        ? `已看牌 · 跟注 ${state.currentStake} · 加倍 ${raiseCost}`
-        : `你正在闷牌 · 闷跟只要 ${callCost} · 看牌后按明牌价`;
+    if (state.phase === 'betting') {
+      if (state.current === 0) {
+        status = state.humanSeen
+          ? `第 ${state.round} 手 · 已看牌 · 跟注 ${callCost} · 加倍 ${raiseCost}`
+          : `第 ${state.round} 手 · 你正在闷牌 · 闷跟只要 ${callCost}`;
+      } else {
+        status = `第 ${state.round} 手 · ${state.players[state.current].name}思考中…`;
+      }
     }
+    const target = state.players.findIndex((item, index) => index !== 0 && !item.folded);
+    const compareButton =
+      isTurn && state.canCompare && target > 0
+        ? `<button class="secondary-button" type="button" data-action="tc-compare" ${
+            chips() < compareCost ? 'disabled' : ''
+          }>比牌 ${compareCost}</button>`
+        : '';
     root.innerHTML = shell(
-      '拖拉机',
+      '炸金花',
       GAME_META.threecard.kicker,
       `<section class="tc-table">
         <div class="tc-felt">
@@ -493,7 +504,7 @@
         </div>
         <div class="casino-actionbar">
           ${
-            state.phase === 'player'
+            isTurn
               ? `${
                   state.humanSeen
                     ? ''
@@ -504,9 +515,14 @@
                  <button class="secondary-button" type="button" data-action="tc-raise" ${
                    chips() < raiseCost ? 'disabled' : ''
                  }>加倍 ${raiseCost}</button>
+                 ${compareButton}
                  <button class="secondary-button" type="button" data-action="tc-fold">弃牌</button>`
-              : `<button class="primary-button" type="button" data-action="tc-again">再来一局</button>
+              : state.phase === 'over'
+              ? `<button class="primary-button" type="button" data-action="tc-again">再来一局</button>
                  <button class="secondary-button" type="button" data-action="back">回牌桌</button>`
+              : `<span class="casino-thinking">${escapeHtml(
+                  state.players[state.current] ? state.players[state.current].name : '其他玩家'
+                )}思考中…</span>`
           }
           <span class="casino-bet-note">已投入 ${state.humanPaid} · 余额 <b data-chip-balance>${money(
             chips()
@@ -515,6 +531,19 @@
       </section>`
     );
     updateChips();
+  }
+
+  function scheduleTcAi() {
+    clearTimer();
+    if (!tc || tc.phase !== 'betting' || tc.current === 0) return;
+    timer = global.setTimeout(() => {
+      timer = null;
+      if (!tc || tc.phase !== 'betting' || tc.current === 0) return;
+      tc.aiAct();
+      sound('click');
+      renderThreeCard();
+      scheduleTcAi();
+    }, 750);
   }
 
   function startThreeCard() {
@@ -527,6 +556,7 @@
     }
     sound('click');
     renderThreeCard();
+    scheduleTcAi();
   }
 
   /* ------------------------------------------------------------------ */
@@ -877,19 +907,30 @@
         return renderThreeCard();
       }
       if (action === 'tc-call') {
-        const result = tc.call();
+        const result = tc.call(0);
         if (!result.ok) return toast(result.message);
         sound(result.state.result === 'win' ? 'win' : 'click');
-        return renderThreeCard();
+        renderThreeCard();
+        return scheduleTcAi();
       }
       if (action === 'tc-raise') {
-        const result = tc.raise();
+        const result = tc.raise(0);
         if (!result.ok) return toast(result.message);
         sound(result.state.result === 'win' ? 'win' : 'click');
-        return renderThreeCard();
+        renderThreeCard();
+        return scheduleTcAi();
+      }
+      if (action === 'tc-compare') {
+        const target = tc.state().players.findIndex((player, index) => index !== 0 && !player.folded);
+        if (target < 0) return toast('没有可比的玩家');
+        const result = tc.compareWith(0, target);
+        if (!result.ok) return toast(result.message);
+        sound('click');
+        renderThreeCard();
+        return scheduleTcAi();
       }
       if (action === 'tc-fold') {
-        tc.fold();
+        tc.fold(0);
         sound('lose');
         return renderThreeCard();
       }
@@ -1047,6 +1088,7 @@
       if (activeGame) renderGame();
       else renderLobby();
       updateChips();
+      if (activeGame === 'threecard') scheduleTcAi();
       if (activeGame === 'doudizhu') scheduleDdzAi();
       if (activeGame === 'mahjong') scheduleMjAi();
     },
