@@ -7311,7 +7311,7 @@ html.desktop-app .app-shell {
           <span class="shortcut-keys"><kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>H</kbd></span>
           快速收起
         </p>
-        <p class="version">闲趣 for Desktop · 1.8.0</p>
+        <p class="version">闲趣 for Desktop · 1.9.0</p>
       </footer>
     </aside>
 
@@ -10881,7 +10881,7 @@ html.desktop-app .app-shell {
   /* 三张牌                                                              */
   /* ------------------------------------------------------------------ */
 
-  const THREE_NAMES = ['单张', '对子', '顺子', '金花', '顺金', '豹子'];
+  const THREE_NAMES = ['单张', '对子', '拖拉机', '金花', '顺金', '豹子'];
 
   function evaluateThree(cards) {
     const values = cards.map((card) => card.value).sort((a, b) => b - a);
@@ -10928,6 +10928,8 @@ html.desktop-app .app-shell {
   }
 
   function compareThree(a, b) {
+    // 先比牌型，再比点数。之前漏掉 category，导致对子 J 输给单张 A。
+    if (a.category !== b.category) return a.category > b.category ? 1 : -1;
     for (let i = 0; i < 3; i += 1) {
       const av = a.kickers[i] || 0;
       const bv = b.kickers[i] || 0;
@@ -10948,6 +10950,9 @@ html.desktop-app .app-shell {
       this.message = '';
       this.pot = 0;
       this.stake = 0;
+      this.currentStake = 0;
+      this.humanSeen = false;
+      this.humanPaid = 0;
     }
 
     start() {
@@ -10955,6 +10960,8 @@ html.desktop-app .app-shell {
         return { ok: false, message: '筹码不足，先去领一下补给吧' };
       }
       this.stake = this.bet;
+      this.humanPaid = this.bet;
+      this.currentStake = this.bet;
       this.pot = this.bet * 3;
       const deck = shuffle(makeDeck(), this.random);
       this.players = [
@@ -10967,15 +10974,44 @@ html.desktop-app .app-shell {
       });
       this.phase = 'player';
       this.result = null;
-      this.message = '';
+      this.humanSeen = false;
+      this.message = '你已闷牌下注。可以继续闷跟、加倍，或者先看牌。';
       return { ok: true, state: this.state() };
+    }
+
+    peek() {
+      if (this.phase !== 'player') return { ok: false, message: '现在不能看牌' };
+      this.humanSeen = true;
+      this.message = '你看牌了，之后按明牌价格跟注。';
+      return { ok: true, state: this.state() };
+    }
+
+    callCost() {
+      return this.humanSeen
+        ? this.currentStake
+        : Math.max(1, Math.floor(this.currentStake / 2));
     }
 
     call() {
       if (this.phase !== 'player') return { ok: false, message: '现在不能跟注' };
-      if (!this.wallet.bet(this.bet)) return { ok: false, message: '筹码不足，无法跟注' };
-      this.stake += this.bet;
-      this.pot += this.bet;
+      const cost = this.callCost();
+      if (!this.wallet.bet(cost)) return { ok: false, message: '筹码不足，无法跟注' };
+      this.stake += cost;
+      this.humanPaid += cost;
+      this.pot += cost;
+      this.resolveAI();
+      return { ok: true, state: this.state() };
+    }
+
+    raise() {
+      if (this.phase !== 'player') return { ok: false, message: '现在不能加倍' };
+      const cost = this.currentStake * 2;
+      if (!this.wallet.bet(cost)) return { ok: false, message: '筹码不足，无法加倍' };
+      this.stake += cost;
+      this.humanPaid += cost;
+      this.pot += cost;
+      this.currentStake = cost;
+      this.message = `你加倍到 ${cost}，看其他人跟不跟。`;
       this.resolveAI();
       return { ok: true, state: this.state() };
     }
@@ -10985,7 +11021,7 @@ html.desktop-app .app-shell {
       this.players[0].folded = true;
       this.phase = 'over';
       this.result = 'fold';
-      this.message = '你弃牌了，损失本局底注';
+      this.message = '你弃牌了，损失本局已投入的筹码';
       this.resolveAI(false);
       return { ok: true, state: this.state() };
     }
@@ -10998,7 +11034,7 @@ html.desktop-app .app-shell {
         const high = hand.values[0];
         const threshold = hand.category >= 1 || (high >= 13 && hand.values[1] >= 10);
         if (threshold || this.random() < 0.22) {
-          this.pot += this.bet;
+          this.pot += this.currentStake;
         } else {
           player.folded = true;
         }
@@ -11036,6 +11072,9 @@ html.desktop-app .app-shell {
         })),
         pot: this.pot,
         stake: this.stake,
+        humanPaid: this.humanPaid,
+        currentStake: this.currentStake,
+        humanSeen: this.humanSeen,
         result: this.result,
         message: this.message,
         bet: this.bet
@@ -12272,12 +12311,12 @@ html.desktop-app .app-shell {
       note: '庄家 17 点停牌，黑杰克按 3:2 赔付。'
     },
     threecard: {
-      title: '三张牌',
-      kicker: 'THREE CARD · 比大小',
-      icon: '3',
+      title: '拖拉机',
+      kicker: 'TRACTOR · 三张牌',
+      icon: '拖',
       tone: 'gold',
-      desc: '三张牌比大小，跟注或弃牌，赢下底池。',
-      note: '牌型：豹子 > 顺金 > 金花 > 顺子 > 对子 > 单张。'
+      desc: '闷牌、看牌、跟注、加倍，最后比牌型。',
+      note: '牌型：豹子 > 顺金 > 金花 > 拖拉机 > 对子 > 单张。'
     }
   };
 
@@ -12670,50 +12709,71 @@ html.desktop-app .app-shell {
 
   function renderThreeCard() {
     if (!tc) {
-      root.innerHTML = shell('三张牌', GAME_META.threecard.kicker, startPanel('threecard'));
+      root.innerHTML = shell('拖拉机', GAME_META.threecard.kicker, startPanel('threecard'));
       updateChips();
       return;
     }
     const state = tc.state();
-    const reveal = state.phase === 'over';
+    const showdown = state.phase === 'over';
+    const humanReveal = showdown || state.humanSeen;
     const player = state.players[0];
+    const callCost = state.humanSeen
+      ? state.currentStake
+      : Math.max(1, Math.floor(state.currentStake / 2));
+    const raiseCost = state.currentStake * 2;
     const aiCards = state.players
       .slice(1)
       .map(
         (player) => `<div class="tc-seat">
           <span class="tc-seat-name">${escapeHtml(player.name)}${player.folded ? ' · 已弃牌' : ''}</span>
           <div class="pcard-row is-compact">${player.cards
-            .map((card) => cardHtml(card, !reveal || player.folded))
+            .map((card) => cardHtml(card, !showdown || player.folded))
             .join('')}</div>
-          <small>${reveal ? player.hand.name : '暗牌'}</small>
+          <small>${showdown ? player.hand.name : '暗牌'}</small>
         </div>`
       )
       .join('');
-    let status = state.phase === 'over' ? state.message : '看牌后跟注，或者弃牌。';
+    let status = state.message;
+    if (state.phase === 'player') {
+      status = state.humanSeen
+        ? `已看牌 · 跟注 ${state.currentStake} · 加倍 ${raiseCost}`
+        : `你正在闷牌 · 闷跟只要 ${callCost} · 看牌后按明牌价`;
+    }
     root.innerHTML = shell(
-      '三张牌',
+      '拖拉机',
       GAME_META.threecard.kicker,
       `<section class="tc-table">
         <div class="tc-felt">
           <div class="tc-ai-row">${aiCards}</div>
           <div class="tc-vs">底池 <b>${state.pot}</b></div>
           <div class="tc-player">
-            <span class="tc-seat-name">你 · ${player.hand.name}${player.folded ? ' · 已弃牌' : ''}</span>
-            <div class="pcard-row">${player.cards.map((card) => cardHtml(card)).join('')}</div>
+            <span class="tc-seat-name">你 · ${humanReveal ? player.hand.name : '闷牌中'}${
+              player.folded ? ' · 已弃牌' : ''
+            }</span>
+            <div class="pcard-row">${player.cards.map((card) => cardHtml(card, !humanReveal)).join('')}</div>
           </div>
           <div class="tc-message ${state.phase === 'over' ? 'is-result' : ''}">${escapeHtml(status)}</div>
         </div>
         <div class="casino-actionbar">
           ${
             state.phase === 'player'
-              ? `<button class="primary-button" type="button" data-action="tc-call" ${
-                  chips() < state.bet ? 'disabled' : ''
-                }>跟注 ${state.bet}</button>
+              ? `${
+                  state.humanSeen
+                    ? ''
+                    : '<button class="secondary-button" type="button" data-action="tc-peek">看牌</button>'
+                }<button class="primary-button" type="button" data-action="tc-call" ${
+                  chips() < callCost ? 'disabled' : ''
+                }>${state.humanSeen ? '跟注' : '闷跟'} ${callCost}</button>
+                 <button class="secondary-button" type="button" data-action="tc-raise" ${
+                   chips() < raiseCost ? 'disabled' : ''
+                 }>加倍 ${raiseCost}</button>
                  <button class="secondary-button" type="button" data-action="tc-fold">弃牌</button>`
               : `<button class="primary-button" type="button" data-action="tc-again">再来一局</button>
                  <button class="secondary-button" type="button" data-action="back">回牌桌</button>`
           }
-          <span class="casino-bet-note">已投入 ${state.stake} · 余额 <b data-chip-balance>${money(chips())}</b></span>
+          <span class="casino-bet-note">已投入 ${state.humanPaid} · 余额 <b data-chip-balance>${money(
+            chips()
+          )}</b></span>
         </div>
       </section>`
     );
@@ -13073,8 +13133,20 @@ html.desktop-app .app-shell {
         return renderBlackjack();
       }
       if (action === 'threecard-start') return startThreeCard();
+      if (action === 'tc-peek') {
+        const result = tc.peek();
+        if (!result.ok) return toast(result.message);
+        sound('click');
+        return renderThreeCard();
+      }
       if (action === 'tc-call') {
         const result = tc.call();
+        if (!result.ok) return toast(result.message);
+        sound(result.state.result === 'win' ? 'win' : 'click');
+        return renderThreeCard();
+      }
+      if (action === 'tc-raise') {
+        const result = tc.raise();
         if (!result.ok) return toast(result.message);
         sound(result.state.result === 'win' ? 'win' : 'click');
         return renderThreeCard();
@@ -13794,7 +13866,7 @@ html.desktop-app .app-shell {
       casino: {
         eyebrow: 'THE CARD ROOM',
         title: '牌桌',
-        subtitle: '麻将、斗地主、21 点、三张牌，用本机筹码开一桌。',
+        subtitle: '麻将、斗地主、21 点、拖拉机，用本机筹码开一桌。',
         documentTitle: '闲趣 · 牌桌'
       },
       reader: {
@@ -17220,8 +17292,8 @@ html.desktop-app .app-shell {
         text: '要牌让点数接近 21，停牌后庄家补到 17 点。首两张牌可以加倍；黑杰克按 3:2 赔付，超过 21 点立即输。'
       },
       {
-        title: '三张牌',
-        text: '每人三张牌，牌型从大到小为豹子、顺金、金花、顺子、对子、单张。看牌后跟注或弃牌，最后亮牌比大小。'
+        title: '拖拉机',
+        text: '每人三张牌。可以先闷牌不看，闷跟只付明牌的一半；也可以看牌后跟注、加倍或弃牌。牌型从大到小为豹子、顺金、金花、拖拉机、对子、单张。'
       },
       {
         title: '斗地主 / 麻将',

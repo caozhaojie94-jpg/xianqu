@@ -48,12 +48,12 @@
       note: '庄家 17 点停牌，黑杰克按 3:2 赔付。'
     },
     threecard: {
-      title: '三张牌',
-      kicker: 'THREE CARD · 比大小',
-      icon: '3',
+      title: '拖拉机',
+      kicker: 'TRACTOR · 三张牌',
+      icon: '拖',
       tone: 'gold',
-      desc: '三张牌比大小，跟注或弃牌，赢下底池。',
-      note: '牌型：豹子 > 顺金 > 金花 > 顺子 > 对子 > 单张。'
+      desc: '闷牌、看牌、跟注、加倍，最后比牌型。',
+      note: '牌型：豹子 > 顺金 > 金花 > 拖拉机 > 对子 > 单张。'
     }
   };
 
@@ -446,50 +446,71 @@
 
   function renderThreeCard() {
     if (!tc) {
-      root.innerHTML = shell('三张牌', GAME_META.threecard.kicker, startPanel('threecard'));
+      root.innerHTML = shell('拖拉机', GAME_META.threecard.kicker, startPanel('threecard'));
       updateChips();
       return;
     }
     const state = tc.state();
-    const reveal = state.phase === 'over';
+    const showdown = state.phase === 'over';
+    const humanReveal = showdown || state.humanSeen;
     const player = state.players[0];
+    const callCost = state.humanSeen
+      ? state.currentStake
+      : Math.max(1, Math.floor(state.currentStake / 2));
+    const raiseCost = state.currentStake * 2;
     const aiCards = state.players
       .slice(1)
       .map(
         (player) => `<div class="tc-seat">
           <span class="tc-seat-name">${escapeHtml(player.name)}${player.folded ? ' · 已弃牌' : ''}</span>
           <div class="pcard-row is-compact">${player.cards
-            .map((card) => cardHtml(card, !reveal || player.folded))
+            .map((card) => cardHtml(card, !showdown || player.folded))
             .join('')}</div>
-          <small>${reveal ? player.hand.name : '暗牌'}</small>
+          <small>${showdown ? player.hand.name : '暗牌'}</small>
         </div>`
       )
       .join('');
-    let status = state.phase === 'over' ? state.message : '看牌后跟注，或者弃牌。';
+    let status = state.message;
+    if (state.phase === 'player') {
+      status = state.humanSeen
+        ? `已看牌 · 跟注 ${state.currentStake} · 加倍 ${raiseCost}`
+        : `你正在闷牌 · 闷跟只要 ${callCost} · 看牌后按明牌价`;
+    }
     root.innerHTML = shell(
-      '三张牌',
+      '拖拉机',
       GAME_META.threecard.kicker,
       `<section class="tc-table">
         <div class="tc-felt">
           <div class="tc-ai-row">${aiCards}</div>
           <div class="tc-vs">底池 <b>${state.pot}</b></div>
           <div class="tc-player">
-            <span class="tc-seat-name">你 · ${player.hand.name}${player.folded ? ' · 已弃牌' : ''}</span>
-            <div class="pcard-row">${player.cards.map((card) => cardHtml(card)).join('')}</div>
+            <span class="tc-seat-name">你 · ${humanReveal ? player.hand.name : '闷牌中'}${
+              player.folded ? ' · 已弃牌' : ''
+            }</span>
+            <div class="pcard-row">${player.cards.map((card) => cardHtml(card, !humanReveal)).join('')}</div>
           </div>
           <div class="tc-message ${state.phase === 'over' ? 'is-result' : ''}">${escapeHtml(status)}</div>
         </div>
         <div class="casino-actionbar">
           ${
             state.phase === 'player'
-              ? `<button class="primary-button" type="button" data-action="tc-call" ${
-                  chips() < state.bet ? 'disabled' : ''
-                }>跟注 ${state.bet}</button>
+              ? `${
+                  state.humanSeen
+                    ? ''
+                    : '<button class="secondary-button" type="button" data-action="tc-peek">看牌</button>'
+                }<button class="primary-button" type="button" data-action="tc-call" ${
+                  chips() < callCost ? 'disabled' : ''
+                }>${state.humanSeen ? '跟注' : '闷跟'} ${callCost}</button>
+                 <button class="secondary-button" type="button" data-action="tc-raise" ${
+                   chips() < raiseCost ? 'disabled' : ''
+                 }>加倍 ${raiseCost}</button>
                  <button class="secondary-button" type="button" data-action="tc-fold">弃牌</button>`
               : `<button class="primary-button" type="button" data-action="tc-again">再来一局</button>
                  <button class="secondary-button" type="button" data-action="back">回牌桌</button>`
           }
-          <span class="casino-bet-note">已投入 ${state.stake} · 余额 <b data-chip-balance>${money(chips())}</b></span>
+          <span class="casino-bet-note">已投入 ${state.humanPaid} · 余额 <b data-chip-balance>${money(
+            chips()
+          )}</b></span>
         </div>
       </section>`
     );
@@ -849,8 +870,20 @@
         return renderBlackjack();
       }
       if (action === 'threecard-start') return startThreeCard();
+      if (action === 'tc-peek') {
+        const result = tc.peek();
+        if (!result.ok) return toast(result.message);
+        sound('click');
+        return renderThreeCard();
+      }
       if (action === 'tc-call') {
         const result = tc.call();
+        if (!result.ok) return toast(result.message);
+        sound(result.state.result === 'win' ? 'win' : 'click');
+        return renderThreeCard();
+      }
+      if (action === 'tc-raise') {
+        const result = tc.raise();
         if (!result.ok) return toast(result.message);
         sound(result.state.result === 'win' ? 'win' : 'click');
         return renderThreeCard();
