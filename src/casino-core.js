@@ -709,6 +709,8 @@
       if (winner.player.human) {
         this.wallet.credit(this.pot);
         this.message = `你的${winner.player.hand.name}最大，赢下 ${this.pot} 筹码`;
+      } else if (this.players[0].folded) {
+        this.message = `你已弃牌，${winner.player.name}的${winner.player.hand.name}赢下底池`;
       } else {
         this.message = `${winner.player.name}的${winner.player.hand.name}更大，这局输了`;
       }

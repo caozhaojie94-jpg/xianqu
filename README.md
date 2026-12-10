@@ -2,7 +2,7 @@
 
 一个苹果风格的 Windows 桌面小合集：十种游戏，加上一个本地 TXT 小说阅读器。单文件 `exe`，双击即开，不经过浏览器，不需要安装，也完全不需要联网。
 
-当前版本：**1.12.0**（对局中可借贷；升级时清理旧版本全部数据）。
+当前版本：**1.12.1**（修正弃牌牌型显示；对局中可借贷；升级时再次清理旧数据）。
 
 项目地址：<https://github.com/caozhaojie94-jpg/xianqu>
 
@@ -42,7 +42,7 @@
 - 流水按时间倒序显示，包含金额、余额和负债变化；
 - 借款和流水都是纯虚拟数据，不涉及真实借贷。
 
-> 升级到 v1.12.0 时，旧版本的筹码、负债、流水、战绩、阅读进度和导入书籍会被清空一次；之后正常保存。
+> 升级到 v1.12.1 时，旧版本的筹码、负债、流水、战绩、阅读进度和导入书籍会被清空一次；之后正常保存。
 
 ## 单机台球
 
@@ -94,13 +94,13 @@
 ## 下载与运行
 
 1. 打开 [Releases](https://github.com/caozhaojie94-jpg/xianqu/releases/latest)；
-2. 下载 `Xianqu-Desktop-v1.12.0-Windows.zip` 并完整解压到一个文件夹；
+2. 下载 `Xianqu-Desktop-v1.12.1-Windows.zip` 并完整解压到一个文件夹；
 3. 双击 `闲趣.exe`。
 
 直接下载：
 
-- [Xianqu-Desktop-v1.12.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.12.0/Xianqu-Desktop-v1.12.0-Windows.zip)
-- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.12.0/Xianqu.exe)
+- [Xianqu-Desktop-v1.12.1-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.12.1/Xianqu-Desktop-v1.12.1-Windows.zip)
+- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.12.1/Xianqu.exe)
 
 压缩包内只有两个文件：
 

@@ -13,9 +13,9 @@
     }
   </script>
   <script>
-    // v1.12.0 起清理旧版本数据：筹码、负债、流水、战绩、阅读进度与导入书籍。
+    // v1.12.1 起清理旧版本数据：筹码、负债、流水、战绩、阅读进度与导入书籍。
     (function () {
-      var VERSION = '1.12.0';
+      var VERSION = '1.12.1';
       var KEY = 'xianqu.data.version';
       try {
         if (window.localStorage.getItem(KEY) === VERSION) return;
@@ -7709,7 +7709,7 @@ html.desktop-app .app-shell {
           <span class="shortcut-keys"><kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>H</kbd></span>
           快速收起
         </p>
-        <p class="version">闲趣 for Desktop · 1.12.0</p>
+        <p class="version">闲趣 for Desktop · 1.12.1</p>
       </footer>
     </aside>
 
@@ -11630,6 +11630,8 @@ html.desktop-app .app-shell {
       if (winner.player.human) {
         this.wallet.credit(this.pot);
         this.message = `你的${winner.player.hand.name}最大，赢下 ${this.pot} 筹码`;
+      } else if (this.players[0].folded) {
+        this.message = `你已弃牌，${winner.player.name}的${winner.player.hand.name}赢下底池`;
       } else {
         this.message = `${winner.player.name}的${winner.player.hand.name}更大，这局输了`;
       }
@@ -13542,23 +13544,25 @@ html.desktop-app .app-shell {
     }
     const state = tc.state();
     const showdown = state.phase === 'over';
-    const humanReveal = showdown || state.humanSeen;
     const player = state.players[0];
+    const humanReveal = !player.folded && (showdown || state.humanSeen);
     const isTurn = state.phase === 'betting' && state.current === 0;
     const callCost = state.callCost;
     const raiseCost = state.raiseCost;
     const compareCost = state.compareCost;
     const aiCards = state.players
       .slice(1)
-      .map(
-        (player) => `<div class="tc-seat">
+      .map((player) => {
+        const visible = showdown && !player.folded;
+        const label = player.folded ? '已弃牌' : visible ? player.hand.name : '暗牌';
+        return `<div class="tc-seat">
           <span class="tc-seat-name">${escapeHtml(player.name)}${player.folded ? ' · 已弃牌' : ''}</span>
           <div class="pcard-row is-compact">${player.cards
-            .map((card) => cardHtml(card, !showdown || player.folded))
+            .map((card) => cardHtml(card, !visible))
             .join('')}</div>
-          <small>${showdown ? player.hand.name : '暗牌'}</small>
-        </div>`
-      )
+          <small>${label}</small>
+        </div>`;
+      })
       .join('');
     let status = state.message;
     if (state.phase === 'betting') {
@@ -13585,8 +13589,8 @@ html.desktop-app .app-shell {
           <div class="tc-ai-row">${aiCards}</div>
           <div class="tc-vs">底池 <b>${state.pot}</b></div>
           <div class="tc-player">
-            <span class="tc-seat-name">你 · ${humanReveal ? player.hand.name : '闷牌中'}${
-              player.folded ? ' · 已弃牌' : ''
+            <span class="tc-seat-name">你 · ${
+              player.folded ? '已弃牌' : humanReveal ? player.hand.name : '闷牌中'
             }</span>
             <div class="pcard-row">${player.cards.map((card) => cardHtml(card, !humanReveal)).join('')}</div>
           </div>

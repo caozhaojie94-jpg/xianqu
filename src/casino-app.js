@@ -670,23 +670,25 @@
     }
     const state = tc.state();
     const showdown = state.phase === 'over';
-    const humanReveal = showdown || state.humanSeen;
     const player = state.players[0];
+    const humanReveal = !player.folded && (showdown || state.humanSeen);
     const isTurn = state.phase === 'betting' && state.current === 0;
     const callCost = state.callCost;
     const raiseCost = state.raiseCost;
     const compareCost = state.compareCost;
     const aiCards = state.players
       .slice(1)
-      .map(
-        (player) => `<div class="tc-seat">
+      .map((player) => {
+        const visible = showdown && !player.folded;
+        const label = player.folded ? '已弃牌' : visible ? player.hand.name : '暗牌';
+        return `<div class="tc-seat">
           <span class="tc-seat-name">${escapeHtml(player.name)}${player.folded ? ' · 已弃牌' : ''}</span>
           <div class="pcard-row is-compact">${player.cards
-            .map((card) => cardHtml(card, !showdown || player.folded))
+            .map((card) => cardHtml(card, !visible))
             .join('')}</div>
-          <small>${showdown ? player.hand.name : '暗牌'}</small>
-        </div>`
-      )
+          <small>${label}</small>
+        </div>`;
+      })
       .join('');
     let status = state.message;
     if (state.phase === 'betting') {
@@ -713,8 +715,8 @@
           <div class="tc-ai-row">${aiCards}</div>
           <div class="tc-vs">底池 <b>${state.pot}</b></div>
           <div class="tc-player">
-            <span class="tc-seat-name">你 · ${humanReveal ? player.hand.name : '闷牌中'}${
-              player.folded ? ' · 已弃牌' : ''
+            <span class="tc-seat-name">你 · ${
+              player.folded ? '已弃牌' : humanReveal ? player.hand.name : '闷牌中'
             }</span>
             <div class="pcard-row">${player.cards.map((card) => cardHtml(card, !humanReveal)).join('')}</div>
           </div>
