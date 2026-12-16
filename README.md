@@ -2,7 +2,7 @@
 
 一个苹果风格的 Windows 桌面小合集：十一种游戏，加上一个本地 TXT 小说阅读器。单文件 `exe`，双击即开，不经过浏览器，不需要安装，也完全不需要联网。
 
-当前版本：**1.13.0**（新增骰宝：猜大小、任意豹子、指定豹子；保留当前筹码等全部数据）。
+当前版本：**1.14.0**（新增玩家称号与挑战进度：高难度挑战解锁更高称号）。
 
 项目地址：<https://github.com/caozhaojie94-jpg/xianqu>
 
@@ -44,6 +44,15 @@
 - 借款和流水都是纯虚拟数据，不涉及真实借贷。
 
 > v1.13.0 起保留现有筹码、负债、流水、战绩和阅读数据，不再清空。
+
+### 玩家称号与挑战进度
+
+- 顶部显示当前称号和挑战积分；点击打开称号面板；
+- 胜利获得积分，高难度胜利还会记录对应的「高难度挑战」；
+- 五子棋挑战、扫雷高级、台球挑战、4×4 数字华容道、猜数字 6 次以内分别算一项高难度挑战；
+- 称号逐级为：初入闲趣 → 小试牛刀 → 渐入佳境 → 游刃有余 → 闲趣高手 → 一代宗师 → 闲趣传奇；
+- 后面的称号同时要求积分和不同高难度挑战数量，只刷低难度不能升到最高称号；
+- 称号进度只保存在本机。
 
 ## 单机台球
 
@@ -95,13 +104,13 @@
 ## 下载与运行
 
 1. 打开 [Releases](https://github.com/caozhaojie94-jpg/xianqu/releases/latest)；
-2. 下载 `Xianqu-Desktop-v1.13.0-Windows.zip` 并完整解压到一个文件夹；
+2. 下载 `Xianqu-Desktop-v1.14.0-Windows.zip` 并完整解压到一个文件夹；
 3. 双击 `闲趣.exe`。
 
 直接下载：
 
-- [Xianqu-Desktop-v1.13.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.13.0/Xianqu-Desktop-v1.13.0-Windows.zip)
-- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.13.0/Xianqu.exe)
+- [Xianqu-Desktop-v1.14.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.14.0/Xianqu-Desktop-v1.14.0-Windows.zip)
+- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.14.0/Xianqu.exe)
 
 压缩包内只有两个文件：
 
