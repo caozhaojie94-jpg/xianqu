@@ -739,10 +739,10 @@
     if (blockOpenFour) return { row: blockOpenFour.row, col: blockOpenFour.col };
 
     // 先找连续冲四的强制胜；这是普通 5 层搜索最容易漏掉的棋。
-    const vcf = vcfSearch(board, player, master ? 12 : 10, Date.now() + (master ? 1100 : 800));
+    const vcf = vcfSearch(board, player, master ? 13 : 10, Date.now() + (master ? 1200 : 800));
     if (vcf) return vcf;
 
-    const vct = vctSearch(board, player, master ? 7 : 6, Date.now() + (master ? 900 : 650));
+    const vct = vctSearch(board, player, master ? 8 : 6, Date.now() + (master ? 1000 : 650));
     if (vct) return vct;
 
     const opponentThreats = scanThreats(board, opponent);
@@ -782,9 +782,9 @@
 
     // 从浅到深迭代；超时则保留上一层已经算出的最佳落点。
     let best = ranked[0];
-    const deadline = Date.now() + (master ? 5200 : 2800);
+    const deadline = Date.now() + (master ? 6200 : 2800);
     const table = new Map();
-    const maxDepth = master ? 8 : 7;
+    const maxDepth = master ? 9 : 7;
     for (let depth = 2; depth <= maxDepth; depth += 1) {
       try {
         const result = gomokuSearchRoot(board, player, depth, deadline, table);
@@ -2370,10 +2370,10 @@
       }
       const best = this.bestPotShot(targets);
       const error = {
-        easy: 0.045,
-        normal: 0.018,
-        hard: 0.004
-      }[this.difficulty] || 0.018;
+        easy: 0.03,
+        normal: 0.008,
+        hard: 0.0015
+      }[this.difficulty] || 0.008;
       if (best) {
         const angle = best.angle + (this.random() * 2 - 1) * error;
         const power = clamp(best.power + (this.random() * 2 - 1) * 8, 24, 88);

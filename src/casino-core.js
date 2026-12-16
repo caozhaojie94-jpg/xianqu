@@ -737,18 +737,25 @@
       const target = active.find((item) => item.index !== index);
       if (!target) return this.showdown();
 
-      if (this.canCompare() && this.random() < 0.3) {
-        return this.compareWith(index, target.index);
-      }
       const hand = player.hand;
       const high = hand.values[0];
-      if (hand.category >= 4 || (hand.category === 3 && this.random() < 0.65)) {
+      if (this.canCompare()) {
+        const compareChance =
+          hand.category >= 4 ? 0.62 : hand.category >= 2 ? 0.45 : hand.category >= 1 ? 0.32 : 0.12;
+        if (this.random() < compareChance) return this.compareWith(index, target.index);
+      }
+      if (
+        hand.category >= 4 ||
+        (hand.category === 3 && this.random() < 0.8) ||
+        (hand.category === 2 && this.random() < 0.5) ||
+        (hand.category === 1 && this.random() < 0.35)
+      ) {
         return this.raise(index);
       }
-      if (hand.category >= 1 || (high >= 13 && hand.values[1] >= 10)) {
+      if (hand.category >= 1 || (high >= 12 && hand.values[1] >= 9)) {
         return this.call(index);
       }
-      if (this.random() < 0.12) return this.raise(index);
+      if (this.random() < 0.08) return this.raise(index);
       return this.fold(index);
     }
 
@@ -1307,9 +1314,16 @@
         this.landlord !== index &&
         this.lastPlay &&
         this.lastPlay.player !== this.landlord &&
-        this.lastPlay.player !== index &&
-        this.hands[this.lastPlay.player].length <= 5
+        this.lastPlay.player !== index
       ) {
+        const finishMove = chooseDdzMove(
+          this.hands[index],
+          this.lastPlay.pattern,
+          this.random
+        );
+        if (finishMove && finishMove.cards.length === this.hands[index].length) {
+          return this.play(index, finishMove.cards);
+        }
         return this.pass(index);
       }
       const move = chooseDdzMove(this.hands[index], this.lastPlay ? this.lastPlay.pattern : null, this.random);
@@ -1548,15 +1562,73 @@
     return { fan, label };
   }
 
-  function chooseMjDiscard(hand) {
+  function mjShanten(counts, openMelds) {
+    let best = 8;
+    const c = counts.slice();
+    const fixed = Math.max(0, Math.min(4, Number(openMelds) || 0));
+    function search(kind, melds, taatsu, pair) {
+      if (kind >= 34) {
+        const totalMelds = fixed + melds;
+        const usefulTaatsu = Math.min(taatsu, Math.max(0, 4 - totalMelds));
+        const value = 8 - totalMelds * 2 - usefulTaatsu - (pair ? 1 : 0);
+        if (value < best) best = value;
+        return;
+      }
+      if (c[kind] === 0) {
+        search(kind + 1, melds, taatsu, pair);
+        return;
+      }
+      const suit = kind < 27;
+      const position = kind % 9;
+      if (c[kind] >= 3) {
+        c[kind] -= 3;
+        search(kind, melds + 1, taatsu, pair);
+        c[kind] += 3;
+      }
+      if (suit && position <= 6 && c[kind + 1] > 0 && c[kind + 2] > 0) {
+        c[kind] -= 1;
+        c[kind + 1] -= 1;
+        c[kind + 2] -= 1;
+        search(kind, melds + 1, taatsu, pair);
+        c[kind] += 1;
+        c[kind + 1] += 1;
+        c[kind + 2] += 1;
+      }
+      if (!pair && c[kind] >= 2) {
+        c[kind] -= 2;
+        search(kind, melds, taatsu, true);
+        c[kind] += 2;
+      }
+      if (suit && position <= 7 && c[kind + 1] > 0) {
+        c[kind] -= 1;
+        c[kind + 1] -= 1;
+        search(kind, melds, taatsu + 1, pair);
+        c[kind] += 1;
+        c[kind + 1] += 1;
+      }
+      if (suit && position <= 6 && c[kind + 2] > 0) {
+        c[kind] -= 1;
+        c[kind + 2] -= 1;
+        search(kind, melds, taatsu + 1, pair);
+        c[kind] += 1;
+        c[kind + 2] += 1;
+      }
+      c[kind] -= 1;
+      search(kind, melds, taatsu, pair);
+      c[kind] += 1;
+    }
+    search(0, 0, 0, false);
+    return best;
+  }
+
+  function chooseMjDiscard(hand, meldCount) {
     if (!hand.length) return null;
     const counts = new Array(34).fill(0);
     hand.forEach((tile) => {
       counts[tile.kind] += 1;
     });
-    let best = hand[0];
-    let bestScore = Infinity;
     const uniqueKinds = Array.from(new Set(hand.map((tile) => tile.kind)));
+    const keepValue = {};
     uniqueKinds.forEach((kind) => {
       const count = counts[kind];
       let value = count * 10;
@@ -1570,13 +1642,22 @@
       } else {
         value += 4;
       }
-      value += Math.random() * 3;
-      if (value < bestScore) {
-        bestScore = value;
-        best = hand.find((tile) => tile.kind === kind);
+      keepValue[kind] = value;
+    });
+    let bestKind = uniqueKinds[0];
+    let bestShanten = Infinity;
+    let bestKeep = Infinity;
+    uniqueKinds.forEach((kind) => {
+      counts[kind] -= 1;
+      const shanten = mjShanten(counts, meldCount || 0);
+      counts[kind] += 1;
+      if (shanten < bestShanten || (shanten === bestShanten && keepValue[kind] < bestKeep)) {
+        bestShanten = shanten;
+        bestKeep = keepValue[kind];
+        bestKind = kind;
       }
     });
-    return best || hand[0];
+    return hand.find((tile) => tile.kind === bestKind) || hand[0];
   }
 
   class MahjongGame {
@@ -1896,7 +1977,7 @@
     aiDiscard() {
       if (this.phase !== 'discard' || this.current === 0) return null;
       const index = this.current;
-      const tile = chooseMjDiscard(this.hands[index]);
+      const tile = chooseMjDiscard(this.hands[index], this.melds[index].length);
       if (!tile) return null;
       return this.discard(index, tile.id);
     }
