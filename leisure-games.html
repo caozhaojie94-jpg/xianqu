@@ -16,7 +16,7 @@
     // v1.13.0 起保留已有筹码、负债、流水、战绩和阅读数据；不再清空。
     (function () {
       try {
-        window.localStorage.setItem('xianqu.data.version', '1.15.0');
+        window.localStorage.setItem('xianqu.data.version', '1.15.1');
       } catch (error) {
         /* 隐私模式或本地文件限制下静默跳过 */
       }
@@ -8423,7 +8423,7 @@ html.desktop-app .app-shell {
           <span class="shortcut-keys"><kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>H</kbd></span>
           快速收起
         </p>
-        <p class="version">闲趣 for Desktop · 1.15.0</p>
+        <p class="version">闲趣 for Desktop · 1.15.1</p>
       </footer>
     </aside>
 
@@ -11658,8 +11658,8 @@ html.desktop-app .app-shell {
   const STORAGE_KEY = 'xianqu.chips.v2';
   const LEGACY_STORAGE_KEY = 'xianqu.chips.v1';
   const START_BALANCE = 10000;
-  const DAILY_BONUS = 500;
-  const RESCUE_BONUS = 300;
+  const DAILY_BONUS = 2000;
+  const RESCUE_BONUS = 1000;
 
   function todayKey() {
     const now = new Date();
@@ -11861,7 +11861,7 @@ html.desktop-app .app-shell {
     }
 
     rescueAvailable() {
-      return this.balance < 200 && this.lastRescue !== todayKey();
+      return this.balance < 500 && this.lastRescue !== todayKey();
     }
 
     claimRescue() {
@@ -13874,7 +13874,7 @@ html.desktop-app .app-shell {
     const daily = root.querySelector('[data-action="daily"]');
     if (daily) {
       daily.disabled = !wallet.dailyAvailable();
-      daily.textContent = wallet.dailyAvailable() ? '领取每日 500' : '今日已领取';
+      daily.textContent = wallet.dailyAvailable() ? '领取每日 2,000' : '今日已领取';
     }
     const rescue = root.querySelector('[data-action="rescue"]');
     if (rescue) {
@@ -14295,11 +14295,11 @@ html.desktop-app .app-shell {
           </div>
           <div class="chip-wallet-actions chip-wallet-daily">
             <button class="chip-wallet-button" type="button" data-action="daily">${
-              wallet.dailyAvailable() ? '每日 500' : '今日已领'
+              wallet.dailyAvailable() ? '每日 2,000' : '今日已领'
             }</button>
             <button class="chip-wallet-button is-ghost" type="button" data-action="rescue" ${
               wallet.rescueAvailable() ? '' : 'hidden'
-            }>救济 300</button>
+            }>救济 1,000</button>
           </div>
           <small>九出十三归 · 可无限借款 · 纯虚拟筹码。</small>
         </div>
@@ -14309,7 +14309,7 @@ html.desktop-app .app-shell {
         <span class="casino-fair-note">单机 · 不涉及现金</span>
       </div>
       <div class="casino-grid">${cards}</div>
-      <p class="casino-footnote">所有筹码、输赢、借贷和流水只保存在本机。没有充值、提现或联网排行；每日可领 500，余额低于 200 时还可领 300 救济。虚拟借款按「九出十三归」记账，不涉及任何真实借贷。</p>
+      <p class="casino-footnote">所有筹码、输赢、借贷和流水只保存在本机。没有充值、提现或联网排行；每日可领 2,000，余额低于 500 时还可领 1,000 救济。虚拟借款按「九出十三归」记账，不涉及任何真实借贷。</p>
     </div>`;
     updateChips();
   }
@@ -19422,7 +19422,7 @@ html.desktop-app .app-shell {
     casino: [
       {
         title: '筹码',
-        text: '初始 10,000 筹码。每天可以在牌桌领取 500；余额低于 200 时还能领取一次 300 救济。筹码只在本机娱乐，不涉及现金、充值或提现。'
+        text: '初始 10,000 筹码。每天可以在牌桌领取 2,000；余额低于 500 时还能领取一次 1,000 救济。筹码只在本机娱乐，不涉及现金、充值或提现。'
       },
       {
         title: '21 点',
