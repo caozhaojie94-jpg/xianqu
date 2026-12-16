@@ -2853,6 +2853,10 @@ html.desktop-app .icon-button[data-desktop-only] {
   grid-template-columns: repeat(2, 1fr);
 }
 
+.segmented-three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .game-side .control-card .difficulty {
   margin-top: 2px;
   padding-top: 0;
@@ -3173,6 +3177,16 @@ html.desktop-app .icon-button[data-desktop-only] {
 .puzzle-board.size-3 .puzzle-tile {
   font-size: clamp(26px, 4vw, 48px);
   border-radius: 16px;
+}
+
+.puzzle-board.size-5 {
+  gap: 5px;
+  padding: 8px;
+}
+
+.puzzle-board.size-5 .puzzle-tile {
+  font-size: clamp(14px, 1.9vw, 23px);
+  border-radius: 9px;
 }
 
 .puzzle-tile:hover {

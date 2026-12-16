@@ -100,14 +100,14 @@
     { id: 'legend', name: '闲趣传奇', points: 1500, hard: 5, desc: '五种高难度挑战全部拿下' }
   ];
   const HARD_CHALLENGES = {
-    gomoku: '五子棋 · 挑战难度',
+    gomoku: '五子棋 · 大师难度',
     mines: '扫雷 · 高级 16×16',
     pool: '台球 · 挑战难度',
-    puzzle: '数字华容道 · 4×4',
-    guess: '猜数字 · 6 次以内猜中'
+    puzzle: '数字华容道 · 5×5',
+    guess: '猜数字 · 8 次以内猜中'
   };
   const WIN_POINTS = {
-    gomoku: { easy: 10, normal: 30, hard: 80 },
+    gomoku: { easy: 10, normal: 30, hard: 80, master: 140 },
     mines: { easy: 15, normal: 35, hard: 80 },
     pool: { easy: 15, normal: 35, hard: 80 }
   };
@@ -234,7 +234,7 @@
       <div class="rank-list">${titleRows}</div>
       <div class="rank-section-label">高难度挑战 <small>不同玩法分别计数</small></div>
       <div class="rank-hard-grid">${hardRows}</div>
-      <p class="chip-modal-foot">胜利可获得挑战积分：五子棋/扫雷/台球的高难度、4×4 华容道、猜数字 6 次内猜中会记录为高难度挑战。积分和称号只保存在本机。</p>
+      <p class="chip-modal-foot">胜利可获得挑战积分：五子棋/扫雷/台球的高难度、5×5 华容道、猜数字 8 次内猜中会记录为高难度挑战。积分和称号只保存在本机。</p>
     </section>`;
   }
 
@@ -358,7 +358,7 @@
   /* ------------------------------------------------------------------ */
 
   let activeGame = 'guess';
-  let guessGame = new Core.GuessGame({ min: 1, max: 100 });
+  let guessGame = new Core.GuessGame({ min: 1, max: 200 });
   let bestScore = loadBest();
   let winRecord = loadWinRecord();
   let winTimer = null;
@@ -379,7 +379,7 @@
   let minesClockTimer = null;
 
   let puzzleGame = null;
-  let puzzleSize = Number(readStorage(STORAGE.puzzleSize, '4')) === 3 ? 3 : 4;
+  let puzzleSize = [3, 4, 5].includes(Number(readStorage(STORAGE.puzzleSize, '5'))) ? Number(readStorage(STORAGE.puzzleSize, '5')) : 5;
   let puzzleBest = readJsonStorage(STORAGE.puzzleBest, {});
   let puzzleStartedAt = null;
   let puzzleElapsed = 0;
@@ -655,7 +655,7 @@
       guess: {
         eyebrow: 'NUMBER GUESSING',
         title: '猜数字',
-        subtitle: '1 到 100 之间，藏着一个只属于本局的小秘密。',
+        subtitle: '1 到 200 之间，藏着一个只属于本局的小秘密。',
         documentTitle: '闲趣 · 猜数字'
       },
       gomoku: {
@@ -920,7 +920,7 @@
     const settings = options || {};
     window.clearTimeout(winTimer);
     winTimer = null;
-    guessGame = new Core.GuessGame({ min: 1, max: 100 });
+    guessGame = new Core.GuessGame({ min: 1, max: 200 });
     guessInput.disabled = false;
     guessButton.disabled = false;
     guessInput.value = '';
@@ -933,7 +933,7 @@
     updateRangeUI();
     updateGuessStats();
     renderHistory();
-    guessInput.setAttribute('aria-label', '输入 1 到 100 之间的数字');
+    guessInput.setAttribute('aria-label', '输入 1 到 200 之间的数字');
 
     if (settings.focus) {
       window.setTimeout(() => guessInput.focus({ preventScroll: true }), 60);
@@ -946,7 +946,7 @@
 
     const raw = guessInput.value.trim();
     if (!raw) {
-      showFeedback('error', '还没有输入', '先写下一个 1 到 100 之间的数字。');
+      showFeedback('error', '还没有输入', '先写下一个 1 到 200 之间的数字。');
       triggerFormError();
       Sound.error();
       guessInput.focus();
@@ -1004,7 +1004,7 @@
     const attempts = guessGame.attempts.length;
     const previousBest = bestScore;
     const isRecord = previousBest === null || attempts < previousBest;
-    recordWinProgress('guess', attempts <= 6 ? 40 : attempts <= 8 ? 20 : 10, attempts <= 6);
+    recordWinProgress('guess', attempts <= 8 ? 40 : attempts <= 11 ? 20 : 10, attempts <= 8);
 
     if (isRecord) {
       bestScore = attempts;
@@ -1065,7 +1065,8 @@
   const LEVEL_LABELS = {
     easy: '轻松随意',
     normal: '攻守平衡',
-    hard: '步步紧逼'
+    hard: '步步紧逼',
+    master: '大师 · 长考'
   };
 
   const gomoku = {
@@ -1077,7 +1078,7 @@
     winningLine: null,
     placing: null,
     hover: null,
-    difficulty: ['easy', 'normal', 'hard'].includes(readStorage(STORAGE.difficulty, 'normal'))
+    difficulty: ['easy', 'normal', 'hard', 'master'].includes(readStorage(STORAGE.difficulty, 'normal'))
       ? readStorage(STORAGE.difficulty, 'normal')
       : 'normal',
     aiTimer: null,
@@ -1504,7 +1505,7 @@
     recordWinProgress(
       'gomoku',
       WIN_POINTS.gomoku[gomoku.difficulty] || 10,
-      gomoku.difficulty === 'hard'
+      gomoku.difficulty === 'master'
     );
   }
 
@@ -2226,7 +2227,7 @@
       puzzleBest[puzzleSize] = puzzleGame.moves;
       writeStorage(STORAGE.puzzleBest, JSON.stringify(puzzleBest));
     }
-    recordWinProgress('puzzle', puzzleSize === 4 ? 45 : 15, puzzleSize === 4);
+    recordWinProgress('puzzle', puzzleSize === 5 ? 70 : puzzleSize === 4 ? 35 : 15, puzzleSize === 5);
     Sound.win();
     renderPuzzle();
     updatePuzzleUI();
@@ -2265,7 +2266,7 @@
   }
 
   function changePuzzleSize(size) {
-    if (![3, 4].includes(size) || size === puzzleSize) return;
+    if (![3, 4, 5].includes(size) || size === puzzleSize) return;
     puzzleSize = size;
     writeStorage(STORAGE.puzzleSize, String(size));
     puzzleGame = new Core.SlidingPuzzle({ size });
@@ -4004,7 +4005,7 @@
     guess: [
       {
         title: '生成一个秘密数字',
-        text: '每局开始时，程序会在 1 到 100 之间随机选一个整数，不会联网，也不会偷偷换答案。'
+        text: '每局开始时，程序会在 1 到 200 之间随机选一个整数，不会联网，也不会偷偷换答案。'
       },
       {
         title: '输入并提交猜测',
@@ -4130,19 +4131,23 @@
     casino: [
       {
         title: '筹码',
-        text: '初始 10,000 筹码。每天可以在牌桌领取 2,000；余额低于 500 时还能领取一次 1,000 救济。筹码只在本机娱乐，不涉及现金、充值或提现。'
+        text: '初始 10,000 筹码。每天可以在牌桌领取 500；余额低于 200 时还能领取一次 300 救济。筹码只在本机娱乐，不涉及现金、充值或提现。'
       },
       {
         title: '21 点',
-        text: '要牌让点数接近 21，停牌后庄家补到 17 点。首两张牌可以加倍；黑杰克按 3:2 赔付，超过 21 点立即输。'
+        text: '要牌让点数接近 21，停牌后庄家补到 17 点；软 17 点庄家继续要牌。仅首两张 9–11 点可加倍；黑杰克按 6:5 赔付，超过 21 点立即输。'
       },
       {
         title: '炸金花',
-        text: '每人三张牌。可以先闷牌不看，闷跟只付明牌的一半；也可以看牌后跟注、加倍、比牌或弃牌。牌型从大到小为豹子、顺金、金花、拖拉机、对子、单张；特殊235只吃豹子。'
+        text: '每人三张牌。可以先闷牌不看，闷跟只付明牌的一半；也可以看牌后跟注、加倍、比牌或弃牌。牌型从大到小为豹子、顺金、金花、拖拉机、对子、单张；特殊235只吃豹子。赢家收益会扣 10% 台费。'
       },
       {
         title: '斗地主 / 麻将',
-        text: '斗地主支持 1/2/3 分抢地主、春天、炸弹翻倍与完整牌型；麻将采用休闲推倒胡，可吃、碰、杠、胡，并带基础番型。'
+        text: '斗地主支持 1/2/3 分抢地主、春天、炸弹翻倍与完整牌型；麻将采用休闲推倒胡，可吃、碰、杠、胡，并带基础番型。两个玩法的赢家收益同样扣 10% 台费。'
+      },
+      {
+        title: '骰宝',
+        text: '三颗骰子猜大小或押豹子。小 4–10、大 11–17 均 1 赔 1；开豹子时大小通吃；任意豹子 1 赔 18，指定 1–6 豹 1 赔 100。对局中可点「借贷」按九出十三归借筹码。'
       }
     ]
   };

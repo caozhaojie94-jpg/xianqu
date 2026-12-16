@@ -16,7 +16,7 @@
     // v1.13.0 起保留已有筹码、负债、流水、战绩和阅读数据；不再清空。
     (function () {
       try {
-        window.localStorage.setItem('xianqu.data.version', '1.14.0');
+        window.localStorage.setItem('xianqu.data.version', '1.15.0');
       } catch (error) {
         /* 隐私模式或本地文件限制下静默跳过 */
       }
@@ -2879,6 +2879,10 @@ html.desktop-app .icon-button[data-desktop-only] {
   grid-template-columns: repeat(2, 1fr);
 }
 
+.segmented-three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .game-side .control-card .difficulty {
   margin-top: 2px;
   padding-top: 0;
@@ -3199,6 +3203,16 @@ html.desktop-app .icon-button[data-desktop-only] {
 .puzzle-board.size-3 .puzzle-tile {
   font-size: clamp(26px, 4vw, 48px);
   border-radius: 16px;
+}
+
+.puzzle-board.size-5 {
+  gap: 5px;
+  padding: 8px;
+}
+
+.puzzle-board.size-5 .puzzle-tile {
+  font-size: clamp(14px, 1.9vw, 23px);
+  border-radius: 9px;
 }
 
 .puzzle-tile:hover {
@@ -8247,7 +8261,7 @@ html.desktop-app .app-shell {
           </span>
           <span class="nav-copy">
             <strong>猜数字</strong>
-            <small>1 – 100 的直觉游戏</small>
+            <small>1 – 200 的直觉游戏</small>
           </span>
           <svg class="nav-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path d="M6 3.8L10.2 8 6 12.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -8409,7 +8423,7 @@ html.desktop-app .app-shell {
           <span class="shortcut-keys"><kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>H</kbd></span>
           快速收起
         </p>
-        <p class="version">闲趣 for Desktop · 1.14.0</p>
+        <p class="version">闲趣 for Desktop · 1.15.0</p>
       </footer>
     </aside>
 
@@ -8418,7 +8432,7 @@ html.desktop-app .app-shell {
         <div class="stage-title" id="stageTitle">
           <span class="eyebrow" id="eyebrow">NUMBER GUESSING</span>
           <h2 id="pageTitle">猜数字</h2>
-          <p id="pageSubtitle">1 到 100 之间，藏着一个只属于本局的小秘密。</p>
+          <p id="pageSubtitle">1 到 200 之间，藏着一个只属于本局的小秘密。</p>
         </div>
         <div class="header-actions">
           <button class="rank-pill" id="rankCard" type="button" title="查看玩家称号与挑战进度">
@@ -8495,10 +8509,10 @@ html.desktop-app .app-shell {
                 </div>
 
                 <form class="guess-form" id="guessForm" autocomplete="off" novalidate>
-                  <label class="visually-hidden" for="guessInput">输入 1 到 100 之间的数字</label>
+                  <label class="visually-hidden" for="guessInput">输入 1 到 200 之间的数字</label>
                   <div class="number-field">
-                    <input id="guessInput" type="number" min="1" max="100" step="1" inputmode="numeric" placeholder="输入 1 – 100" autocomplete="off">
-                    <span class="field-suffix" id="rangeSuffix">1 – 100</span>
+                    <input id="guessInput" type="number" min="1" max="200" step="1" inputmode="numeric" placeholder="输入 1 – 200" autocomplete="off">
+                    <span class="field-suffix" id="rangeSuffix">1 – 200</span>
                   </div>
                   <button class="primary-button guess-submit" id="guessButton" type="submit">
                     猜一下
@@ -8510,7 +8524,7 @@ html.desktop-app .app-shell {
               <div class="range-wrap">
                 <div class="range-caption">
                   <span>当前可能范围</span>
-                  <strong id="rangeLabel">1 – 100</strong>
+                  <strong id="rangeLabel">1 – 200</strong>
                 </div>
                 <div class="range-bar" aria-hidden="true">
                   <span class="range-fill" id="rangeFill"></span>
@@ -8653,6 +8667,7 @@ html.desktop-app .app-shell {
                     <button type="button" data-level="easy" aria-pressed="false">轻松</button>
                     <button type="button" data-level="normal" class="is-active" aria-pressed="true">标准</button>
                     <button type="button" data-level="hard" aria-pressed="false">挑战</button>
+                    <button type="button" data-level="master" aria-pressed="false">大师</button>
                   </div>
                 </div>
               </section>
@@ -8861,11 +8876,12 @@ html.desktop-app .app-shell {
                 <div class="difficulty">
                   <div class="difficulty-heading">
                     <span>棋盘</span>
-                    <small id="puzzleSizeHint">4 × 4 · 15 数字</small>
+                    <small id="puzzleSizeHint">5 × 5 · 24 数字</small>
                   </div>
-                  <div class="segmented segmented-two" id="puzzleSizeControl" role="group" aria-label="棋盘尺寸">
+                  <div class="segmented segmented-three" id="puzzleSizeControl" role="group" aria-label="棋盘尺寸">
                     <button type="button" data-size="3" aria-pressed="false">3 × 3</button>
-                    <button type="button" data-size="4" class="is-active" aria-pressed="true">4 × 4</button>
+                    <button type="button" data-size="4" aria-pressed="false">4 × 4</button>
+                    <button type="button" data-size="5" class="is-active" aria-pressed="true">5 × 5</button>
                   </div>
                 </div>
                 <div class="match-stats">
@@ -8953,7 +8969,7 @@ html.desktop-app .app-shell {
                 <span class="pool-status" id="poolStatus">轮到你开球</span>
                 <div class="pool-power">
                   <span>力度</span>
-                  <input id="poolPower" type="range" min="18" max="100" value="55" aria-label="击球力度">
+                  <input id="poolPower" type="range" min="18" max="200" value="55" aria-label="击球力度">
                   <b id="poolPowerValue">55</b>
                 </div>
                 <button class="primary-button pool-shoot" id="poolShoot" type="button">击球</button>
@@ -9162,7 +9178,7 @@ html.desktop-app .app-shell {
     constructor(options) {
       const opts = options || {};
       this.min = Number.isInteger(opts.min) ? opts.min : 1;
-      this.max = Number.isInteger(opts.max) ? opts.max : 100;
+      this.max = Number.isInteger(opts.max) ? opts.max : 200;
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.reset();
     }
@@ -9855,7 +9871,8 @@ html.desktop-app .app-shell {
     return null;
   }
 
-  function chooseHardMove(board, player, rng) {
+  function chooseHardMove(board, player, rng, options) {
+    const master = Boolean(options && options.master);
     const winning = immediateWinningCells(board, player);
     if (winning.length > 0) {
       return { row: winning[0][0], col: winning[0][1] };
@@ -9883,10 +9900,10 @@ html.desktop-app .app-shell {
     if (blockOpenFour) return { row: blockOpenFour.row, col: blockOpenFour.col };
 
     // 先找连续冲四的强制胜；这是普通 5 层搜索最容易漏掉的棋。
-    const vcf = vcfSearch(board, player, 10, Date.now() + 800);
+    const vcf = vcfSearch(board, player, master ? 12 : 10, Date.now() + (master ? 1100 : 800));
     if (vcf) return vcf;
 
-    const vct = vctSearch(board, player, 6, Date.now() + 650);
+    const vct = vctSearch(board, player, master ? 7 : 6, Date.now() + (master ? 900 : 650));
     if (vct) return vct;
 
     const opponentThreats = scanThreats(board, opponent);
@@ -9926,9 +9943,10 @@ html.desktop-app .app-shell {
 
     // 从浅到深迭代；超时则保留上一层已经算出的最佳落点。
     let best = ranked[0];
-    const deadline = Date.now() + 2800;
+    const deadline = Date.now() + (master ? 5200 : 2800);
     const table = new Map();
-    for (let depth = 2; depth <= 7; depth += 1) {
+    const maxDepth = master ? 8 : 7;
+    for (let depth = 2; depth <= maxDepth; depth += 1) {
       try {
         const result = gomokuSearchRoot(board, player, depth, deadline, table);
         if (result) best = result;
@@ -9972,6 +9990,7 @@ html.desktop-app .app-shell {
       return { row: ranked[0].row, col: ranked[0].col };
     }
 
+    if (level === 'master') return chooseHardMove(board, player, rng, { master: true });
     return chooseHardMove(board, player, rng);
   }
 
@@ -10015,7 +10034,7 @@ html.desktop-app .app-shell {
       const empty = this.emptyCells();
       if (empty.length === 0) return null;
       const cell = empty[Math.floor(this.random() * empty.length)];
-      const value = this.random() < 0.9 ? 2 : 4;
+      const value = this.random() < 0.8 ? 2 : 4;
       this.board[cell[0]][cell[1]] = value;
       return { row: cell[0], col: cell[1], value: value };
     }
@@ -10148,9 +10167,9 @@ html.desktop-app .app-shell {
   /* ------------------------------------------------------------------ */
 
   const MINE_LEVELS = {
-    easy: { rows: 9, cols: 9, mines: 10, label: '轻松' },
-    normal: { rows: 12, cols: 12, mines: 24, label: '标准' },
-    hard: { rows: 16, cols: 16, mines: 40, label: '挑战' }
+    easy: { rows: 9, cols: 9, mines: 12, label: '轻松' },
+    normal: { rows: 12, cols: 12, mines: 28, label: '标准' },
+    hard: { rows: 16, cols: 16, mines: 50, label: '挑战' }
   };
 
   class Minesweeper {
@@ -11512,10 +11531,10 @@ html.desktop-app .app-shell {
       }
       const best = this.bestPotShot(targets);
       const error = {
-        easy: 0.065,
-        normal: 0.026,
-        hard: 0.009
-      }[this.difficulty] || 0.026;
+        easy: 0.045,
+        normal: 0.018,
+        hard: 0.004
+      }[this.difficulty] || 0.018;
       if (best) {
         const angle = best.angle + (this.random() * 2 - 1) * error;
         const power = clamp(best.power + (this.random() * 2 - 1) * 8, 24, 88);
@@ -11639,8 +11658,8 @@ html.desktop-app .app-shell {
   const STORAGE_KEY = 'xianqu.chips.v2';
   const LEGACY_STORAGE_KEY = 'xianqu.chips.v1';
   const START_BALANCE = 10000;
-  const DAILY_BONUS = 2000;
-  const RESCUE_BONUS = 1000;
+  const DAILY_BONUS = 500;
+  const RESCUE_BONUS = 300;
 
   function todayKey() {
     const now = new Date();
@@ -11842,7 +11861,7 @@ html.desktop-app .app-shell {
     }
 
     rescueAvailable() {
-      return this.balance < 500 && this.lastRescue !== todayKey();
+      return this.balance < 200 && this.lastRescue !== todayKey();
     }
 
     claimRescue() {
@@ -12000,6 +12019,10 @@ html.desktop-app .app-shell {
       if (this.phase !== 'player' || this.player.length !== 2) {
         return { ok: false, message: '只有首两张牌可以加倍' };
       }
+      const total = handValue(this.player).total;
+      if (total < 9 || total > 11) {
+        return { ok: false, message: '本桌只允许 9–11 点首两张牌加倍' };
+      }
       if (!this.wallet.bet(this.bet)) {
         return { ok: false, message: '筹码不足，无法加倍' };
       }
@@ -12011,8 +12034,15 @@ html.desktop-app .app-shell {
     }
 
     dealerPlay() {
-      while (handValue(this.dealer).total < 17) {
-        this.dealer.push(drawCard(this.deck));
+      while (true) {
+        const value = handValue(this.dealer);
+        if (value.total < 17) {
+          this.dealer.push(drawCard(this.deck));
+        } else if (value.total === 17 && value.soft) {
+          this.dealer.push(drawCard(this.deck));
+        } else {
+          break;
+        }
       }
     }
 
@@ -12032,8 +12062,8 @@ html.desktop-app .app-shell {
       else if (playerBJ && dealerBJ) outcome = 'push';
 
       if (outcome === 'blackjack') {
-        this.wallet.credit(Math.floor(this.stake * 2.5));
-        this.message = '黑杰克！按 3:2 赔付';
+        this.wallet.credit(Math.floor(this.stake * 2.2));
+        this.message = '黑杰克！按 6:5 赔付';
       } else if (outcome === 'win') {
         this.wallet.credit(this.stake * 2);
         this.message = '你赢了，筹码翻倍';
@@ -12333,8 +12363,10 @@ html.desktop-app .app-shell {
       this.current = winner.index;
       this.result = winner.player.human ? 'win' : 'lose';
       if (winner.player.human) {
-        this.wallet.credit(this.pot);
-        this.message = `你的${winner.player.hand.name}最大，赢下 ${this.pot} 筹码`;
+        const rake = Math.floor(Math.max(0, this.pot - this.humanPaid) * 0.1);
+        const payout = this.pot - rake;
+        this.wallet.credit(payout, '炸金花赔付（已扣10%台费）');
+        this.message = `你的${winner.player.hand.name}最大，赢下 ${payout} 筹码${rake ? `（已扣 ${rake} 台费）` : ''}`;
       } else if (this.players[0].folded) {
         this.message = `你已弃牌，${winner.player.name}的${winner.player.hand.name}赢下底池`;
       } else {
@@ -12350,7 +12382,7 @@ html.desktop-app .app-shell {
       const target = active.find((item) => item.index !== index);
       if (!target) return this.showdown();
 
-      if (this.canCompare() && this.random() < 0.18) {
+      if (this.canCompare() && this.random() < 0.3) {
         return this.compareWith(index, target.index);
       }
       const hand = player.hand;
@@ -12947,8 +12979,10 @@ html.desktop-app .app-shell {
       const playerSideWon = this.landlord === 0 ? landlordWon : !landlordWon;
       const winAmount = this.stake * this.multiplier;
       if (playerSideWon) {
-        this.wallet.credit(this.stake + winAmount);
-        this.message = `${this.landlord === 0 ? '地主' : '农民'}获胜${spring} · ${this.multiplier} 倍，你赢下 ${winAmount} 筹码`;
+        const rake = Math.floor(winAmount * 0.1);
+        const netWin = winAmount - rake;
+        this.wallet.credit(this.stake + netWin, '斗地主赔付（已扣10%台费）');
+        this.message = `${this.landlord === 0 ? '地主' : '农民'}获胜${spring} · ${this.multiplier} 倍，你赢下 ${netWin} 筹码${rake ? `（已扣 ${rake} 台费）` : ''}`;
       } else {
         this.message = `${this.landlord === 0 ? '农民' : '地主'}获胜${spring} · ${this.multiplier} 倍，这局输了`;
       }
@@ -13522,9 +13556,11 @@ html.desktop-app .app-shell {
         label: info.label
       };
       if (index === 0) {
-        const winAmount = this.stake * info.fan;
-        this.wallet.credit(this.stake + winAmount);
-        this.message = `${method} · ${info.label} ${info.fan} 番，你胡了，赢下 ${winAmount} 筹码`;
+        const grossWin = this.stake * info.fan;
+        const rake = Math.floor(grossWin * 0.1);
+        const winAmount = grossWin - rake;
+        this.wallet.credit(this.stake + winAmount, '麻将赔付（已扣10%台费）');
+        this.message = `${method} · ${info.label} ${info.fan} 番，你胡了，赢下 ${winAmount} 筹码${rake ? `（已扣 ${rake} 台费）` : ''}`;
       } else {
         this.message = `${this.players[index]}${method}胡了（${info.label} ${info.fan} 番），这局输了`;
       }
@@ -13557,13 +13593,13 @@ html.desktop-app .app-shell {
   const SICBO_TYPES = {
     small: { label: '小', odds: 1 },
     big: { label: '大', odds: 1 },
-    triple: { label: '任意豹子', odds: 24 },
-    triple1: { label: '一豹', odds: 150 },
-    triple2: { label: '二豹', odds: 150 },
-    triple3: { label: '三豹', odds: 150 },
-    triple4: { label: '四豹', odds: 150 },
-    triple5: { label: '五豹', odds: 150 },
-    triple6: { label: '六豹', odds: 150 }
+    triple: { label: '任意豹子', odds: 18 },
+    triple1: { label: '一豹', odds: 100 },
+    triple2: { label: '二豹', odds: 100 },
+    triple3: { label: '三豹', odds: 100 },
+    triple4: { label: '四豹', odds: 100 },
+    triple5: { label: '五豹', odds: 100 },
+    triple6: { label: '六豹', odds: 100 }
   };
 
   function emptySicboBets() {
@@ -13755,7 +13791,7 @@ html.desktop-app .app-shell {
       icon: '斗',
       tone: 'coral',
       desc: '叫分抢地主、出牌、管牌，和两个 AI 打完一副。',
-      note: '支持 1/2/3 分叫地主、飞机带单/带对、四带二、炸弹、王炸与春天翻倍。'
+      note: '支持飞机、四带二、炸弹、王炸与春天；赢家收益扣 10% 台费。'
     },
     blackjack: {
       title: '21 点',
@@ -13763,7 +13799,7 @@ html.desktop-app .app-shell {
       icon: '21',
       tone: 'ink',
       desc: '要牌、停牌、加倍，和庄家比谁更接近 21。',
-      note: '庄家 17 点停牌，黑杰克按 3:2 赔付。'
+      note: '庄家软 17 点要牌；黑杰克按 6:5 赔付；仅首两张 9–11 点可加倍。'
     },
     threecard: {
       title: '炸金花',
@@ -13771,7 +13807,7 @@ html.desktop-app .app-shell {
       icon: '炸',
       tone: 'gold',
       desc: '闷牌、看牌、跟注、加倍、比牌，最后亮牌。',
-      note: '牌型：豹子 > 顺金 > 金花 > 拖拉机 > 对子 > 单张；特殊235只吃豹子。'
+      note: '特殊235只吃豹子；赢家收益扣 10% 台费。'
     },
     sicbo: {
       title: '骰宝',
@@ -13779,7 +13815,7 @@ html.desktop-app .app-shell {
       icon: '骰',
       tone: 'coral',
       desc: '猜大小、押豹子，三颗骰子一把定输赢。',
-      note: '小 4–10、大 11–17 均 1 赔 1；豹子通吃大小；任意豹子 1 赔 24，指定豹子 1 赔 150。'
+      note: '小 4–10、大 11–17 均 1 赔 1；豹子通吃大小；任意豹子 1 赔 18，指定豹子 1 赔 100。'
     }
   };
 
@@ -13838,7 +13874,7 @@ html.desktop-app .app-shell {
     const daily = root.querySelector('[data-action="daily"]');
     if (daily) {
       daily.disabled = !wallet.dailyAvailable();
-      daily.textContent = wallet.dailyAvailable() ? '领取每日 2,000' : '今日已领取';
+      daily.textContent = wallet.dailyAvailable() ? '领取每日 500' : '今日已领取';
     }
     const rescue = root.querySelector('[data-action="rescue"]');
     if (rescue) {
@@ -14259,11 +14295,11 @@ html.desktop-app .app-shell {
           </div>
           <div class="chip-wallet-actions chip-wallet-daily">
             <button class="chip-wallet-button" type="button" data-action="daily">${
-              wallet.dailyAvailable() ? '每日 2,000' : '今日已领'
+              wallet.dailyAvailable() ? '每日 500' : '今日已领'
             }</button>
             <button class="chip-wallet-button is-ghost" type="button" data-action="rescue" ${
               wallet.rescueAvailable() ? '' : 'hidden'
-            }>救济 1,000</button>
+            }>救济 300</button>
           </div>
           <small>九出十三归 · 可无限借款 · 纯虚拟筹码。</small>
         </div>
@@ -14273,7 +14309,7 @@ html.desktop-app .app-shell {
         <span class="casino-fair-note">单机 · 不涉及现金</span>
       </div>
       <div class="casino-grid">${cards}</div>
-      <p class="casino-footnote">所有筹码、输赢、借贷和流水只保存在本机。没有充值、提现或联网排行；每日可领 2,000，余额低于 500 时还可领 1,000 救济。虚拟借款按「九出十三归」记账，不涉及任何真实借贷。</p>
+      <p class="casino-footnote">所有筹码、输赢、借贷和流水只保存在本机。没有充值、提现或联网排行；每日可领 500，余额低于 200 时还可领 300 救济。虚拟借款按「九出十三归」记账，不涉及任何真实借贷。</p>
     </div>`;
     updateChips();
   }
@@ -14363,7 +14399,7 @@ html.desktop-app .app-shell {
               ? `<button class="primary-button" type="button" data-action="bj-hit">要牌</button>
                  <button class="secondary-button" type="button" data-action="bj-stand">停牌</button>
                  <button class="secondary-button" type="button" data-action="bj-double" ${
-                   state.player.length !== 2 || chips() < state.bet ? 'disabled' : ''
+                   state.player.length !== 2 || state.playerTotal < 9 || state.playerTotal > 11 || chips() < state.bet ? 'disabled' : ''
                  }>加倍</button>`
               : `<button class="primary-button" type="button" data-action="bj-again">再来一局</button>
                  <button class="secondary-button" type="button" data-action="back">回牌桌</button>`
@@ -14565,7 +14601,7 @@ html.desktop-app .app-shell {
           canBet ? '' : 'disabled'
         }>
           <b>${n}豹</b>
-          <small>${amount ? '已押 ' + money(amount) : '1赔150'}</small>
+          <small>${amount ? '已押 ' + money(amount) : '1赔100'}</small>
         </button>`;
       })
       .join('');
@@ -14576,7 +14612,7 @@ html.desktop-app .app-shell {
         </div>`
       : `<div class="sb-result is-waiting">
           <span>${rolling ? '骰盅摇晃中…' : '选好下注区域，再摇骰子'}</span>
-          <strong>${state.stake ? '本局已下注 ' + money(state.stake) : '大小 1 赔 1 · 豹子 1 赔 24'}</strong>
+          <strong>${state.stake ? '本局已下注 ' + money(state.stake) : '大小 1 赔 1 · 豹子 1 赔 18'}</strong>
         </div>`;
     const actions = phase === 'over'
       ? `<button class="primary-button" type="button" data-action="sicbo-again">再来一局</button>
@@ -14603,9 +14639,9 @@ html.desktop-app .app-shell {
           <div class="sb-areas">
             ${area('small', '小', '4–10 点 · 1赔1', '1赔1', 'is-small')}
             ${area('big', '大', '11–17 点 · 1赔1', '1赔1', 'is-big')}
-            ${area('triple', '任意豹子', '三颗点数相同 · 1赔24', '1赔24', 'is-triple')}
+            ${area('triple', '任意豹子', '三颗点数相同 · 1赔18', '1赔18', 'is-triple')}
           </div>
-          <div class="sb-triples-head"><span>指定豹子</span><small>三颗都是指定点数 · 1赔150</small></div>
+          <div class="sb-triples-head"><span>指定豹子</span><small>三颗都是指定点数 · 1赔100</small></div>
           <div class="sb-triples">${triples}</div>
           ${result}
           <div class="sb-message">${escapeHtml(state.message)}</div>
@@ -14617,7 +14653,7 @@ html.desktop-app .app-shell {
             chips()
           )}</b></span>
         </div>
-        <p class="sb-note">骰宝规则：小 4–10，大 11–17，大小均 1 赔 1；开豹子时大小通吃；任意豹子 1 赔 24，指定豹子 1 赔 150。每点一次下注区域押 1 份当前注码，可同时押多个区域。</p>
+        <p class="sb-note">骰宝规则：小 4–10，大 11–17，大小均 1 赔 1；开豹子时大小通吃；任意豹子 1 赔 18，指定豹子 1 赔 100。每点一次下注区域押 1 份当前注码，可同时押多个区域。</p>
       </section>`
     );
     updateChips();
@@ -15355,14 +15391,14 @@ html.desktop-app .app-shell {
     { id: 'legend', name: '闲趣传奇', points: 1500, hard: 5, desc: '五种高难度挑战全部拿下' }
   ];
   const HARD_CHALLENGES = {
-    gomoku: '五子棋 · 挑战难度',
+    gomoku: '五子棋 · 大师难度',
     mines: '扫雷 · 高级 16×16',
     pool: '台球 · 挑战难度',
-    puzzle: '数字华容道 · 4×4',
-    guess: '猜数字 · 6 次以内猜中'
+    puzzle: '数字华容道 · 5×5',
+    guess: '猜数字 · 8 次以内猜中'
   };
   const WIN_POINTS = {
-    gomoku: { easy: 10, normal: 30, hard: 80 },
+    gomoku: { easy: 10, normal: 30, hard: 80, master: 140 },
     mines: { easy: 15, normal: 35, hard: 80 },
     pool: { easy: 15, normal: 35, hard: 80 }
   };
@@ -15489,7 +15525,7 @@ html.desktop-app .app-shell {
       <div class="rank-list">${titleRows}</div>
       <div class="rank-section-label">高难度挑战 <small>不同玩法分别计数</small></div>
       <div class="rank-hard-grid">${hardRows}</div>
-      <p class="chip-modal-foot">胜利可获得挑战积分：五子棋/扫雷/台球的高难度、4×4 华容道、猜数字 6 次内猜中会记录为高难度挑战。积分和称号只保存在本机。</p>
+      <p class="chip-modal-foot">胜利可获得挑战积分：五子棋/扫雷/台球的高难度、5×5 华容道、猜数字 8 次内猜中会记录为高难度挑战。积分和称号只保存在本机。</p>
     </section>`;
   }
 
@@ -15613,7 +15649,7 @@ html.desktop-app .app-shell {
   /* ------------------------------------------------------------------ */
 
   let activeGame = 'guess';
-  let guessGame = new Core.GuessGame({ min: 1, max: 100 });
+  let guessGame = new Core.GuessGame({ min: 1, max: 200 });
   let bestScore = loadBest();
   let winRecord = loadWinRecord();
   let winTimer = null;
@@ -15634,7 +15670,7 @@ html.desktop-app .app-shell {
   let minesClockTimer = null;
 
   let puzzleGame = null;
-  let puzzleSize = Number(readStorage(STORAGE.puzzleSize, '4')) === 3 ? 3 : 4;
+  let puzzleSize = [3, 4, 5].includes(Number(readStorage(STORAGE.puzzleSize, '5'))) ? Number(readStorage(STORAGE.puzzleSize, '5')) : 5;
   let puzzleBest = readJsonStorage(STORAGE.puzzleBest, {});
   let puzzleStartedAt = null;
   let puzzleElapsed = 0;
@@ -15910,7 +15946,7 @@ html.desktop-app .app-shell {
       guess: {
         eyebrow: 'NUMBER GUESSING',
         title: '猜数字',
-        subtitle: '1 到 100 之间，藏着一个只属于本局的小秘密。',
+        subtitle: '1 到 200 之间，藏着一个只属于本局的小秘密。',
         documentTitle: '闲趣 · 猜数字'
       },
       gomoku: {
@@ -16175,7 +16211,7 @@ html.desktop-app .app-shell {
     const settings = options || {};
     window.clearTimeout(winTimer);
     winTimer = null;
-    guessGame = new Core.GuessGame({ min: 1, max: 100 });
+    guessGame = new Core.GuessGame({ min: 1, max: 200 });
     guessInput.disabled = false;
     guessButton.disabled = false;
     guessInput.value = '';
@@ -16188,7 +16224,7 @@ html.desktop-app .app-shell {
     updateRangeUI();
     updateGuessStats();
     renderHistory();
-    guessInput.setAttribute('aria-label', '输入 1 到 100 之间的数字');
+    guessInput.setAttribute('aria-label', '输入 1 到 200 之间的数字');
 
     if (settings.focus) {
       window.setTimeout(() => guessInput.focus({ preventScroll: true }), 60);
@@ -16201,7 +16237,7 @@ html.desktop-app .app-shell {
 
     const raw = guessInput.value.trim();
     if (!raw) {
-      showFeedback('error', '还没有输入', '先写下一个 1 到 100 之间的数字。');
+      showFeedback('error', '还没有输入', '先写下一个 1 到 200 之间的数字。');
       triggerFormError();
       Sound.error();
       guessInput.focus();
@@ -16259,7 +16295,7 @@ html.desktop-app .app-shell {
     const attempts = guessGame.attempts.length;
     const previousBest = bestScore;
     const isRecord = previousBest === null || attempts < previousBest;
-    recordWinProgress('guess', attempts <= 6 ? 40 : attempts <= 8 ? 20 : 10, attempts <= 6);
+    recordWinProgress('guess', attempts <= 8 ? 40 : attempts <= 11 ? 20 : 10, attempts <= 8);
 
     if (isRecord) {
       bestScore = attempts;
@@ -16320,7 +16356,8 @@ html.desktop-app .app-shell {
   const LEVEL_LABELS = {
     easy: '轻松随意',
     normal: '攻守平衡',
-    hard: '步步紧逼'
+    hard: '步步紧逼',
+    master: '大师 · 长考'
   };
 
   const gomoku = {
@@ -16332,7 +16369,7 @@ html.desktop-app .app-shell {
     winningLine: null,
     placing: null,
     hover: null,
-    difficulty: ['easy', 'normal', 'hard'].includes(readStorage(STORAGE.difficulty, 'normal'))
+    difficulty: ['easy', 'normal', 'hard', 'master'].includes(readStorage(STORAGE.difficulty, 'normal'))
       ? readStorage(STORAGE.difficulty, 'normal')
       : 'normal',
     aiTimer: null,
@@ -16759,7 +16796,7 @@ html.desktop-app .app-shell {
     recordWinProgress(
       'gomoku',
       WIN_POINTS.gomoku[gomoku.difficulty] || 10,
-      gomoku.difficulty === 'hard'
+      gomoku.difficulty === 'master'
     );
   }
 
@@ -17481,7 +17518,7 @@ html.desktop-app .app-shell {
       puzzleBest[puzzleSize] = puzzleGame.moves;
       writeStorage(STORAGE.puzzleBest, JSON.stringify(puzzleBest));
     }
-    recordWinProgress('puzzle', puzzleSize === 4 ? 45 : 15, puzzleSize === 4);
+    recordWinProgress('puzzle', puzzleSize === 5 ? 70 : puzzleSize === 4 ? 35 : 15, puzzleSize === 5);
     Sound.win();
     renderPuzzle();
     updatePuzzleUI();
@@ -17520,7 +17557,7 @@ html.desktop-app .app-shell {
   }
 
   function changePuzzleSize(size) {
-    if (![3, 4].includes(size) || size === puzzleSize) return;
+    if (![3, 4, 5].includes(size) || size === puzzleSize) return;
     puzzleSize = size;
     writeStorage(STORAGE.puzzleSize, String(size));
     puzzleGame = new Core.SlidingPuzzle({ size });
@@ -19259,7 +19296,7 @@ html.desktop-app .app-shell {
     guess: [
       {
         title: '生成一个秘密数字',
-        text: '每局开始时，程序会在 1 到 100 之间随机选一个整数，不会联网，也不会偷偷换答案。'
+        text: '每局开始时，程序会在 1 到 200 之间随机选一个整数，不会联网，也不会偷偷换答案。'
       },
       {
         title: '输入并提交猜测',
@@ -19385,19 +19422,23 @@ html.desktop-app .app-shell {
     casino: [
       {
         title: '筹码',
-        text: '初始 10,000 筹码。每天可以在牌桌领取 2,000；余额低于 500 时还能领取一次 1,000 救济。筹码只在本机娱乐，不涉及现金、充值或提现。'
+        text: '初始 10,000 筹码。每天可以在牌桌领取 500；余额低于 200 时还能领取一次 300 救济。筹码只在本机娱乐，不涉及现金、充值或提现。'
       },
       {
         title: '21 点',
-        text: '要牌让点数接近 21，停牌后庄家补到 17 点。首两张牌可以加倍；黑杰克按 3:2 赔付，超过 21 点立即输。'
+        text: '要牌让点数接近 21，停牌后庄家补到 17 点；软 17 点庄家继续要牌。仅首两张 9–11 点可加倍；黑杰克按 6:5 赔付，超过 21 点立即输。'
       },
       {
         title: '炸金花',
-        text: '每人三张牌。可以先闷牌不看，闷跟只付明牌的一半；也可以看牌后跟注、加倍、比牌或弃牌。牌型从大到小为豹子、顺金、金花、拖拉机、对子、单张；特殊235只吃豹子。'
+        text: '每人三张牌。可以先闷牌不看，闷跟只付明牌的一半；也可以看牌后跟注、加倍、比牌或弃牌。牌型从大到小为豹子、顺金、金花、拖拉机、对子、单张；特殊235只吃豹子。赢家收益会扣 10% 台费。'
       },
       {
         title: '斗地主 / 麻将',
-        text: '斗地主支持 1/2/3 分抢地主、春天、炸弹翻倍与完整牌型；麻将采用休闲推倒胡，可吃、碰、杠、胡，并带基础番型。'
+        text: '斗地主支持 1/2/3 分抢地主、春天、炸弹翻倍与完整牌型；麻将采用休闲推倒胡，可吃、碰、杠、胡，并带基础番型。两个玩法的赢家收益同样扣 10% 台费。'
+      },
+      {
+        title: '骰宝',
+        text: '三颗骰子猜大小或押豹子。小 4–10、大 11–17 均 1 赔 1；开豹子时大小通吃；任意豹子 1 赔 18，指定 1–6 豹 1 赔 100。对局中可点「借贷」按九出十三归借筹码。'
       }
     ]
   };
