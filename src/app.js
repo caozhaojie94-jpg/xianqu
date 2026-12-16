@@ -85,6 +85,160 @@
     }
   }
 
+  /* ------------------------------------------------------------------ */
+  /* 玩家称号与挑战进度                                                  */
+  /* ------------------------------------------------------------------ */
+
+  const PROGRESS_KEY = 'xianqu.progress.v1';
+  const PROGRESS_TITLES = [
+    { id: 'novice', name: '初入闲趣', points: 0, hard: 0, desc: '刚来到闲趣俱乐部' },
+    { id: 'rookie', name: '小试牛刀', points: 50, hard: 0, desc: '完成几局挑战，开始找到手感' },
+    { id: 'rising', name: '渐入佳境', points: 120, hard: 1, desc: '赢下第一个高难度挑战' },
+    { id: 'adept', name: '游刃有余', points: 260, hard: 2, desc: '征服两个不同的高难度挑战' },
+    { id: 'expert', name: '闲趣高手', points: 500, hard: 3, desc: '三个高难度挑战已经拦不住你' },
+    { id: 'master', name: '一代宗师', points: 900, hard: 4, desc: '四种高难度玩法全部通关' },
+    { id: 'legend', name: '闲趣传奇', points: 1500, hard: 5, desc: '五种高难度挑战全部拿下' }
+  ];
+  const HARD_CHALLENGES = {
+    gomoku: '五子棋 · 挑战难度',
+    mines: '扫雷 · 高级 16×16',
+    pool: '台球 · 挑战难度',
+    puzzle: '数字华容道 · 4×4',
+    guess: '猜数字 · 6 次以内猜中'
+  };
+  const WIN_POINTS = {
+    gomoku: { easy: 10, normal: 30, hard: 80 },
+    mines: { easy: 15, normal: 35, hard: 80 },
+    pool: { easy: 15, normal: 35, hard: 80 }
+  };
+
+  function loadProgress() {
+    const data = readJsonStorage(PROGRESS_KEY, {});
+    return {
+      points: Number.isFinite(Number(data.points)) ? Math.max(0, Math.floor(Number(data.points))) : 0,
+      hardGames: data.hardGames && typeof data.hardGames === 'object' ? data.hardGames : {},
+      games: data.games && typeof data.games === 'object' ? data.games : {}
+    };
+  }
+
+  let progress = loadProgress();
+  let rankModal = null;
+
+  function saveProgress() {
+    writeStorage(PROGRESS_KEY, JSON.stringify(progress));
+  }
+
+  function progressHardCount() {
+    return Object.keys(HARD_CHALLENGES).filter((key) => (progress.hardGames[key] || 0) > 0).length;
+  }
+
+  function currentTitle() {
+    const hardCount = progressHardCount();
+    let index = 0;
+    PROGRESS_TITLES.forEach((title, i) => {
+      if (progress.points >= title.points && hardCount >= title.hard) index = i;
+    });
+    return { ...PROGRESS_TITLES[index], index, hardCount };
+  }
+
+  function nextTitle() {
+    const current = currentTitle();
+    return PROGRESS_TITLES[current.index + 1] || null;
+  }
+
+  function updateRankUI() {
+    const current = currentTitle();
+    const title = $('#rankTitle');
+    const score = $('#rankScore');
+    if (title) title.textContent = current.name;
+    if (score) score.textContent = `${progress.points} 分`;
+    if (rankModal && !rankModal.hidden) renderRankModal();
+  }
+
+  function recordWinProgress(gameId, points, isHard) {
+    const value = Math.floor(Number(points) || 0);
+    if (value <= 0) return;
+    const before = currentTitle();
+    progress.points += value;
+    progress.games[gameId] = (progress.games[gameId] || 0) + 1;
+    if (isHard) progress.hardGames[gameId] = (progress.hardGames[gameId] || 0) + 1;
+    saveProgress();
+    const after = currentTitle();
+    updateRankUI();
+    if (after.index > before.index) {
+      showToast(`称号升级：${after.name}`);
+      Sound.win();
+    }
+  }
+
+  function ensureRankModal() {
+    if (rankModal) return;
+    rankModal = document.createElement('div');
+    rankModal.className = 'chip-modal-backdrop rank-modal-backdrop';
+    rankModal.hidden = true;
+    rankModal.addEventListener('click', (event) => {
+      if (event.target === rankModal || event.target.closest('[data-rank-close]')) {
+        rankModal.hidden = true;
+      }
+    });
+    document.body.appendChild(rankModal);
+  }
+
+  function openRankModal() {
+    ensureRankModal();
+    rankModal.hidden = false;
+    renderRankModal();
+  }
+
+  function renderRankModal() {
+    if (!rankModal) return;
+    const current = currentTitle();
+    const next = nextTitle();
+    const hardCount = progressHardCount();
+    const progressText = next
+      ? `距离下一称号还需要 ${Math.max(0, next.points - progress.points)} 分${
+          next.hard > hardCount ? `，以及 ${next.hard - hardCount} 项新的高难度挑战` : ''
+        }`
+      : '已解锁全部称号，继续刷新各玩法的高难度纪录吧。';
+    const titleRows = PROGRESS_TITLES.map((title, index) => {
+      const unlocked = current.index >= index;
+      const isCurrent = current.id === title.id;
+      return `<div class="rank-row ${unlocked ? 'is-unlocked' : 'is-locked'} ${isCurrent ? 'is-current' : ''}">
+        <span class="rank-number">${String(index + 1).padStart(2, '0')}</span>
+        <div class="rank-row-copy"><strong>${title.name}</strong><small>${title.desc}</small></div>
+        <div class="rank-row-req"><b>${title.points} 分</b><small>高难 ${title.hard} 项</small></div>
+        <span class="rank-row-state">${isCurrent ? '当前' : unlocked ? '已解锁' : '未解锁'}</span>
+      </div>`;
+    }).join('');
+    const hardRows = Object.keys(HARD_CHALLENGES)
+      .map((key) => {
+        const done = (progress.hardGames[key] || 0) > 0;
+        return `<div class="rank-hard-item ${done ? 'is-done' : ''}">
+          <span>${done ? '✓' : '○'}</span>
+          <strong>${HARD_CHALLENGES[key]}</strong>
+        </div>`;
+      })
+      .join('');
+    rankModal.innerHTML = `<section class="chip-modal rank-modal" role="dialog" aria-modal="true" aria-label="玩家称号">
+      <button class="chip-modal-close" type="button" data-rank-close aria-label="关闭">×</button>
+      <div class="chip-modal-head"><span class="casino-kicker">CHALLENGE RANK</span><h3>玩家称号</h3><p>不断挑战高难度，才能解锁更高称号</p></div>
+      <div class="rank-hero">
+        <span class="rank-crest">${current.name.slice(0, 1)}</span>
+        <div><small>当前称号</small><strong>${current.name}</strong><span>${current.desc}</span></div>
+        <div class="rank-hero-score"><b>${progress.points}</b><small>挑战积分</small></div>
+      </div>
+      <div class="rank-progress-copy"><span>${next ? `下一称号：${next.name}` : '最高称号已达成'}</span><b>${hardCount} / 5 项高难已征服</b></div>
+      <div class="rank-bar"><span style="width:${next ? Math.min(100, Math.round((progress.points / next.points) * 100)) : 100}%"></span></div>
+      <p class="rank-next-note">${progressText}</p>
+      <div class="rank-section-label">称号阶梯</div>
+      <div class="rank-list">${titleRows}</div>
+      <div class="rank-section-label">高难度挑战 <small>不同玩法分别计数</small></div>
+      <div class="rank-hard-grid">${hardRows}</div>
+      <p class="chip-modal-foot">胜利可获得挑战积分：五子棋/扫雷/台球的高难度、4×4 华容道、猜数字 6 次内猜中会记录为高难度挑战。积分和称号只保存在本机。</p>
+    </section>`;
+  }
+
+
   function formatClock(totalSeconds) {
     const seconds = Math.max(0, Math.floor(totalSeconds));
     const minutes = Math.floor(seconds / 60);
@@ -850,6 +1004,7 @@
     const attempts = guessGame.attempts.length;
     const previousBest = bestScore;
     const isRecord = previousBest === null || attempts < previousBest;
+    recordWinProgress('guess', attempts <= 6 ? 40 : attempts <= 8 ? 20 : 10, attempts <= 6);
 
     if (isRecord) {
       bestScore = attempts;
@@ -1346,6 +1501,11 @@
     }
     winRecord.count += 1;
     saveWinRecord(winRecord);
+    recordWinProgress(
+      'gomoku',
+      WIN_POINTS.gomoku[gomoku.difficulty] || 10,
+      gomoku.difficulty === 'hard'
+    );
   }
 
   function finishGomokuGame() {
@@ -1679,6 +1839,7 @@
   }
 
   function showTilesWin() {
+    recordWinProgress('tiles2048', 45, false);
     showMiniResult(tilesResult, {
       kind: 'win',
       icon: '✓',
@@ -1883,6 +2044,11 @@
         minesBest[minesLevel] = minesElapsed;
         writeStorage(STORAGE.minesBest, JSON.stringify(minesBest));
       }
+      recordWinProgress(
+        'mines',
+        WIN_POINTS.mines[minesLevel] || 15,
+        minesLevel === 'hard'
+      );
       Sound.win();
     } else {
       Sound.lose();
@@ -2060,6 +2226,7 @@
       puzzleBest[puzzleSize] = puzzleGame.moves;
       writeStorage(STORAGE.puzzleBest, JSON.stringify(puzzleBest));
     }
+    recordWinProgress('puzzle', puzzleSize === 4 ? 45 : 15, puzzleSize === 4);
     Sound.win();
     renderPuzzle();
     updatePuzzleUI();
@@ -3044,6 +3211,13 @@
       text = state.mode === 'nine' ? '小白先打进了 9 号球。' : '这局被小白收走了。';
       kind = 'lose';
       Sound.lose();
+    }
+    if (kind === 'win') {
+      recordWinProgress(
+        'pool',
+        WIN_POINTS.pool[poolDifficultyValue] || 20,
+        poolDifficultyValue === 'hard'
+      );
     }
     showMiniResult(poolResult, {
       kind: kind,
@@ -4370,6 +4544,11 @@
     if (chipPill) {
       chipPill.addEventListener('click', () => setActiveGame('casino'));
     }
+    const rankCard = $('#rankCard');
+    if (rankCard) {
+      rankCard.addEventListener('click', openRankModal);
+    }
+    updateRankUI();
     updateGomokuUI();
     bindEvents();
     loadReaderBooks();

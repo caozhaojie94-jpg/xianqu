@@ -1,0 +1,341 @@
+/* 玩家称号与挑战进度 */
+.rank-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 9px 0 6px;
+  border: 1px solid rgba(202, 155, 72, 0.26);
+  border-radius: 999px;
+  color: var(--text);
+  background: linear-gradient(145deg, rgba(202, 155, 72, 0.14), rgba(255, 255, 255, 0.06));
+  box-shadow: 0 6px 16px -12px rgba(128, 88, 22, 0.55);
+  cursor: pointer;
+}
+
+.rank-pill:hover {
+  border-color: rgba(202, 155, 72, 0.52);
+  transform: translateY(-1px);
+}
+
+.rank-pill-dot {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #fff5dd;
+  background: linear-gradient(145deg, #d7ad61, #94662a);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.rank-pill-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  line-height: 1.15;
+}
+
+.rank-pill-copy small {
+  color: var(--text-3);
+  font-size: 8px;
+}
+
+.rank-pill-copy b {
+  max-width: 76px;
+  overflow: hidden;
+  color: #8b5b1c;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rank-pill em {
+  padding-left: 5px;
+  border-left: 1px solid var(--separator);
+  color: var(--text-3);
+  font-size: 9px;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.rank-modal {
+  width: min(620px, calc(100vw - 36px));
+  max-height: min(780px, calc(100vh - 36px));
+}
+
+.rank-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 15px;
+  padding: 13px;
+  border: 1px solid rgba(202, 155, 72, 0.24);
+  border-radius: 15px;
+  background:
+    radial-gradient(240px 100px at 0% 0%, rgba(221, 174, 93, 0.2), transparent 75%),
+    var(--card-soft);
+}
+
+.rank-crest {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 51px;
+  height: 51px;
+  border-radius: 15px;
+  color: #fff7e3;
+  background: linear-gradient(145deg, #d8ad5b, #956326);
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  box-shadow: 0 8px 16px -12px rgba(112, 76, 24, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+
+.rank-hero > div:nth-child(2) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.rank-hero small {
+  color: var(--text-3);
+  font-size: 9px;
+}
+
+.rank-hero strong {
+  color: #8f5f1f;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.rank-hero span:not(.rank-crest) {
+  color: var(--text-2);
+  font-size: 10px;
+}
+
+.rank-hero-score {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+}
+
+.rank-hero-score b {
+  color: #9a6a1f;
+  font-family: var(--font-display);
+  font-size: 23px;
+  line-height: 1.1;
+}
+
+.rank-progress-copy {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 13px;
+  color: var(--text-2);
+  font-size: 10px;
+}
+
+.rank-progress-copy b {
+  color: var(--text-3);
+  font-weight: 500;
+}
+
+.rank-bar {
+  height: 7px;
+  margin-top: 7px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--card-soft);
+}
+
+.rank-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #d6a752, #efcf89);
+  box-shadow: 0 0 10px rgba(214, 167, 82, 0.35);
+}
+
+.rank-next-note {
+  margin: 6px 0 12px;
+  color: var(--text-3);
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.rank-section-label {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 12px 0 6px;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.rank-section-label small {
+  color: var(--text-3);
+  font-size: 9px;
+  font-weight: 400;
+}
+
+.rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 284px;
+  overflow: auto;
+}
+
+.rank-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 1px solid var(--separator);
+  border-radius: 9px;
+  background: var(--card-soft);
+}
+
+.rank-row.is-locked {
+  opacity: 0.48;
+}
+
+.rank-row.is-current {
+  border-color: rgba(202, 155, 72, 0.48);
+  background: rgba(202, 155, 72, 0.09);
+}
+
+.rank-number {
+  color: var(--text-3);
+  font-family: var(--font-display);
+  font-size: 10px;
+}
+
+.rank-row-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.rank-row-copy strong {
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.rank-row-copy small {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rank-row-req {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.rank-row-req b {
+  color: var(--text-2);
+  font-size: 9px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-row-req small {
+  color: var(--text-3);
+  font-size: 8px;
+}
+
+.rank-row-state {
+  min-width: 38px;
+  color: var(--text-3);
+  font-size: 8px;
+  text-align: right;
+}
+
+.rank-row.is-current .rank-row-state {
+  color: #9a6a1f;
+  font-weight: 650;
+}
+
+.rank-hard-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.rank-hard-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 5px 8px;
+  border: 1px solid var(--separator);
+  border-radius: 8px;
+  color: var(--text-3);
+  background: var(--card-soft);
+  font-size: 9px;
+}
+
+.rank-hard-item span {
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.rank-hard-item strong {
+  font-weight: 500;
+}
+
+.rank-hard-item.is-done {
+  border-color: rgba(66, 153, 105, 0.22);
+  color: var(--text-2);
+  background: rgba(66, 153, 105, 0.07);
+}
+
+.rank-hard-item.is-done span {
+  color: var(--green);
+}
+
+@media (max-width: 980px) {
+  .rank-pill em {
+    display: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .rank-row {
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+  }
+
+  .rank-row-state {
+    display: none;
+  }
+
+  .rank-hard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .rank-progress-copy {
+    flex-direction: column;
+    gap: 2px;
+  }
+}
