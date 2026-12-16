@@ -13,8 +13,8 @@
   const STORAGE_KEY = 'xianqu.chips.v2';
   const LEGACY_STORAGE_KEY = 'xianqu.chips.v1';
   const START_BALANCE = 10000;
-  const DAILY_BONUS = 2000;
-  const RESCUE_BONUS = 1000;
+  const DAILY_BONUS = 500;
+  const RESCUE_BONUS = 300;
 
   function todayKey() {
     const now = new Date();
@@ -216,7 +216,7 @@
     }
 
     rescueAvailable() {
-      return this.balance < 500 && this.lastRescue !== todayKey();
+      return this.balance < 200 && this.lastRescue !== todayKey();
     }
 
     claimRescue() {
@@ -374,6 +374,10 @@
       if (this.phase !== 'player' || this.player.length !== 2) {
         return { ok: false, message: '只有首两张牌可以加倍' };
       }
+      const total = handValue(this.player).total;
+      if (total < 9 || total > 11) {
+        return { ok: false, message: '本桌只允许 9–11 点首两张牌加倍' };
+      }
       if (!this.wallet.bet(this.bet)) {
         return { ok: false, message: '筹码不足，无法加倍' };
       }
@@ -385,8 +389,15 @@
     }
 
     dealerPlay() {
-      while (handValue(this.dealer).total < 17) {
-        this.dealer.push(drawCard(this.deck));
+      while (true) {
+        const value = handValue(this.dealer);
+        if (value.total < 17) {
+          this.dealer.push(drawCard(this.deck));
+        } else if (value.total === 17 && value.soft) {
+          this.dealer.push(drawCard(this.deck));
+        } else {
+          break;
+        }
       }
     }
 
@@ -406,8 +417,8 @@
       else if (playerBJ && dealerBJ) outcome = 'push';
 
       if (outcome === 'blackjack') {
-        this.wallet.credit(Math.floor(this.stake * 2.5));
-        this.message = '黑杰克！按 3:2 赔付';
+        this.wallet.credit(Math.floor(this.stake * 2.2));
+        this.message = '黑杰克！按 6:5 赔付';
       } else if (outcome === 'win') {
         this.wallet.credit(this.stake * 2);
         this.message = '你赢了，筹码翻倍';
@@ -707,8 +718,10 @@
       this.current = winner.index;
       this.result = winner.player.human ? 'win' : 'lose';
       if (winner.player.human) {
-        this.wallet.credit(this.pot);
-        this.message = `你的${winner.player.hand.name}最大，赢下 ${this.pot} 筹码`;
+        const rake = Math.floor(Math.max(0, this.pot - this.humanPaid) * 0.1);
+        const payout = this.pot - rake;
+        this.wallet.credit(payout, '炸金花赔付（已扣10%台费）');
+        this.message = `你的${winner.player.hand.name}最大，赢下 ${payout} 筹码${rake ? `（已扣 ${rake} 台费）` : ''}`;
       } else if (this.players[0].folded) {
         this.message = `你已弃牌，${winner.player.name}的${winner.player.hand.name}赢下底池`;
       } else {
@@ -724,7 +737,7 @@
       const target = active.find((item) => item.index !== index);
       if (!target) return this.showdown();
 
-      if (this.canCompare() && this.random() < 0.18) {
+      if (this.canCompare() && this.random() < 0.3) {
         return this.compareWith(index, target.index);
       }
       const hand = player.hand;
@@ -1321,8 +1334,10 @@
       const playerSideWon = this.landlord === 0 ? landlordWon : !landlordWon;
       const winAmount = this.stake * this.multiplier;
       if (playerSideWon) {
-        this.wallet.credit(this.stake + winAmount);
-        this.message = `${this.landlord === 0 ? '地主' : '农民'}获胜${spring} · ${this.multiplier} 倍，你赢下 ${winAmount} 筹码`;
+        const rake = Math.floor(winAmount * 0.1);
+        const netWin = winAmount - rake;
+        this.wallet.credit(this.stake + netWin, '斗地主赔付（已扣10%台费）');
+        this.message = `${this.landlord === 0 ? '地主' : '农民'}获胜${spring} · ${this.multiplier} 倍，你赢下 ${netWin} 筹码${rake ? `（已扣 ${rake} 台费）` : ''}`;
       } else {
         this.message = `${this.landlord === 0 ? '农民' : '地主'}获胜${spring} · ${this.multiplier} 倍，这局输了`;
       }
@@ -1896,9 +1911,11 @@
         label: info.label
       };
       if (index === 0) {
-        const winAmount = this.stake * info.fan;
-        this.wallet.credit(this.stake + winAmount);
-        this.message = `${method} · ${info.label} ${info.fan} 番，你胡了，赢下 ${winAmount} 筹码`;
+        const grossWin = this.stake * info.fan;
+        const rake = Math.floor(grossWin * 0.1);
+        const winAmount = grossWin - rake;
+        this.wallet.credit(this.stake + winAmount, '麻将赔付（已扣10%台费）');
+        this.message = `${method} · ${info.label} ${info.fan} 番，你胡了，赢下 ${winAmount} 筹码${rake ? `（已扣 ${rake} 台费）` : ''}`;
       } else {
         this.message = `${this.players[index]}${method}胡了（${info.label} ${info.fan} 番），这局输了`;
       }
@@ -1931,13 +1948,13 @@
   const SICBO_TYPES = {
     small: { label: '小', odds: 1 },
     big: { label: '大', odds: 1 },
-    triple: { label: '任意豹子', odds: 24 },
-    triple1: { label: '一豹', odds: 150 },
-    triple2: { label: '二豹', odds: 150 },
-    triple3: { label: '三豹', odds: 150 },
-    triple4: { label: '四豹', odds: 150 },
-    triple5: { label: '五豹', odds: 150 },
-    triple6: { label: '六豹', odds: 150 }
+    triple: { label: '任意豹子', odds: 18 },
+    triple1: { label: '一豹', odds: 100 },
+    triple2: { label: '二豹', odds: 100 },
+    triple3: { label: '三豹', odds: 100 },
+    triple4: { label: '四豹', odds: 100 },
+    triple5: { label: '五豹', odds: 100 },
+    triple6: { label: '六豹', odds: 100 }
   };
 
   function emptySicboBets() {

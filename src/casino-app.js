@@ -40,7 +40,7 @@
       icon: '斗',
       tone: 'coral',
       desc: '叫分抢地主、出牌、管牌，和两个 AI 打完一副。',
-      note: '支持 1/2/3 分叫地主、飞机带单/带对、四带二、炸弹、王炸与春天翻倍。'
+      note: '支持飞机、四带二、炸弹、王炸与春天；赢家收益扣 10% 台费。'
     },
     blackjack: {
       title: '21 点',
@@ -48,7 +48,7 @@
       icon: '21',
       tone: 'ink',
       desc: '要牌、停牌、加倍，和庄家比谁更接近 21。',
-      note: '庄家 17 点停牌，黑杰克按 3:2 赔付。'
+      note: '庄家软 17 点要牌；黑杰克按 6:5 赔付；仅首两张 9–11 点可加倍。'
     },
     threecard: {
       title: '炸金花',
@@ -56,7 +56,7 @@
       icon: '炸',
       tone: 'gold',
       desc: '闷牌、看牌、跟注、加倍、比牌，最后亮牌。',
-      note: '牌型：豹子 > 顺金 > 金花 > 拖拉机 > 对子 > 单张；特殊235只吃豹子。'
+      note: '特殊235只吃豹子；赢家收益扣 10% 台费。'
     },
     sicbo: {
       title: '骰宝',
@@ -64,7 +64,7 @@
       icon: '骰',
       tone: 'coral',
       desc: '猜大小、押豹子，三颗骰子一把定输赢。',
-      note: '小 4–10、大 11–17 均 1 赔 1；豹子通吃大小；任意豹子 1 赔 24，指定豹子 1 赔 150。'
+      note: '小 4–10、大 11–17 均 1 赔 1；豹子通吃大小；任意豹子 1 赔 18，指定豹子 1 赔 100。'
     }
   };
 
@@ -123,7 +123,7 @@
     const daily = root.querySelector('[data-action="daily"]');
     if (daily) {
       daily.disabled = !wallet.dailyAvailable();
-      daily.textContent = wallet.dailyAvailable() ? '领取每日 2,000' : '今日已领取';
+      daily.textContent = wallet.dailyAvailable() ? '领取每日 500' : '今日已领取';
     }
     const rescue = root.querySelector('[data-action="rescue"]');
     if (rescue) {
@@ -544,11 +544,11 @@
           </div>
           <div class="chip-wallet-actions chip-wallet-daily">
             <button class="chip-wallet-button" type="button" data-action="daily">${
-              wallet.dailyAvailable() ? '每日 2,000' : '今日已领'
+              wallet.dailyAvailable() ? '每日 500' : '今日已领'
             }</button>
             <button class="chip-wallet-button is-ghost" type="button" data-action="rescue" ${
               wallet.rescueAvailable() ? '' : 'hidden'
-            }>救济 1,000</button>
+            }>救济 300</button>
           </div>
           <small>九出十三归 · 可无限借款 · 纯虚拟筹码。</small>
         </div>
@@ -558,7 +558,7 @@
         <span class="casino-fair-note">单机 · 不涉及现金</span>
       </div>
       <div class="casino-grid">${cards}</div>
-      <p class="casino-footnote">所有筹码、输赢、借贷和流水只保存在本机。没有充值、提现或联网排行；每日可领 2,000，余额低于 500 时还可领 1,000 救济。虚拟借款按「九出十三归」记账，不涉及任何真实借贷。</p>
+      <p class="casino-footnote">所有筹码、输赢、借贷和流水只保存在本机。没有充值、提现或联网排行；每日可领 500，余额低于 200 时还可领 300 救济。虚拟借款按「九出十三归」记账，不涉及任何真实借贷。</p>
     </div>`;
     updateChips();
   }
@@ -648,7 +648,7 @@
               ? `<button class="primary-button" type="button" data-action="bj-hit">要牌</button>
                  <button class="secondary-button" type="button" data-action="bj-stand">停牌</button>
                  <button class="secondary-button" type="button" data-action="bj-double" ${
-                   state.player.length !== 2 || chips() < state.bet ? 'disabled' : ''
+                   state.player.length !== 2 || state.playerTotal < 9 || state.playerTotal > 11 || chips() < state.bet ? 'disabled' : ''
                  }>加倍</button>`
               : `<button class="primary-button" type="button" data-action="bj-again">再来一局</button>
                  <button class="secondary-button" type="button" data-action="back">回牌桌</button>`
@@ -850,7 +850,7 @@
           canBet ? '' : 'disabled'
         }>
           <b>${n}豹</b>
-          <small>${amount ? '已押 ' + money(amount) : '1赔150'}</small>
+          <small>${amount ? '已押 ' + money(amount) : '1赔100'}</small>
         </button>`;
       })
       .join('');
@@ -861,7 +861,7 @@
         </div>`
       : `<div class="sb-result is-waiting">
           <span>${rolling ? '骰盅摇晃中…' : '选好下注区域，再摇骰子'}</span>
-          <strong>${state.stake ? '本局已下注 ' + money(state.stake) : '大小 1 赔 1 · 豹子 1 赔 24'}</strong>
+          <strong>${state.stake ? '本局已下注 ' + money(state.stake) : '大小 1 赔 1 · 豹子 1 赔 18'}</strong>
         </div>`;
     const actions = phase === 'over'
       ? `<button class="primary-button" type="button" data-action="sicbo-again">再来一局</button>
@@ -888,9 +888,9 @@
           <div class="sb-areas">
             ${area('small', '小', '4–10 点 · 1赔1', '1赔1', 'is-small')}
             ${area('big', '大', '11–17 点 · 1赔1', '1赔1', 'is-big')}
-            ${area('triple', '任意豹子', '三颗点数相同 · 1赔24', '1赔24', 'is-triple')}
+            ${area('triple', '任意豹子', '三颗点数相同 · 1赔18', '1赔18', 'is-triple')}
           </div>
-          <div class="sb-triples-head"><span>指定豹子</span><small>三颗都是指定点数 · 1赔150</small></div>
+          <div class="sb-triples-head"><span>指定豹子</span><small>三颗都是指定点数 · 1赔100</small></div>
           <div class="sb-triples">${triples}</div>
           ${result}
           <div class="sb-message">${escapeHtml(state.message)}</div>
@@ -902,7 +902,7 @@
             chips()
           )}</b></span>
         </div>
-        <p class="sb-note">骰宝规则：小 4–10，大 11–17，大小均 1 赔 1；开豹子时大小通吃；任意豹子 1 赔 24，指定豹子 1 赔 150。每点一次下注区域押 1 份当前注码，可同时押多个区域。</p>
+        <p class="sb-note">骰宝规则：小 4–10，大 11–17，大小均 1 赔 1；开豹子时大小通吃；任意豹子 1 赔 18，指定豹子 1 赔 100。每点一次下注区域押 1 份当前注码，可同时押多个区域。</p>
       </section>`
     );
     updateChips();
