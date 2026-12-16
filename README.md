@@ -2,7 +2,7 @@
 
 一个苹果风格的 Windows 桌面小合集：十一种游戏，加上一个本地 TXT 小说阅读器。单文件 `exe`，双击即开，不经过浏览器，不需要安装，也完全不需要联网。
 
-当前版本：**1.15.0**（全游戏难度提升：牌桌收益下调、AI 增强、每日与救济减少）。
+当前版本：**1.15.1**（保留每日/救济额度，仅通过提高牌局难度减少筹码收益）。
 
 项目地址：<https://github.com/caozhaojie94-jpg/xianqu>
 
@@ -31,7 +31,7 @@
 - **斗地主**：叫 1/2/3 分抢地主，支持单张、对子、三带、顺子、连对、飞机带单/带对、四带二、炸弹、王炸、春天与反春天；
 - **麻将**：四人推倒胡休闲规则，可吃、碰、杠、胡，带平胡/碰碰胡/混一色/清一色/七对等基础番型。
 
-筹码初始 10,000，每天可领取 500，余额低于 200 时还可以领取一次 300 救济。筹码只用于本机娱乐，没有充值、提现、联网排行或现金价值。所有牌局和筹码只保存在本机。
+筹码初始 10,000，每天可领取 2,000，余额低于 500 时还可以领取一次 1,000 救济。筹码只用于本机娱乐，没有充值、提现、联网排行或现金价值。所有牌局和筹码只保存在本机。
 
 ### 筹码账户与虚拟借贷
 
@@ -56,7 +56,7 @@
 
 ### v1.15.0 难度与经济调整
 
-- 每日补给降为 500，救济降为 300，余额低于 200 才能领取；
+- 每日补给 2,000、救济 1,000 保持原样，不减少获取渠道或数量；
 - 21 点：庄家软 17 点继续要牌，黑杰克改为 6:5，仅首两张 9–11 点可加倍；
 - 炸金花、斗地主、麻将：赢家收益扣 10% 台费；
 - 骰宝：任意豹子降为 1 赔 18，指定豹子降为 1 赔 100；
@@ -115,13 +115,13 @@
 ## 下载与运行
 
 1. 打开 [Releases](https://github.com/caozhaojie94-jpg/xianqu/releases/latest)；
-2. 下载 `Xianqu-Desktop-v1.15.0-Windows.zip` 并完整解压到一个文件夹；
+2. 下载 `Xianqu-Desktop-v1.15.1-Windows.zip` 并完整解压到一个文件夹；
 3. 双击 `闲趣.exe`。
 
 直接下载：
 
-- [Xianqu-Desktop-v1.15.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.15.0/Xianqu-Desktop-v1.15.0-Windows.zip)
-- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.15.0/Xianqu.exe)
+- [Xianqu-Desktop-v1.15.1-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.15.1/Xianqu-Desktop-v1.15.1-Windows.zip)
+- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.15.1/Xianqu.exe)
 
 压缩包内只有两个文件：
 

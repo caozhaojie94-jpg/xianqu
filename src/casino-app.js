@@ -123,7 +123,7 @@
     const daily = root.querySelector('[data-action="daily"]');
     if (daily) {
       daily.disabled = !wallet.dailyAvailable();
-      daily.textContent = wallet.dailyAvailable() ? '领取每日 500' : '今日已领取';
+      daily.textContent = wallet.dailyAvailable() ? '领取每日 2,000' : '今日已领取';
     }
     const rescue = root.querySelector('[data-action="rescue"]');
     if (rescue) {
@@ -544,11 +544,11 @@
           </div>
           <div class="chip-wallet-actions chip-wallet-daily">
             <button class="chip-wallet-button" type="button" data-action="daily">${
-              wallet.dailyAvailable() ? '每日 500' : '今日已领'
+              wallet.dailyAvailable() ? '每日 2,000' : '今日已领'
             }</button>
             <button class="chip-wallet-button is-ghost" type="button" data-action="rescue" ${
               wallet.rescueAvailable() ? '' : 'hidden'
-            }>救济 300</button>
+            }>救济 1,000</button>
           </div>
           <small>九出十三归 · 可无限借款 · 纯虚拟筹码。</small>
         </div>
@@ -558,7 +558,7 @@
         <span class="casino-fair-note">单机 · 不涉及现金</span>
       </div>
       <div class="casino-grid">${cards}</div>
-      <p class="casino-footnote">所有筹码、输赢、借贷和流水只保存在本机。没有充值、提现或联网排行；每日可领 500，余额低于 200 时还可领 300 救济。虚拟借款按「九出十三归」记账，不涉及任何真实借贷。</p>
+      <p class="casino-footnote">所有筹码、输赢、借贷和流水只保存在本机。没有充值、提现或联网排行；每日可领 2,000，余额低于 500 时还可领 1,000 救济。虚拟借款按「九出十三归」记账，不涉及任何真实借贷。</p>
     </div>`;
     updateChips();
   }

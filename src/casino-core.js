@@ -13,8 +13,8 @@
   const STORAGE_KEY = 'xianqu.chips.v2';
   const LEGACY_STORAGE_KEY = 'xianqu.chips.v1';
   const START_BALANCE = 10000;
-  const DAILY_BONUS = 500;
-  const RESCUE_BONUS = 300;
+  const DAILY_BONUS = 2000;
+  const RESCUE_BONUS = 1000;
 
   function todayKey() {
     const now = new Date();
@@ -216,7 +216,7 @@
     }
 
     rescueAvailable() {
-      return this.balance < 200 && this.lastRescue !== todayKey();
+      return this.balance < 500 && this.lastRescue !== todayKey();
     }
 
     claimRescue() {
