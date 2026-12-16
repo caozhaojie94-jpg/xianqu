@@ -491,7 +491,7 @@
     } else if (activeGame === 'pool') {
       headerBadgeText.textContent = '单机 AI 对战';
     } else if (activeGame === 'casino') {
-      headerBadgeText.textContent = '四张单机牌桌';
+      headerBadgeText.textContent = '五张单机牌桌';
     }
   }
 
@@ -537,7 +537,7 @@
       casino: {
         eyebrow: 'THE CARD ROOM',
         title: '牌桌',
-        subtitle: '麻将、斗地主、21 点、炸金花，用本机筹码开一桌。',
+        subtitle: '麻将、斗地主、21 点、炸金花、骰宝，用本机筹码开一桌。',
         documentTitle: '闲趣 · 牌桌'
       },
       reader: {
