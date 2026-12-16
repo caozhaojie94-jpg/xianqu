@@ -1924,10 +1924,146 @@
     }
   }
 
+  /* ------------------------------------------------------------------ */
+  /* 骰宝：三颗骰子猜大小 / 豹子                                       */
+  /* ------------------------------------------------------------------ */
+
+  const SICBO_TYPES = {
+    small: { label: '小', odds: 1 },
+    big: { label: '大', odds: 1 },
+    triple: { label: '任意豹子', odds: 24 },
+    triple1: { label: '一豹', odds: 150 },
+    triple2: { label: '二豹', odds: 150 },
+    triple3: { label: '三豹', odds: 150 },
+    triple4: { label: '四豹', odds: 150 },
+    triple5: { label: '五豹', odds: 150 },
+    triple6: { label: '六豹', odds: 150 }
+  };
+
+  function emptySicboBets() {
+    const bets = {};
+    Object.keys(SICBO_TYPES).forEach((key) => {
+      bets[key] = 0;
+    });
+    return bets;
+  }
+
+  class SicBoGame {
+    constructor(wallet, options) {
+      const opts = options || {};
+      this.wallet = wallet;
+      this.bet = Math.max(1, Math.floor(opts.bet || 500));
+      this.random = typeof opts.random === 'function' ? opts.random : Math.random;
+      this.bets = emptySicboBets();
+      this.phase = 'betting';
+      this.stake = 0;
+      this.dice = [];
+      this.total = 0;
+      this.triple = false;
+      this.payout = 0;
+      this.result = null;
+      this.message = '选大小或豹子下注，至少下一注后摇骰子。';
+    }
+
+    start() {
+      this.bets = emptySicboBets();
+      this.phase = 'betting';
+      this.stake = 0;
+      this.dice = [];
+      this.total = 0;
+      this.triple = false;
+      this.payout = 0;
+      this.result = null;
+      this.message = '选大小或豹子下注，至少下一注后摇骰子。';
+      return { ok: true, state: this.state() };
+    }
+
+    placeBet(type, amount) {
+      if (this.phase !== 'betting') return { ok: false, message: '本局已经开骰，下一局再下注' };
+      const meta = SICBO_TYPES[type];
+      if (!meta) return { ok: false, message: '没有这个下注区域' };
+      const value = Math.floor(Number(amount));
+      if (!Number.isFinite(value) || value < 1) return { ok: false, message: '下注金额至少为 1 筹码' };
+      if (!this.wallet.bet(value, `骰宝下注 · ${meta.label}`)) {
+        return { ok: false, message: '筹码不足，可以点「借贷」或先减注' };
+      }
+      this.bets[type] += value;
+      this.stake += value;
+      this.message = `已押 ${meta.label} ${this.bets[type]} 筹码，可继续加注或摇骰子。`;
+      return { ok: true, state: this.state() };
+    }
+
+    clearBets() {
+      if (this.phase !== 'betting' || this.stake <= 0) {
+        return { ok: false, message: '当前没有可撤销的下注' };
+      }
+      const refund = this.stake;
+      this.wallet.credit(refund, '骰宝撤单');
+      this.bets = emptySicboBets();
+      this.stake = 0;
+      this.message = `已撤销本局下注，退回 ${refund} 筹码。`;
+      return { ok: true, state: this.state() };
+    }
+
+    roll() {
+      if (this.phase !== 'betting') return { ok: false, message: '本局已经开骰' };
+      if (this.stake <= 0) return { ok: false, message: '先至少下一注再摇骰子' };
+      this.dice = [0, 0, 0].map(() => Math.min(6, Math.floor(this.random() * 6) + 1));
+      this.total = this.dice.reduce((sum, value) => sum + value, 0);
+      this.triple = this.dice[0] === this.dice[1] && this.dice[1] === this.dice[2];
+      let payout = 0;
+      const wins = [];
+      const all = ['small', 'big', 'triple', 'triple1', 'triple2', 'triple3', 'triple4', 'triple5', 'triple6'];
+      all.forEach((type) => {
+        const amount = this.bets[type] || 0;
+        if (!amount) return;
+        const meta = SICBO_TYPES[type];
+        let win = false;
+        if (type === 'small') win = !this.triple && this.total <= 10;
+        else if (type === 'big') win = !this.triple && this.total >= 11;
+        else if (type === 'triple') win = this.triple;
+        else if (type.indexOf('triple') === 0) {
+          win = this.triple && this.dice[0] === Number(type.slice(6));
+        }
+        if (win) {
+          payout += amount * (meta.odds + 1);
+          wins.push(`${meta.label} +${amount * meta.odds}`);
+        }
+      });
+      this.payout = payout;
+      if (payout > 0) this.wallet.credit(payout, '骰宝赔付');
+      this.result = payout > this.stake ? 'win' : payout < this.stake ? 'lose' : 'tie';
+      this.phase = 'over';
+      const kind = this.triple ? '豹子' : this.total >= 11 ? '大' : '小';
+      this.message = `开出 ${this.dice.join(' ')} · ${this.total} 点 · ${kind}${
+        wins.length ? '；' + wins.join('、') : '；没有命中'
+      }`;
+      return { ok: true, state: this.state() };
+    }
+
+    state() {
+      return {
+        phase: this.phase,
+        bets: Object.assign({}, this.bets),
+        stake: this.stake,
+        dice: this.dice.slice(),
+        total: this.total,
+        triple: this.triple,
+        payout: this.payout,
+        result: this.result,
+        message: this.message,
+        bet: this.bet,
+        net: this.payout - this.stake
+      };
+    }
+  }
+
   return {
     ChipWallet,
     BlackjackGame,
     ThreeCardGame,
+    SicBoGame,
+    SICBO_TYPES,
     DouDizhuGame,
     MahjongGame,
     makeDeck,

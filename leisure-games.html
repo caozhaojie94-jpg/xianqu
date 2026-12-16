@@ -13,28 +13,12 @@
     }
   </script>
   <script>
-    // v1.12.1 起清理旧版本数据：筹码、负债、流水、战绩、阅读进度与导入书籍。
+    // v1.13.0 起保留已有筹码、负债、流水、战绩和阅读数据；不再清空。
     (function () {
-      var VERSION = '1.12.1';
-      var KEY = 'xianqu.data.version';
       try {
-        if (window.localStorage.getItem(KEY) === VERSION) return;
-        Object.keys(window.localStorage).forEach(function (name) {
-          if (name.indexOf('leisure.') === 0 || name.indexOf('xianqu.') === 0) {
-            window.localStorage.removeItem(name);
-          }
-        });
-        window.localStorage.setItem(KEY, VERSION);
-        window.__XIANQU_DATA_RESET__ = true;
+        window.localStorage.setItem('xianqu.data.version', '1.13.0');
       } catch (error) {
         /* 隐私模式或本地文件限制下静默跳过 */
-      }
-      try {
-        if (window.indexedDB) {
-          window.indexedDB.deleteDatabase('leisure-reader');
-        }
-      } catch (error) {
-        /* ignore */
       }
     })();
   </script>
@@ -7449,6 +7433,378 @@ html.desktop-app .app-shell {
   }
 }
 
+/* ==========================================================================
+   v1.13 · 骰宝
+   ========================================================================== */
+
+.sb-table {
+  overflow: hidden;
+  border: 1px solid var(--separator);
+  border-radius: 22px;
+  background: var(--card-bg);
+  box-shadow: var(--shadow);
+}
+
+.sb-felt {
+  padding: 22px 24px 18px;
+  color: #f6eddd;
+  background:
+    radial-gradient(420px 260px at 50% 0%, rgba(86, 155, 117, 0.24), transparent 70%),
+    radial-gradient(500px 340px at 50% 100%, rgba(8, 32, 24, 0.65), transparent 75%),
+    linear-gradient(155deg, #174b3b 0%, #10382e 54%, #0b2a22 100%);
+}
+
+.sb-tray {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 18px;
+  border: 1px solid rgba(246, 231, 197, 0.13);
+  border-radius: 16px;
+  background: rgba(4, 20, 16, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.sb-dice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 70px;
+}
+
+.sb-die {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  padding: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: 13px;
+  background:
+    radial-gradient(circle at 28% 20%, #ffffff 0%, #fffaf0 42%, #e9dfc8 100%);
+  box-shadow:
+    0 5px 0 #bdb19a,
+    0 10px 16px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 #fff;
+  transform: rotate(-4deg);
+}
+
+.sb-die:nth-child(2) {
+  transform: rotate(5deg) translateY(2px);
+}
+
+.sb-die:nth-child(3) {
+  transform: rotate(-2deg) translateY(-2px);
+}
+
+.sb-die > i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.sb-die > i.is-on {
+  background: radial-gradient(circle at 35% 30%, #49525e, #1c242d 75%);
+  box-shadow: 0 1px 1px rgba(255, 255, 255, 0.5);
+}
+
+.sb-die:nth-child(2) > i.is-on {
+  background: radial-gradient(circle at 35% 30%, #e47e6f, #a6392f 75%);
+}
+
+.sb-die.is-empty {
+  display: grid;
+  place-items: center;
+  color: rgba(60, 48, 30, 0.38);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.sb-die.is-empty > i {
+  width: auto;
+  height: auto;
+  background: transparent;
+  box-shadow: none;
+}
+
+.sb-die.is-rolling {
+  animation: sb-tumble 0.38s linear infinite;
+}
+
+@keyframes sb-tumble {
+  0% { transform: rotate(-8deg) translateY(0); }
+  25% { transform: rotate(14deg) translateY(-5px); }
+  50% { transform: rotate(-16deg) translateY(2px); }
+  75% { transform: rotate(9deg) translateY(-3px); }
+  100% { transform: rotate(-8deg) translateY(0); }
+}
+
+.sb-tray-total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+}
+
+.sb-tray-total span {
+  color: rgba(246, 237, 221, 0.55);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.sb-tray-total b {
+  color: #ffe7ae;
+  font-family: var(--font-display);
+  font-size: 25px;
+  letter-spacing: -0.02em;
+}
+
+.sb-tray-total small {
+  color: rgba(246, 237, 221, 0.58);
+  font-size: 10px;
+}
+
+.sb-areas {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.15fr;
+  gap: 9px;
+  margin-top: 14px;
+}
+
+.sb-area {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 79px;
+  padding: 12px 14px;
+  border: 1px solid rgba(246, 237, 221, 0.16);
+  border-radius: 13px;
+  color: #f6eddd;
+  background: rgba(255, 255, 255, 0.045);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.sb-area:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: rgba(255, 231, 174, 0.5);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.sb-area:disabled,
+.sb-triple-cell:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.sb-area.is-small {
+  border-color: rgba(111, 196, 151, 0.3);
+}
+
+.sb-area.is-big {
+  border-color: rgba(139, 179, 232, 0.3);
+}
+
+.sb-area.is-triple {
+  border-color: rgba(244, 194, 93, 0.42);
+  background: rgba(244, 194, 93, 0.08);
+}
+
+.sb-area-title {
+  color: #fff7e4;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.sb-area small,
+.sb-triple-cell small {
+  color: rgba(246, 237, 221, 0.52);
+  font-size: 9px;
+}
+
+.sb-area em {
+  margin-top: 2px;
+  color: #ffe3a5;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 650;
+}
+
+.sb-triples-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 15px 2px 7px;
+}
+
+.sb-triples-head span {
+  color: rgba(246, 237, 221, 0.8);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.sb-triples-head small {
+  color: rgba(246, 237, 221, 0.42);
+  font-size: 9px;
+}
+
+.sb-triples {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sb-triple-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 42px;
+  padding: 4px;
+  border: 1px solid rgba(246, 237, 221, 0.15);
+  border-radius: 9px;
+  color: #f6eddd;
+  background: rgba(255, 255, 255, 0.035);
+  cursor: pointer;
+}
+
+.sb-triple-cell:hover:not(:disabled) {
+  border-color: rgba(244, 194, 93, 0.52);
+  background: rgba(244, 194, 93, 0.11);
+}
+
+.sb-triple-cell b {
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.sb-triple-cell.is-bet {
+  border-color: #e2b865;
+  color: #ffe7ae;
+  background: rgba(244, 194, 93, 0.15);
+}
+
+.sb-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 11px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 11px;
+  background: rgba(5, 18, 14, 0.28);
+  font-size: 11px;
+}
+
+.sb-result span {
+  color: rgba(246, 237, 221, 0.74);
+}
+
+.sb-result strong {
+  font-family: var(--font-display);
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.sb-result.is-win strong {
+  color: #9be2b3;
+}
+
+.sb-result.is-lose strong {
+  color: #ffaaa0;
+}
+
+.sb-result.is-tie strong {
+  color: #ffe3a5;
+}
+
+.sb-result.is-waiting {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.sb-result.is-waiting strong {
+  color: #e6c78e;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.sb-message {
+  min-height: 15px;
+  margin-top: 9px;
+  color: rgba(246, 237, 221, 0.56);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.sb-note {
+  margin: 0;
+  padding: 11px 16px;
+  color: var(--text-3);
+  background: var(--card-bg);
+  font-size: 9px;
+  line-height: 1.6;
+}
+
+@media (min-width: 1180px) {
+  .casino-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .casino-card {
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .casino-card-body small {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 760px) {
+  .sb-felt {
+    padding: 15px;
+  }
+
+  .sb-die {
+    width: 51px;
+    height: 51px;
+    padding: 7px;
+  }
+
+  .sb-die > i {
+    width: 8px;
+    height: 8px;
+  }
+
+  .sb-tray-total b {
+    font-size: 20px;
+  }
+
+  .sb-areas {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .sb-area.is-triple {
+    grid-column: 1 / -1;
+  }
+
+  .sb-triples {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
   </style>
 </head>
 <body>
@@ -7652,7 +8008,7 @@ html.desktop-app .app-shell {
           </span>
           <span class="nav-copy">
             <strong>牌桌</strong>
-            <small>麻将 · 斗地主 · 21 点</small>
+            <small>麻将 · 斗地主 · 骰宝</small>
           </span>
           <svg class="nav-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path d="M6 3.8L10.2 8 6 12.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -7709,7 +8065,7 @@ html.desktop-app .app-shell {
           <span class="shortcut-keys"><kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>H</kbd></span>
           快速收起
         </p>
-        <p class="version">闲趣 for Desktop · 1.12.1</p>
+        <p class="version">闲趣 for Desktop · 1.13.0</p>
       </footer>
     </aside>
 
@@ -12845,10 +13201,146 @@ html.desktop-app .app-shell {
     }
   }
 
+  /* ------------------------------------------------------------------ */
+  /* 骰宝：三颗骰子猜大小 / 豹子                                       */
+  /* ------------------------------------------------------------------ */
+
+  const SICBO_TYPES = {
+    small: { label: '小', odds: 1 },
+    big: { label: '大', odds: 1 },
+    triple: { label: '任意豹子', odds: 24 },
+    triple1: { label: '一豹', odds: 150 },
+    triple2: { label: '二豹', odds: 150 },
+    triple3: { label: '三豹', odds: 150 },
+    triple4: { label: '四豹', odds: 150 },
+    triple5: { label: '五豹', odds: 150 },
+    triple6: { label: '六豹', odds: 150 }
+  };
+
+  function emptySicboBets() {
+    const bets = {};
+    Object.keys(SICBO_TYPES).forEach((key) => {
+      bets[key] = 0;
+    });
+    return bets;
+  }
+
+  class SicBoGame {
+    constructor(wallet, options) {
+      const opts = options || {};
+      this.wallet = wallet;
+      this.bet = Math.max(1, Math.floor(opts.bet || 500));
+      this.random = typeof opts.random === 'function' ? opts.random : Math.random;
+      this.bets = emptySicboBets();
+      this.phase = 'betting';
+      this.stake = 0;
+      this.dice = [];
+      this.total = 0;
+      this.triple = false;
+      this.payout = 0;
+      this.result = null;
+      this.message = '选大小或豹子下注，至少下一注后摇骰子。';
+    }
+
+    start() {
+      this.bets = emptySicboBets();
+      this.phase = 'betting';
+      this.stake = 0;
+      this.dice = [];
+      this.total = 0;
+      this.triple = false;
+      this.payout = 0;
+      this.result = null;
+      this.message = '选大小或豹子下注，至少下一注后摇骰子。';
+      return { ok: true, state: this.state() };
+    }
+
+    placeBet(type, amount) {
+      if (this.phase !== 'betting') return { ok: false, message: '本局已经开骰，下一局再下注' };
+      const meta = SICBO_TYPES[type];
+      if (!meta) return { ok: false, message: '没有这个下注区域' };
+      const value = Math.floor(Number(amount));
+      if (!Number.isFinite(value) || value < 1) return { ok: false, message: '下注金额至少为 1 筹码' };
+      if (!this.wallet.bet(value, `骰宝下注 · ${meta.label}`)) {
+        return { ok: false, message: '筹码不足，可以点「借贷」或先减注' };
+      }
+      this.bets[type] += value;
+      this.stake += value;
+      this.message = `已押 ${meta.label} ${this.bets[type]} 筹码，可继续加注或摇骰子。`;
+      return { ok: true, state: this.state() };
+    }
+
+    clearBets() {
+      if (this.phase !== 'betting' || this.stake <= 0) {
+        return { ok: false, message: '当前没有可撤销的下注' };
+      }
+      const refund = this.stake;
+      this.wallet.credit(refund, '骰宝撤单');
+      this.bets = emptySicboBets();
+      this.stake = 0;
+      this.message = `已撤销本局下注，退回 ${refund} 筹码。`;
+      return { ok: true, state: this.state() };
+    }
+
+    roll() {
+      if (this.phase !== 'betting') return { ok: false, message: '本局已经开骰' };
+      if (this.stake <= 0) return { ok: false, message: '先至少下一注再摇骰子' };
+      this.dice = [0, 0, 0].map(() => Math.min(6, Math.floor(this.random() * 6) + 1));
+      this.total = this.dice.reduce((sum, value) => sum + value, 0);
+      this.triple = this.dice[0] === this.dice[1] && this.dice[1] === this.dice[2];
+      let payout = 0;
+      const wins = [];
+      const all = ['small', 'big', 'triple', 'triple1', 'triple2', 'triple3', 'triple4', 'triple5', 'triple6'];
+      all.forEach((type) => {
+        const amount = this.bets[type] || 0;
+        if (!amount) return;
+        const meta = SICBO_TYPES[type];
+        let win = false;
+        if (type === 'small') win = !this.triple && this.total <= 10;
+        else if (type === 'big') win = !this.triple && this.total >= 11;
+        else if (type === 'triple') win = this.triple;
+        else if (type.indexOf('triple') === 0) {
+          win = this.triple && this.dice[0] === Number(type.slice(6));
+        }
+        if (win) {
+          payout += amount * (meta.odds + 1);
+          wins.push(`${meta.label} +${amount * meta.odds}`);
+        }
+      });
+      this.payout = payout;
+      if (payout > 0) this.wallet.credit(payout, '骰宝赔付');
+      this.result = payout > this.stake ? 'win' : payout < this.stake ? 'lose' : 'tie';
+      this.phase = 'over';
+      const kind = this.triple ? '豹子' : this.total >= 11 ? '大' : '小';
+      this.message = `开出 ${this.dice.join(' ')} · ${this.total} 点 · ${kind}${
+        wins.length ? '；' + wins.join('、') : '；没有命中'
+      }`;
+      return { ok: true, state: this.state() };
+    }
+
+    state() {
+      return {
+        phase: this.phase,
+        bets: Object.assign({}, this.bets),
+        stake: this.stake,
+        dice: this.dice.slice(),
+        total: this.total,
+        triple: this.triple,
+        payout: this.payout,
+        result: this.result,
+        message: this.message,
+        bet: this.bet,
+        net: this.payout - this.stake
+      };
+    }
+  }
+
   return {
     ChipWallet,
     BlackjackGame,
     ThreeCardGame,
+    SicBoGame,
+    SICBO_TYPES,
     DouDizhuGame,
     MahjongGame,
     makeDeck,
@@ -12894,6 +13386,8 @@ html.desktop-app .app-shell {
   let tc = null;
   let ddz = null;
   let mj = null;
+  let sicbo = null;
+  let sicboRolling = false;
   let ddzSelected = new Set();
   let lastFocus = null;
 
@@ -12929,6 +13423,14 @@ html.desktop-app .app-shell {
       tone: 'gold',
       desc: '闷牌、看牌、跟注、加倍、比牌，最后亮牌。',
       note: '牌型：豹子 > 顺金 > 金花 > 拖拉机 > 对子 > 单张；特殊235只吃豹子。'
+    },
+    sicbo: {
+      title: '骰宝',
+      kicker: 'SIC BO · 三颗骰子',
+      icon: '骰',
+      tone: 'coral',
+      desc: '猜大小、押豹子，三颗骰子一把定输赢。',
+      note: '小 4–10、大 11–17 均 1 赔 1；豹子通吃大小；任意豹子 1 赔 24，指定豹子 1 赔 150。'
     }
   };
 
@@ -13387,7 +13889,7 @@ html.desktop-app .app-shell {
         <div class="casino-hero-copy">
           <span class="casino-kicker">THE CARD ROOM</span>
           <h2>牌桌</h2>
-          <p>四张桌子，一副牌，一点筹码。全部单机，随时开一局。</p>
+          <p>五张桌子，一副骰盅，一点筹码。全部单机，随时开一局。</p>
           <div class="casino-hero-tags"><span>单机 AI</span><span>筹码仅本机</span><span>无需联网</span></div>
         </div>
         <div class="chip-wallet">
@@ -13431,6 +13933,7 @@ html.desktop-app .app-shell {
     if (!root) return;
     if (activeGame === 'blackjack') renderBlackjack();
     else if (activeGame === 'threecard') renderThreeCard();
+    else if (activeGame === 'sicbo') renderSicBo();
     else if (activeGame === 'doudizhu') renderDdz();
     else if (activeGame === 'mahjong') renderMahjong();
   }
@@ -13446,6 +13949,8 @@ html.desktop-app .app-shell {
     tc = null;
     ddz = null;
     mj = null;
+    sicbo = null;
+    sicboRolling = false;
     renderGame();
     root.querySelector('[data-action="back"]')?.focus({ preventScroll: true });
   }
@@ -13457,6 +13962,8 @@ html.desktop-app .app-shell {
     tc = null;
     ddz = null;
     mj = null;
+    sicbo = null;
+    sicboRolling = false;
     ddzSelected = new Set();
     renderLobby();
     if (lastFocus && typeof lastFocus.focus === 'function') {
@@ -13652,6 +14159,148 @@ html.desktop-app .app-shell {
     sound('click');
     renderThreeCard();
     scheduleTcAi();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 骰宝                                                                */
+  /* ------------------------------------------------------------------ */
+
+  const SICBO_PIPS = {
+    1: [4],
+    2: [0, 8],
+    3: [0, 4, 8],
+    4: [0, 2, 6, 8],
+    5: [0, 2, 4, 6, 8],
+    6: [0, 2, 3, 5, 6, 8]
+  };
+
+  function sicboDieHtml(value, extraClass) {
+    if (!value) {
+      return `<span class="sb-die is-empty ${extraClass || ''}"><i>?</i></span>`;
+    }
+    const on = SICBO_PIPS[value] || [];
+    let cells = '';
+    for (let i = 0; i < 9; i += 1) {
+      cells += `<i class="${on.indexOf(i) >= 0 ? 'is-on' : ''}"></i>`;
+    }
+    return `<span class="sb-die ${extraClass || ''}" aria-label="${value}点">${cells}</span>`;
+  }
+
+  function renderSicBo() {
+    if (!sicbo) {
+      root.innerHTML = shell('骰宝', GAME_META.sicbo.kicker, startPanel('sicbo'));
+      updateChips();
+      return;
+    }
+    const state = sicbo.state();
+    const rolling = sicboRolling;
+    const phase = state.phase;
+    const canBet = phase === 'betting' && !rolling;
+    const dice = phase === 'over' ? state.dice : rolling ? [6, 3, 5] : [0, 0, 0];
+    const dieClass = rolling ? 'is-rolling' : '';
+    const area = (type, title, sub, odds, cls) => {
+      const amount = state.bets[type] || 0;
+      return `<button class="sb-area ${cls}" type="button" data-action="sicbo-place" data-bet="${type}" ${
+        canBet ? '' : 'disabled'
+      }>
+        <span class="sb-area-title">${title}</span>
+        <small>${sub}</small>
+        <em>${amount ? '已押 ' + money(amount) : odds}</em>
+      </button>`;
+    };
+    const triples = [1, 2, 3, 4, 5, 6]
+      .map((n) => {
+        const type = `triple${n}`;
+        const amount = state.bets[type] || 0;
+        return `<button class="sb-triple-cell ${amount ? 'is-bet' : ''}" type="button" data-action="sicbo-place" data-bet="${type}" ${
+          canBet ? '' : 'disabled'
+        }>
+          <b>${n}豹</b>
+          <small>${amount ? '已押 ' + money(amount) : '1赔150'}</small>
+        </button>`;
+      })
+      .join('');
+    const result = phase === 'over'
+      ? `<div class="sb-result ${state.result}">
+          <span>${state.triple ? '豹子通吃' : state.total >= 11 ? '大' : '小'} · 总点数 <b>${state.total}</b></span>
+          <strong>${state.net >= 0 ? '+' : '-'}${money(Math.abs(state.net))} 筹码</strong>
+        </div>`
+      : `<div class="sb-result is-waiting">
+          <span>${rolling ? '骰盅摇晃中…' : '选好下注区域，再摇骰子'}</span>
+          <strong>${state.stake ? '本局已下注 ' + money(state.stake) : '大小 1 赔 1 · 豹子 1 赔 24'}</strong>
+        </div>`;
+    const actions = phase === 'over'
+      ? `<button class="primary-button" type="button" data-action="sicbo-again">再来一局</button>
+         <button class="secondary-button" type="button" data-action="back">回牌桌</button>`
+      : `<button class="primary-button" type="button" data-action="sicbo-roll" ${
+          canBet && state.stake > 0 ? '' : 'disabled'
+        }>摇骰子</button>
+         <button class="secondary-button" type="button" data-action="sicbo-clear" ${
+           canBet && state.stake > 0 ? '' : 'disabled'
+         }>清空下注</button>`;
+    root.innerHTML = shell(
+      '骰宝',
+      GAME_META.sicbo.kicker,
+      `<section class="sb-table">
+        <div class="sb-felt">
+          <div class="sb-tray">
+            <div class="sb-dice">${dice.map((value) => sicboDieHtml(value, dieClass)).join('')}</div>
+            <div class="sb-tray-total">
+              <span>${phase === 'over' ? '开骰结果' : rolling ? '摇骰中' : '等待下注'}</span>
+              <b>${phase === 'over' ? state.total + ' 点' : rolling ? '…' : '3 颗骰子'}</b>
+              <small>${phase === 'over' ? state.triple ? '豹子 · 大小通吃' : state.total >= 11 ? '大 · 11–17' : '小 · 4–10' : '大 11–17 · 小 4–10'}</small>
+            </div>
+          </div>
+          <div class="sb-areas">
+            ${area('small', '小', '4–10 点 · 1赔1', '1赔1', 'is-small')}
+            ${area('big', '大', '11–17 点 · 1赔1', '1赔1', 'is-big')}
+            ${area('triple', '任意豹子', '三颗点数相同 · 1赔24', '1赔24', 'is-triple')}
+          </div>
+          <div class="sb-triples-head"><span>指定豹子</span><small>三颗都是指定点数 · 1赔150</small></div>
+          <div class="sb-triples">${triples}</div>
+          ${result}
+          <div class="sb-message">${escapeHtml(state.message)}</div>
+        </div>
+        <div class="casino-actionbar">
+          ${actions}
+          <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
+          <span class="casino-bet-note">本局下注 ${money(state.stake)} · 每注 ${money(state.bet)} · 余额 <b data-chip-balance>${money(
+            chips()
+          )}</b></span>
+        </div>
+        <p class="sb-note">骰宝规则：小 4–10，大 11–17，大小均 1 赔 1；开豹子时大小通吃；任意豹子 1 赔 24，指定豹子 1 赔 150。每点一次下注区域押 1 份当前注码，可同时押多个区域。</p>
+      </section>`
+    );
+    updateChips();
+  }
+
+  function startSicBo() {
+    sicbo = new Core.SicBoGame(wallet, { bet: currentBet });
+    sicbo.start();
+    sicboRolling = false;
+    sound('click');
+    renderSicBo();
+  }
+
+  function rollSicBo() {
+    if (!sicbo || sicboRolling) return;
+    if (sicbo.state().phase !== 'betting') return;
+    if (sicbo.state().stake <= 0) {
+      toast('先选大小或豹子下注');
+      sound('error');
+      return;
+    }
+    sicboRolling = true;
+    renderSicBo();
+    clearTimer();
+    timer = global.setTimeout(() => {
+      timer = null;
+      if (!sicbo) return;
+      const result = sicbo.roll();
+      sicboRolling = false;
+      sound(result.state.result === 'win' ? 'win' : 'lose');
+      renderSicBo();
+    }, 850);
   }
 
   /* ------------------------------------------------------------------ */
@@ -13960,7 +14609,18 @@ html.desktop-app .app-shell {
     const actionElement = event.target.closest('[data-action]');
     if (actionElement && root.contains(actionElement)) {
       const action = actionElement.getAttribute('data-action');
-      if (action === 'back') return backToLobby();
+      if (action === 'back') {
+        if (activeGame === 'sicbo' && sicbo) {
+          if (sicboRolling) {
+            toast('骰子还在摇，稍等一下');
+            return;
+          }
+          if (sicbo.state().phase === 'betting' && sicbo.state().stake > 0) {
+            sicbo.clearBets();
+          }
+        }
+        return backToLobby();
+      }
       if (action === 'daily') {
         const result = wallet.claimDaily();
         toast(result.ok ? `领取 ${result.amount} 筹码` : result.message);
@@ -14008,6 +14668,34 @@ html.desktop-app .app-shell {
       if (action === 'bj-again') {
         bj = null;
         return renderBlackjack();
+      }
+      if (action === 'sicbo-start') return startSicBo();
+      if (action === 'sicbo-place') {
+        if (!sicbo) return;
+        const type = actionElement.getAttribute('data-bet');
+        const result = sicbo.placeBet(type, sicbo.bet);
+        if (!result.ok) {
+          toast(result.message);
+          sound('error');
+          return;
+        }
+        sound('click');
+        return renderSicBo();
+      }
+      if (action === 'sicbo-clear') {
+        if (!sicbo) return;
+        const result = sicbo.clearBets();
+        if (!result.ok) return toast(result.message);
+        sound('click');
+        return renderSicBo();
+      }
+      if (action === 'sicbo-roll') return rollSicBo();
+      if (action === 'sicbo-again') {
+        if (!sicbo) return startSicBo();
+        sicbo.start();
+        sicboRolling = false;
+        sound('click');
+        return renderSicBo();
       }
       if (action === 'threecard-start') return startThreeCard();
       if (action === 'tc-peek') {
@@ -14709,7 +15397,7 @@ html.desktop-app .app-shell {
     } else if (activeGame === 'pool') {
       headerBadgeText.textContent = '单机 AI 对战';
     } else if (activeGame === 'casino') {
-      headerBadgeText.textContent = '四张单机牌桌';
+      headerBadgeText.textContent = '五张单机牌桌';
     }
   }
 
@@ -14755,7 +15443,7 @@ html.desktop-app .app-shell {
       casino: {
         eyebrow: 'THE CARD ROOM',
         title: '牌桌',
-        subtitle: '麻将、斗地主、21 点、炸金花，用本机筹码开一桌。',
+        subtitle: '麻将、斗地主、21 点、炸金花、骰宝，用本机筹码开一桌。',
         documentTitle: '闲趣 · 牌桌'
       },
       reader: {

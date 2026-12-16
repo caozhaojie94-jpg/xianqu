@@ -20,6 +20,8 @@
   let tc = null;
   let ddz = null;
   let mj = null;
+  let sicbo = null;
+  let sicboRolling = false;
   let ddzSelected = new Set();
   let lastFocus = null;
 
@@ -55,6 +57,14 @@
       tone: 'gold',
       desc: '闷牌、看牌、跟注、加倍、比牌，最后亮牌。',
       note: '牌型：豹子 > 顺金 > 金花 > 拖拉机 > 对子 > 单张；特殊235只吃豹子。'
+    },
+    sicbo: {
+      title: '骰宝',
+      kicker: 'SIC BO · 三颗骰子',
+      icon: '骰',
+      tone: 'coral',
+      desc: '猜大小、押豹子，三颗骰子一把定输赢。',
+      note: '小 4–10、大 11–17 均 1 赔 1；豹子通吃大小；任意豹子 1 赔 24，指定豹子 1 赔 150。'
     }
   };
 
@@ -513,7 +523,7 @@
         <div class="casino-hero-copy">
           <span class="casino-kicker">THE CARD ROOM</span>
           <h2>牌桌</h2>
-          <p>四张桌子，一副牌，一点筹码。全部单机，随时开一局。</p>
+          <p>五张桌子，一副骰盅，一点筹码。全部单机，随时开一局。</p>
           <div class="casino-hero-tags"><span>单机 AI</span><span>筹码仅本机</span><span>无需联网</span></div>
         </div>
         <div class="chip-wallet">
@@ -557,6 +567,7 @@
     if (!root) return;
     if (activeGame === 'blackjack') renderBlackjack();
     else if (activeGame === 'threecard') renderThreeCard();
+    else if (activeGame === 'sicbo') renderSicBo();
     else if (activeGame === 'doudizhu') renderDdz();
     else if (activeGame === 'mahjong') renderMahjong();
   }
@@ -572,6 +583,8 @@
     tc = null;
     ddz = null;
     mj = null;
+    sicbo = null;
+    sicboRolling = false;
     renderGame();
     root.querySelector('[data-action="back"]')?.focus({ preventScroll: true });
   }
@@ -583,6 +596,8 @@
     tc = null;
     ddz = null;
     mj = null;
+    sicbo = null;
+    sicboRolling = false;
     ddzSelected = new Set();
     renderLobby();
     if (lastFocus && typeof lastFocus.focus === 'function') {
@@ -778,6 +793,148 @@
     sound('click');
     renderThreeCard();
     scheduleTcAi();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 骰宝                                                                */
+  /* ------------------------------------------------------------------ */
+
+  const SICBO_PIPS = {
+    1: [4],
+    2: [0, 8],
+    3: [0, 4, 8],
+    4: [0, 2, 6, 8],
+    5: [0, 2, 4, 6, 8],
+    6: [0, 2, 3, 5, 6, 8]
+  };
+
+  function sicboDieHtml(value, extraClass) {
+    if (!value) {
+      return `<span class="sb-die is-empty ${extraClass || ''}"><i>?</i></span>`;
+    }
+    const on = SICBO_PIPS[value] || [];
+    let cells = '';
+    for (let i = 0; i < 9; i += 1) {
+      cells += `<i class="${on.indexOf(i) >= 0 ? 'is-on' : ''}"></i>`;
+    }
+    return `<span class="sb-die ${extraClass || ''}" aria-label="${value}点">${cells}</span>`;
+  }
+
+  function renderSicBo() {
+    if (!sicbo) {
+      root.innerHTML = shell('骰宝', GAME_META.sicbo.kicker, startPanel('sicbo'));
+      updateChips();
+      return;
+    }
+    const state = sicbo.state();
+    const rolling = sicboRolling;
+    const phase = state.phase;
+    const canBet = phase === 'betting' && !rolling;
+    const dice = phase === 'over' ? state.dice : rolling ? [6, 3, 5] : [0, 0, 0];
+    const dieClass = rolling ? 'is-rolling' : '';
+    const area = (type, title, sub, odds, cls) => {
+      const amount = state.bets[type] || 0;
+      return `<button class="sb-area ${cls}" type="button" data-action="sicbo-place" data-bet="${type}" ${
+        canBet ? '' : 'disabled'
+      }>
+        <span class="sb-area-title">${title}</span>
+        <small>${sub}</small>
+        <em>${amount ? '已押 ' + money(amount) : odds}</em>
+      </button>`;
+    };
+    const triples = [1, 2, 3, 4, 5, 6]
+      .map((n) => {
+        const type = `triple${n}`;
+        const amount = state.bets[type] || 0;
+        return `<button class="sb-triple-cell ${amount ? 'is-bet' : ''}" type="button" data-action="sicbo-place" data-bet="${type}" ${
+          canBet ? '' : 'disabled'
+        }>
+          <b>${n}豹</b>
+          <small>${amount ? '已押 ' + money(amount) : '1赔150'}</small>
+        </button>`;
+      })
+      .join('');
+    const result = phase === 'over'
+      ? `<div class="sb-result ${state.result}">
+          <span>${state.triple ? '豹子通吃' : state.total >= 11 ? '大' : '小'} · 总点数 <b>${state.total}</b></span>
+          <strong>${state.net >= 0 ? '+' : '-'}${money(Math.abs(state.net))} 筹码</strong>
+        </div>`
+      : `<div class="sb-result is-waiting">
+          <span>${rolling ? '骰盅摇晃中…' : '选好下注区域，再摇骰子'}</span>
+          <strong>${state.stake ? '本局已下注 ' + money(state.stake) : '大小 1 赔 1 · 豹子 1 赔 24'}</strong>
+        </div>`;
+    const actions = phase === 'over'
+      ? `<button class="primary-button" type="button" data-action="sicbo-again">再来一局</button>
+         <button class="secondary-button" type="button" data-action="back">回牌桌</button>`
+      : `<button class="primary-button" type="button" data-action="sicbo-roll" ${
+          canBet && state.stake > 0 ? '' : 'disabled'
+        }>摇骰子</button>
+         <button class="secondary-button" type="button" data-action="sicbo-clear" ${
+           canBet && state.stake > 0 ? '' : 'disabled'
+         }>清空下注</button>`;
+    root.innerHTML = shell(
+      '骰宝',
+      GAME_META.sicbo.kicker,
+      `<section class="sb-table">
+        <div class="sb-felt">
+          <div class="sb-tray">
+            <div class="sb-dice">${dice.map((value) => sicboDieHtml(value, dieClass)).join('')}</div>
+            <div class="sb-tray-total">
+              <span>${phase === 'over' ? '开骰结果' : rolling ? '摇骰中' : '等待下注'}</span>
+              <b>${phase === 'over' ? state.total + ' 点' : rolling ? '…' : '3 颗骰子'}</b>
+              <small>${phase === 'over' ? state.triple ? '豹子 · 大小通吃' : state.total >= 11 ? '大 · 11–17' : '小 · 4–10' : '大 11–17 · 小 4–10'}</small>
+            </div>
+          </div>
+          <div class="sb-areas">
+            ${area('small', '小', '4–10 点 · 1赔1', '1赔1', 'is-small')}
+            ${area('big', '大', '11–17 点 · 1赔1', '1赔1', 'is-big')}
+            ${area('triple', '任意豹子', '三颗点数相同 · 1赔24', '1赔24', 'is-triple')}
+          </div>
+          <div class="sb-triples-head"><span>指定豹子</span><small>三颗都是指定点数 · 1赔150</small></div>
+          <div class="sb-triples">${triples}</div>
+          ${result}
+          <div class="sb-message">${escapeHtml(state.message)}</div>
+        </div>
+        <div class="casino-actionbar">
+          ${actions}
+          <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
+          <span class="casino-bet-note">本局下注 ${money(state.stake)} · 每注 ${money(state.bet)} · 余额 <b data-chip-balance>${money(
+            chips()
+          )}</b></span>
+        </div>
+        <p class="sb-note">骰宝规则：小 4–10，大 11–17，大小均 1 赔 1；开豹子时大小通吃；任意豹子 1 赔 24，指定豹子 1 赔 150。每点一次下注区域押 1 份当前注码，可同时押多个区域。</p>
+      </section>`
+    );
+    updateChips();
+  }
+
+  function startSicBo() {
+    sicbo = new Core.SicBoGame(wallet, { bet: currentBet });
+    sicbo.start();
+    sicboRolling = false;
+    sound('click');
+    renderSicBo();
+  }
+
+  function rollSicBo() {
+    if (!sicbo || sicboRolling) return;
+    if (sicbo.state().phase !== 'betting') return;
+    if (sicbo.state().stake <= 0) {
+      toast('先选大小或豹子下注');
+      sound('error');
+      return;
+    }
+    sicboRolling = true;
+    renderSicBo();
+    clearTimer();
+    timer = global.setTimeout(() => {
+      timer = null;
+      if (!sicbo) return;
+      const result = sicbo.roll();
+      sicboRolling = false;
+      sound(result.state.result === 'win' ? 'win' : 'lose');
+      renderSicBo();
+    }, 850);
   }
 
   /* ------------------------------------------------------------------ */
@@ -1086,7 +1243,18 @@
     const actionElement = event.target.closest('[data-action]');
     if (actionElement && root.contains(actionElement)) {
       const action = actionElement.getAttribute('data-action');
-      if (action === 'back') return backToLobby();
+      if (action === 'back') {
+        if (activeGame === 'sicbo' && sicbo) {
+          if (sicboRolling) {
+            toast('骰子还在摇，稍等一下');
+            return;
+          }
+          if (sicbo.state().phase === 'betting' && sicbo.state().stake > 0) {
+            sicbo.clearBets();
+          }
+        }
+        return backToLobby();
+      }
       if (action === 'daily') {
         const result = wallet.claimDaily();
         toast(result.ok ? `领取 ${result.amount} 筹码` : result.message);
@@ -1134,6 +1302,34 @@
       if (action === 'bj-again') {
         bj = null;
         return renderBlackjack();
+      }
+      if (action === 'sicbo-start') return startSicBo();
+      if (action === 'sicbo-place') {
+        if (!sicbo) return;
+        const type = actionElement.getAttribute('data-bet');
+        const result = sicbo.placeBet(type, sicbo.bet);
+        if (!result.ok) {
+          toast(result.message);
+          sound('error');
+          return;
+        }
+        sound('click');
+        return renderSicBo();
+      }
+      if (action === 'sicbo-clear') {
+        if (!sicbo) return;
+        const result = sicbo.clearBets();
+        if (!result.ok) return toast(result.message);
+        sound('click');
+        return renderSicBo();
+      }
+      if (action === 'sicbo-roll') return rollSicBo();
+      if (action === 'sicbo-again') {
+        if (!sicbo) return startSicBo();
+        sicbo.start();
+        sicboRolling = false;
+        sound('click');
+        return renderSicBo();
       }
       if (action === 'threecard-start') return startThreeCard();
       if (action === 'tc-peek') {
