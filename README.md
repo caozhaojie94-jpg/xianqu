@@ -2,7 +2,7 @@
 
 一个苹果风格的 Windows 桌面小合集：十一种游戏，加上一个本地 TXT 小说阅读器。单文件 `exe`，双击即开，不经过浏览器，不需要安装，也完全不需要联网。
 
-当前版本：**1.15.1**（保留每日/救济额度，仅通过提高牌局难度减少筹码收益）。
+当前版本：**1.16.0**（强化各游戏 AI 对手：五子棋大师、台球、炸金花、斗地主与麻将）。
 
 项目地址：<https://github.com/caozhaojie94-jpg/xianqu>
 
@@ -65,6 +65,16 @@
 - 2048 生成 4 的概率提高；扫雷各档增加地雷；台球 AI 提高瞄准精度；数字华容道新增 5×5；
 - 所有调整都不清空现有筹码等数据。
 
+### v1.16.0 对手强化
+
+- 五子棋大师难度搜索加深到 9 层、长考约 6.2 秒，VCF/VCT 更深；
+- 台球 AI 三档瞄准误差继续降低；
+- 炸金花 AI 对强牌更常加注、更常主动比牌，并增加少量诈唬；
+- 斗地主 AI 农民更懂得让队友领牌，只有能一手走完时才压队友；
+- 麻将 AI 改为按向听数和牌效率选择弃牌，不再随机乱打；
+- 21 点庄家此前已改为软 17 要牌，规则继续生效；
+- 现有筹码、称号、战绩和阅读数据都保留。
+
 ## 单机台球
 
 台球只占一个入口，进入后切换三种模式，全部是单机人机对战：
@@ -115,13 +125,13 @@
 ## 下载与运行
 
 1. 打开 [Releases](https://github.com/caozhaojie94-jpg/xianqu/releases/latest)；
-2. 下载 `Xianqu-Desktop-v1.15.1-Windows.zip` 并完整解压到一个文件夹；
+2. 下载 `Xianqu-Desktop-v1.16.0-Windows.zip` 并完整解压到一个文件夹；
 3. 双击 `闲趣.exe`。
 
 直接下载：
 
-- [Xianqu-Desktop-v1.15.1-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.15.1/Xianqu-Desktop-v1.15.1-Windows.zip)
-- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.15.1/Xianqu.exe)
+- [Xianqu-Desktop-v1.16.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.16.0/Xianqu-Desktop-v1.16.0-Windows.zip)
+- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.16.0/Xianqu.exe)
 
 压缩包内只有两个文件：
 
