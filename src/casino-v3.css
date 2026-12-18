@@ -10,6 +10,25 @@
   opacity: 0.86;
 }
 
+.bet-chip-allin {
+  color: #8a5b1d;
+  border-color: rgba(201, 151, 68, 0.42);
+  background: rgba(235, 184, 94, 0.13);
+}
+
+.bet-chip-allin.is-active {
+  color: #fff7e3;
+  background: #a87024;
+  box-shadow: 0 5px 12px -8px rgba(168, 112, 36, 0.8);
+}
+
+.bet-allin-note {
+  margin: 6px 0 0;
+  color: var(--text-3);
+  font-size: 9px;
+  line-height: 1.45;
+}
+
 .chip-wallet-debt,
 .chip-wallet-profit {
   color: rgba(255, 249, 236, 0.58);

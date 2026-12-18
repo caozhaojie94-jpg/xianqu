@@ -103,8 +103,8 @@
     gomoku: '五子棋 · 大师难度',
     mines: '扫雷 · 高级 16×16',
     pool: '台球 · 挑战难度',
-    puzzle: '数字华容道 · 5×5',
-    guess: '猜数字 · 8 次以内猜中'
+    puzzle: '数字华容道 · 6×6',
+    guess: '猜数字 · 9 次以内猜中'
   };
   const WIN_POINTS = {
     gomoku: { easy: 10, normal: 30, hard: 80, master: 140 },
@@ -234,7 +234,7 @@
       <div class="rank-list">${titleRows}</div>
       <div class="rank-section-label">高难度挑战 <small>不同玩法分别计数</small></div>
       <div class="rank-hard-grid">${hardRows}</div>
-      <p class="chip-modal-foot">胜利可获得挑战积分：五子棋/扫雷/台球的高难度、5×5 华容道、猜数字 8 次内猜中会记录为高难度挑战。积分和称号只保存在本机。</p>
+      <p class="chip-modal-foot">胜利可获得挑战积分：五子棋/扫雷/台球的高难度、6×6 华容道、猜数字 9 次内猜中会记录为高难度挑战。积分和称号只保存在本机。</p>
     </section>`;
   }
 
@@ -358,7 +358,7 @@
   /* ------------------------------------------------------------------ */
 
   let activeGame = 'guess';
-  let guessGame = new Core.GuessGame({ min: 1, max: 200 });
+  let guessGame = new Core.GuessGame({ min: 1, max: 300 });
   let bestScore = loadBest();
   let winRecord = loadWinRecord();
   let winTimer = null;
@@ -379,7 +379,7 @@
   let minesClockTimer = null;
 
   let puzzleGame = null;
-  let puzzleSize = [3, 4, 5].includes(Number(readStorage(STORAGE.puzzleSize, '5'))) ? Number(readStorage(STORAGE.puzzleSize, '5')) : 5;
+  let puzzleSize = [3, 4, 5, 6].includes(Number(readStorage(STORAGE.puzzleSize, '6'))) ? Number(readStorage(STORAGE.puzzleSize, '6')) : 6;
   let puzzleBest = readJsonStorage(STORAGE.puzzleBest, {});
   let puzzleStartedAt = null;
   let puzzleElapsed = 0;
@@ -655,7 +655,7 @@
       guess: {
         eyebrow: 'NUMBER GUESSING',
         title: '猜数字',
-        subtitle: '1 到 200 之间，藏着一个只属于本局的小秘密。',
+        subtitle: '1 到 300 之间，藏着一个只属于本局的小秘密。',
         documentTitle: '闲趣 · 猜数字'
       },
       gomoku: {
@@ -920,7 +920,7 @@
     const settings = options || {};
     window.clearTimeout(winTimer);
     winTimer = null;
-    guessGame = new Core.GuessGame({ min: 1, max: 200 });
+    guessGame = new Core.GuessGame({ min: 1, max: 300 });
     guessInput.disabled = false;
     guessButton.disabled = false;
     guessInput.value = '';
@@ -933,7 +933,7 @@
     updateRangeUI();
     updateGuessStats();
     renderHistory();
-    guessInput.setAttribute('aria-label', '输入 1 到 200 之间的数字');
+    guessInput.setAttribute('aria-label', '输入 1 到 300 之间的数字');
 
     if (settings.focus) {
       window.setTimeout(() => guessInput.focus({ preventScroll: true }), 60);
@@ -946,7 +946,7 @@
 
     const raw = guessInput.value.trim();
     if (!raw) {
-      showFeedback('error', '还没有输入', '先写下一个 1 到 200 之间的数字。');
+      showFeedback('error', '还没有输入', '先写下一个 1 到 300 之间的数字。');
       triggerFormError();
       Sound.error();
       guessInput.focus();
@@ -1004,7 +1004,7 @@
     const attempts = guessGame.attempts.length;
     const previousBest = bestScore;
     const isRecord = previousBest === null || attempts < previousBest;
-    recordWinProgress('guess', attempts <= 8 ? 40 : attempts <= 11 ? 20 : 10, attempts <= 8);
+    recordWinProgress('guess', attempts <= 9 ? 40 : attempts <= 12 ? 20 : 10, attempts <= 9);
 
     if (isRecord) {
       bestScore = attempts;
@@ -2227,7 +2227,7 @@
       puzzleBest[puzzleSize] = puzzleGame.moves;
       writeStorage(STORAGE.puzzleBest, JSON.stringify(puzzleBest));
     }
-    recordWinProgress('puzzle', puzzleSize === 5 ? 70 : puzzleSize === 4 ? 35 : 15, puzzleSize === 5);
+    recordWinProgress('puzzle', puzzleSize === 6 ? 90 : puzzleSize === 5 ? 70 : puzzleSize === 4 ? 35 : 15, puzzleSize === 6);
     Sound.win();
     renderPuzzle();
     updatePuzzleUI();
@@ -2266,7 +2266,7 @@
   }
 
   function changePuzzleSize(size) {
-    if (![3, 4, 5].includes(size) || size === puzzleSize) return;
+    if (![3, 4, 5, 6].includes(size) || size === puzzleSize) return;
     puzzleSize = size;
     writeStorage(STORAGE.puzzleSize, String(size));
     puzzleGame = new Core.SlidingPuzzle({ size });
@@ -4005,7 +4005,7 @@
     guess: [
       {
         title: '生成一个秘密数字',
-        text: '每局开始时，程序会在 1 到 200 之间随机选一个整数，不会联网，也不会偷偷换答案。'
+        text: '每局开始时，程序会在 1 到 300 之间随机选一个整数，不会联网，也不会偷偷换答案。'
       },
       {
         title: '输入并提交猜测',
@@ -4027,11 +4027,11 @@
       },
       {
         title: '五子连珠获胜',
-        text: '横、竖或斜线任意方向，先连成五个同色棋子的一方获胜。'
+        text: '15×15 棋盘，横、竖或斜线任意方向先连成五个或以上同色棋子获胜。采用自由规则：无禁手、无提子；棋盘下满且无人连五则和棋。'
       },
       {
         title: '选择你的对手',
-        text: '「轻松」会保留更多变化，「标准」攻守平衡，「挑战」会进行多层搜索，主动制造双三、冲四并封堵你的成五路线。'
+        text: '「轻松」「标准」「挑战」「大师」四档。大师约 7 秒长考，搜索深度最高 10 层，主动做杀并封堵你的成五路线。'
       },
       {
         title: '悔棋与复盘',
@@ -4139,11 +4139,11 @@
       },
       {
         title: '炸金花',
-        text: '每人三张牌。可以先闷牌不看，闷跟只付明牌的一半；也可以看牌后跟注、加倍、比牌或弃牌。牌型从大到小为豹子、顺金、金花、拖拉机、对子、单张；特殊235只吃豹子。赢家收益会扣 10% 台费。'
+        text: '每人三张牌。可以先闷牌不看，闷跟只付明牌的一半；也可以看牌后跟注、加倍、比牌或弃牌。牌型从大到小为豹子、顺金、金花、拖拉机、对子、单张；特殊235只吃豹子。'
       },
       {
         title: '斗地主 / 麻将',
-        text: '斗地主支持 1/2/3 分抢地主、春天、炸弹翻倍与完整牌型；麻将采用休闲推倒胡，可吃、碰、杠、胡，并带基础番型。两个玩法的赢家收益同样扣 10% 台费。'
+        text: '斗地主支持 1/2/3 分抢地主、春天、炸弹翻倍与完整牌型；麻将采用休闲推倒胡，可吃、碰、杠、胡，并带基础番型。AI 农民会配合让牌，麻将 AI 按向听数选择弃牌。'
       },
       {
         title: '骰宝',

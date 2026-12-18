@@ -718,10 +718,8 @@
       this.current = winner.index;
       this.result = winner.player.human ? 'win' : 'lose';
       if (winner.player.human) {
-        const rake = Math.floor(Math.max(0, this.pot - this.humanPaid) * 0.1);
-        const payout = this.pot - rake;
-        this.wallet.credit(payout, '炸金花赔付（已扣10%台费）');
-        this.message = `你的${winner.player.hand.name}最大，赢下 ${payout} 筹码${rake ? `（已扣 ${rake} 台费）` : ''}`;
+        this.wallet.credit(this.pot);
+        this.message = `你的${winner.player.hand.name}最大，赢下 ${this.pot} 筹码`;
       } else if (this.players[0].folded) {
         this.message = `你已弃牌，${winner.player.name}的${winner.player.hand.name}赢下底池`;
       } else {
@@ -741,14 +739,14 @@
       const high = hand.values[0];
       if (this.canCompare()) {
         const compareChance =
-          hand.category >= 4 ? 0.62 : hand.category >= 2 ? 0.45 : hand.category >= 1 ? 0.32 : 0.12;
+          hand.category >= 4 ? 0.72 : hand.category >= 2 ? 0.55 : hand.category >= 1 ? 0.4 : 0.18;
         if (this.random() < compareChance) return this.compareWith(index, target.index);
       }
       if (
         hand.category >= 4 ||
-        (hand.category === 3 && this.random() < 0.8) ||
-        (hand.category === 2 && this.random() < 0.5) ||
-        (hand.category === 1 && this.random() < 0.35)
+        (hand.category === 3 && this.random() < 0.9) ||
+        (hand.category === 2 && this.random() < 0.65) ||
+        (hand.category === 1 && this.random() < 0.45)
       ) {
         return this.raise(index);
       }
@@ -1348,10 +1346,8 @@
       const playerSideWon = this.landlord === 0 ? landlordWon : !landlordWon;
       const winAmount = this.stake * this.multiplier;
       if (playerSideWon) {
-        const rake = Math.floor(winAmount * 0.1);
-        const netWin = winAmount - rake;
-        this.wallet.credit(this.stake + netWin, '斗地主赔付（已扣10%台费）');
-        this.message = `${this.landlord === 0 ? '地主' : '农民'}获胜${spring} · ${this.multiplier} 倍，你赢下 ${netWin} 筹码${rake ? `（已扣 ${rake} 台费）` : ''}`;
+        this.wallet.credit(this.stake + winAmount);
+        this.message = `${this.landlord === 0 ? '地主' : '农民'}获胜${spring} · ${this.multiplier} 倍，你赢下 ${winAmount} 筹码`;
       } else {
         this.message = `${this.landlord === 0 ? '农民' : '地主'}获胜${spring} · ${this.multiplier} 倍，这局输了`;
       }
@@ -1992,11 +1988,9 @@
         label: info.label
       };
       if (index === 0) {
-        const grossWin = this.stake * info.fan;
-        const rake = Math.floor(grossWin * 0.1);
-        const winAmount = grossWin - rake;
-        this.wallet.credit(this.stake + winAmount, '麻将赔付（已扣10%台费）');
-        this.message = `${method} · ${info.label} ${info.fan} 番，你胡了，赢下 ${winAmount} 筹码${rake ? `（已扣 ${rake} 台费）` : ''}`;
+        const winAmount = this.stake * info.fan;
+        this.wallet.credit(this.stake + winAmount);
+        this.message = `${method} · ${info.label} ${info.fan} 番，你胡了，赢下 ${winAmount} 筹码`;
       } else {
         this.message = `${this.players[index]}${method}胡了（${info.label} ${info.fan} 番），这局输了`;
       }

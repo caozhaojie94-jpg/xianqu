@@ -17,7 +17,7 @@
     constructor(options) {
       const opts = options || {};
       this.min = Number.isInteger(opts.min) ? opts.min : 1;
-      this.max = Number.isInteger(opts.max) ? opts.max : 200;
+      this.max = Number.isInteger(opts.max) ? opts.max : 300;
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.reset();
     }
@@ -739,10 +739,10 @@
     if (blockOpenFour) return { row: blockOpenFour.row, col: blockOpenFour.col };
 
     // 先找连续冲四的强制胜；这是普通 5 层搜索最容易漏掉的棋。
-    const vcf = vcfSearch(board, player, master ? 13 : 10, Date.now() + (master ? 1200 : 800));
+    const vcf = vcfSearch(board, player, master ? 14 : 10, Date.now() + (master ? 1400 : 800));
     if (vcf) return vcf;
 
-    const vct = vctSearch(board, player, master ? 8 : 6, Date.now() + (master ? 1000 : 650));
+    const vct = vctSearch(board, player, master ? 9 : 6, Date.now() + (master ? 1200 : 650));
     if (vct) return vct;
 
     const opponentThreats = scanThreats(board, opponent);
@@ -782,9 +782,9 @@
 
     // 从浅到深迭代；超时则保留上一层已经算出的最佳落点。
     let best = ranked[0];
-    const deadline = Date.now() + (master ? 6200 : 2800);
+    const deadline = Date.now() + (master ? 7200 : 2800);
     const table = new Map();
-    const maxDepth = master ? 9 : 7;
+    const maxDepth = master ? 10 : 7;
     for (let depth = 2; depth <= maxDepth; depth += 1) {
       try {
         const result = gomokuSearchRoot(board, player, depth, deadline, table);
@@ -873,7 +873,7 @@
       const empty = this.emptyCells();
       if (empty.length === 0) return null;
       const cell = empty[Math.floor(this.random() * empty.length)];
-      const value = this.random() < 0.8 ? 2 : 4;
+      const value = this.random() < 0.75 ? 2 : 4;
       this.board[cell[0]][cell[1]] = value;
       return { row: cell[0], col: cell[1], value: value };
     }
@@ -1006,9 +1006,9 @@
   /* ------------------------------------------------------------------ */
 
   const MINE_LEVELS = {
-    easy: { rows: 9, cols: 9, mines: 12, label: '轻松' },
-    normal: { rows: 12, cols: 12, mines: 28, label: '标准' },
-    hard: { rows: 16, cols: 16, mines: 50, label: '挑战' }
+    easy: { rows: 9, cols: 9, mines: 14, label: '轻松' },
+    normal: { rows: 12, cols: 12, mines: 32, label: '标准' },
+    hard: { rows: 16, cols: 16, mines: 56, label: '挑战' }
   };
 
   class Minesweeper {
@@ -2370,10 +2370,10 @@
       }
       const best = this.bestPotShot(targets);
       const error = {
-        easy: 0.03,
-        normal: 0.008,
-        hard: 0.0015
-      }[this.difficulty] || 0.008;
+        easy: 0.02,
+        normal: 0.004,
+        hard: 0.0008
+      }[this.difficulty] || 0.004;
       if (best) {
         const angle = best.angle + (this.random() * 2 - 1) * error;
         const power = clamp(best.power + (this.random() * 2 - 1) * 8, 24, 88);
