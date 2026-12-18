@@ -2,7 +2,7 @@
 
 一个苹果风格的 Windows 桌面小合集：十一种游戏，加上一个本地 TXT 小说阅读器。单文件 `exe`，双击即开，不经过浏览器，不需要安装，也完全不需要联网。
 
-当前版本：**1.17.0**（更多下注筹码与梭哈；取消台费；继续加强 AI 与规则严谨性）。
+当前版本：**1.17.1**（精简界面文案，保留玩法与规则说明）。
 
 项目地址：<https://github.com/caozhaojie94-jpg/xianqu>
 
@@ -134,13 +134,13 @@
 ## 下载与运行
 
 1. 打开 [Releases](https://github.com/caozhaojie94-jpg/xianqu/releases/latest)；
-2. 下载 `Xianqu-Desktop-v1.17.0-Windows.zip` 并完整解压到一个文件夹；
+2. 下载 `Xianqu-Desktop-v1.17.1-Windows.zip` 并完整解压到一个文件夹；
 3. 双击 `闲趣.exe`。
 
 直接下载：
 
-- [Xianqu-Desktop-v1.17.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.17.0/Xianqu-Desktop-v1.17.0-Windows.zip)
-- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.17.0/Xianqu.exe)
+- [Xianqu-Desktop-v1.17.1-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.17.1/Xianqu-Desktop-v1.17.1-Windows.zip)
+- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.17.1/Xianqu.exe)
 
 压缩包内只有两个文件：
 

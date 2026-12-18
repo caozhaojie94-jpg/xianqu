@@ -32,40 +32,40 @@
       kicker: 'MAHJONG · 推倒胡',
       icon: '東',
       tone: 'jade',
-      desc: '四人单机推倒胡，可吃、碰、杠、胡。',
-      note: '休闲规则：可吃、碰、杠、胡，带基础番型。'
+      desc: '四人推倒胡，可吃、碰、杠、胡。',
+      note: '休闲推倒胡，带基础番型。'
     },
     doudizhu: {
       title: '斗地主',
       kicker: 'DOU DIZHU · 三人局',
       icon: '斗',
       tone: 'coral',
-      desc: '叫分抢地主、出牌、管牌，和两个 AI 打完一副。',
-      note: '支持飞机、四带二、炸弹、王炸与春天；AI 农民会配合让牌。'
+      desc: '叫分抢地主，和两个 AI 打完一副。',
+      note: 'AI 农民会配合让牌。'
     },
     blackjack: {
       title: '21 点',
       kicker: 'BLACKJACK · 21',
       icon: '21',
       tone: 'ink',
-      desc: '要牌、停牌、加倍，和庄家比谁更接近 21。',
-      note: '庄家软 17 点要牌；黑杰克按 6:5 赔付；仅首两张 9–11 点可加倍。'
+      desc: '要牌、停牌、加倍，和庄家比接近 21。',
+      note: '软 17 要牌；黑杰克 6:5；9–11 可加倍。'
     },
     threecard: {
       title: '炸金花',
       kicker: 'ZHA JIN HUA · 三张牌',
       icon: '炸',
       tone: 'gold',
-      desc: '闷牌、看牌、跟注、加倍、比牌，最后亮牌。',
-      note: '特殊235只吃豹子；AI 更积极加注和比牌。'
+      desc: '闷牌、看牌、下注、比牌。',
+      note: '特殊235只吃豹子。'
     },
     sicbo: {
       title: '骰宝',
       kicker: 'SIC BO · 三颗骰子',
       icon: '骰',
       tone: 'coral',
-      desc: '猜大小、押豹子，三颗骰子一把定输赢。',
-      note: '小 4–10、大 11–17 均 1 赔 1；豹子通吃大小；任意豹子 1 赔 18，指定豹子 1 赔 100。'
+      desc: '猜大小、押豹子。',
+      note: '任意豹子 1赔18；指定豹子 1赔100。'
     }
   };
 
@@ -261,7 +261,7 @@
           <button class="primary-button" type="button" data-chip-action="borrow">借入</button>
         </div>
         <div class="chip-loan-preview" id="chipLoanPreview">${loanPreview(10000)}</div>
-        <p class="chip-modal-note">每次借款单独记账，不自动扣款；可随时还款。借款没有总额上限。</p>
+        <p class="chip-modal-note">借款无上限；每次单独记账。</p>
       </div>`;
     } else if (activeTab === 'repay') {
       body = `<div class="chip-modal-body">
@@ -317,7 +317,7 @@
       ${summary}
       ${tabs}
       ${body}
-      <p class="chip-modal-foot">所有筹码、借贷和流水只在本机；不涉及现金、充值、提现或真实债务。</p>
+      <p class="chip-modal-foot">仅本机虚拟数据。</p>
     </section>`;
   }
 
@@ -469,7 +469,7 @@
         allInBet && chips() > 0 && currentBet === chips() ? 'is-active' : ''
       }" type="button" data-action="bet-allin" ${chips() <= 0 ? 'disabled' : ''}>梭哈</button>
     </div>
-    <p class="bet-allin-note">更多注码可选；按「梭哈」会把当前全部筹码作为本局底注。</p>`;
+    <p class="bet-allin-note">更多注码可选；梭哈 = 全部筹码。</p>`;
   }
 
   function startPanel(gameKey, extraNote, extraHtml) {
@@ -480,7 +480,6 @@
         <span class="casino-kicker">${meta.kicker}</span>
         <h3>${meta.title}</h3>
         <p>${meta.desc}</p>
-        <p class="casino-start-note">${extraNote || meta.note}</p>
         ${extraHtml || ''}
       </div>
       <div class="casino-start-actions">
@@ -489,7 +488,7 @@
         <button class="primary-button casino-start-button" type="button" data-action="${gameKey}-start" ${
           chips() < currentBet ? 'disabled' : ''
         }>开始牌局</button>
-        <p class="casino-start-hint">${chips() < currentBet ? '筹码不足，先回牌桌领补给。' : '输赢只影响本机筹码，不涉及现金。'}</p>
+        <p class="casino-start-hint">${chips() < currentBet ? '筹码不足，先回牌桌领补给。' : '仅本机筹码，不涉及现金。'}</p>
       </div>
     </section>`;
   }
@@ -530,7 +529,7 @@
         <div class="casino-hero-copy">
           <span class="casino-kicker">THE CARD ROOM</span>
           <h2>牌桌</h2>
-          <p>五张桌子，一副骰盅，一点筹码。全部单机，随时开一局。</p>
+          <p>五张桌子，随时开一局。</p>
           <div class="casino-hero-tags"><span>单机 AI</span><span>筹码仅本机</span><span>无需联网</span></div>
         </div>
         <div class="chip-wallet">
@@ -557,7 +556,7 @@
               wallet.rescueAvailable() ? '' : 'hidden'
             }>救济 1,000</button>
           </div>
-          <small>九出十三归 · 可无限借款 · 纯虚拟筹码。</small>
+          <small>九出十三归 · 纯虚拟筹码</small>
         </div>
       </section>
       <div class="casino-section-head">
@@ -565,7 +564,7 @@
         <span class="casino-fair-note">单机 · 不涉及现金</span>
       </div>
       <div class="casino-grid">${cards}</div>
-      <p class="casino-footnote">所有筹码、输赢、借贷和流水只保存在本机。没有充值、提现或联网排行；每日可领 2,000，余额低于 500 时还可领 1,000 救济。虚拟借款按「九出十三归」记账，不涉及任何真实借贷。</p>
+      <p class="casino-footnote">筹码仅本机娱乐。每日 2,000 · 救济 1,000。</p>
     </div>`;
     updateChips();
   }
@@ -910,7 +909,7 @@
             chips()
           )}</b></span>
         </div>
-        <p class="sb-note">骰宝规则：小 4–10，大 11–17，大小均 1 赔 1；开豹子时大小通吃；任意豹子 1 赔 18，指定豹子 1 赔 100。每点一次下注区域押 1 份当前注码，可同时押多个区域。</p>
+        <p class="sb-note">小 4–10 · 大 11–17 · 任意豹子 18 倍 · 指定豹子 100 倍</p>
       </section>`
     );
     updateChips();
@@ -1211,7 +1210,7 @@
           <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
           <span class="casino-bet-note">底注 ${state.stake} · 余额 <b data-chip-balance>${money(chips())}</b></span>
         </div>
-        <p class="mj-note">休闲推倒胡：可吃、碰、杠、胡；带基础番型，不计完整番表。</p>
+        <p class="mj-note">休闲推倒胡 · 可吃、碰、杠、胡</p>
       </section>`
     );
     updateChips();

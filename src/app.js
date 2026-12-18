@@ -234,7 +234,7 @@
       <div class="rank-list">${titleRows}</div>
       <div class="rank-section-label">高难度挑战 <small>不同玩法分别计数</small></div>
       <div class="rank-hard-grid">${hardRows}</div>
-      <p class="chip-modal-foot">胜利可获得挑战积分：五子棋/扫雷/台球的高难度、6×6 华容道、猜数字 9 次内猜中会记录为高难度挑战。积分和称号只保存在本机。</p>
+      <p class="chip-modal-foot">高难度挑战：五子棋大师、扫雷高级、台球挑战、6×6 华容道、猜数字 9 次内。</p>
     </section>`;
   }
 
@@ -691,7 +691,7 @@
       casino: {
         eyebrow: 'THE CARD ROOM',
         title: '牌桌',
-        subtitle: '麻将、斗地主、21 点、炸金花、骰宝，用本机筹码开一桌。',
+        subtitle: '麻将 · 斗地主 · 炸金花 · 骰宝',
         documentTitle: '闲趣 · 牌桌'
       },
       reader: {
