@@ -16,6 +16,8 @@ let output = read('index.html')
   .replace('<script src="core.js"></script>', () => `<script>\n${read('core.js')}\n  </script>`)
   .replace('<script src="casino-core.js"></script>', () => `<script>\n${read('casino-core.js')}\n  </script>`)
   .replace('<script src="casino-app.js"></script>', () => `<script>\n${read('casino-app.js')}\n  </script>`)
+  .replace('<script src="vendor/three.min.js"></script>', () => `<script>\n${read('vendor/three.min.js')}\n  </script>`)
+  .replace('<script src="pool3d.js"></script>', () => `<script>\n${read('pool3d.js')}\n  </script>`)
   .replace('<script src="app.js"></script>', () => `<script>\n${read('app.js')}\n  </script>`);
 
 output = output.replace(

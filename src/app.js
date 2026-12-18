@@ -594,6 +594,13 @@
   const poolShootButton = $('#poolShoot');
   const poolHint = $('#poolHint');
   const poolCtx = poolCanvas.getContext('2d');
+  const pool3dCanvas = $('#pool3dCanvas');
+  const poolGuideCanvas = $('#poolGuideCanvas');
+  let pool3d = null;
+  let poolGuideCtx = null;
+  let poolViewWidth = 1000;
+  let poolViewHeight = 520;
+  let poolViewDpr = 1;
 
   const ctx = boardCanvas.getContext('2d');
 
@@ -2976,6 +2983,21 @@
     }
   }
 
+  function initPool3D() {
+    if (pool3d) return;
+    if (!window.LeisurePool3D || !window.THREE) return;
+    try {
+      pool3d = window.LeisurePool3D.create(pool3dCanvas, poolGuideCanvas);
+      if (!pool3d) return;
+      poolGuideCtx = poolGuideCanvas.getContext('2d');
+      poolTableWrap.classList.add('is-3d');
+    } catch (error) {
+      pool3d = null;
+      poolGuideCtx = null;
+      poolTableWrap.classList.remove('is-3d');
+    }
+  }
+
   function initializePool() {
     poolCanvas.width = 2000;
     poolCanvas.height = 1040;
@@ -2984,6 +3006,7 @@
       difficulty: poolDifficultyValue,
       random: Math.random
     });
+    initPool3D();
     poolAimAngle = poolDefaultAngle();
     if (window.ResizeObserver) {
       poolResizeObserver = new ResizeObserver(() => {
@@ -3004,6 +3027,15 @@
     const height = Math.max(166, Math.floor(520 * scale));
     poolCanvas.style.width = `${width}px`;
     poolCanvas.style.height = `${height}px`;
+    poolViewWidth = width;
+    poolViewHeight = height;
+    poolViewDpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (pool3d && poolGuideCtx) {
+      pool3d.resize(width, height, poolViewDpr);
+      poolGuideCanvas.width = Math.round(width * poolViewDpr);
+      poolGuideCanvas.height = Math.round(height * poolViewDpr);
+      poolGuideCtx.setTransform(poolViewDpr, 0, 0, poolViewDpr, 0, 0);
+    }
     poolCtx.setTransform(2, 0, 0, 2, 0, 0);
     drawPool();
   }
@@ -3846,10 +3878,176 @@
       poolCtx.stroke();
       poolCtx.restore();
     }
+
+    if (pool3d) drawPoolScene(state);
+  }
+
+  function drawPoolScene(state) {
+    const pointerInside = state.phase === 'ball-in-hand' && state.turn === 'human' && poolPointer.inside;
+    const ghost = pointerInside
+      ? {
+          inside: true,
+          x: poolPointer.x,
+          y: poolPointer.y,
+          valid: poolGame.canPlaceCueBall(poolPointer.x, poolPointer.y)
+        }
+      : null;
+    pool3d.update(state, {
+      ballRadius: poolGame.ballRadius,
+      ghost: ghost
+    });
+    pool3d.render();
+    drawPoolGuides(state);
+  }
+
+  function drawPoolGuides(state) {
+    if (!pool3d || !poolGuideCtx || !poolGuideCanvas) return;
+    const ctx = poolGuideCtx;
+    const width = poolViewWidth;
+    const height = poolViewHeight;
+    const dpr = poolViewDpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    const r = poolGame.ballRadius;
+    const project = (x, y, elevation) => pool3d.project(x, y, elevation == null ? r : elevation);
+    const screenRadius = (x, y) => {
+      const center = project(x, y, r);
+      const edge = project(x + r, y, r);
+      return Math.hypot(edge.x - center.x, edge.y - center.y);
+    };
+    const scale = width / 1000;
+    const line = (a, b, color, lineWidth, dash) => {
+      ctx.save();
+      ctx.beginPath();
+      if (dash) ctx.setLineDash(dash);
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth * scale;
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    if (state.turn === 'human' && state.phase === 'aiming') {
+      const targets = poolGame.legalTargets();
+      ctx.save();
+      ctx.setLineDash([3 * scale, 4 * scale]);
+      ctx.lineWidth = 1.4 * scale;
+      ctx.strokeStyle = 'rgba(255,218,130,0.7)';
+      targets.forEach((ball) => {
+        const center = project(ball.x, ball.y, r);
+        const radius = screenRadius(ball.x, ball.y);
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, radius + 3.5 * scale, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    if (state.phase === 'aiming') {
+      const cue = state.balls.find((ball) => ball.id === 0 && ball.active);
+      if (!cue) return;
+      const human = state.turn === 'human';
+      if (human || poolAiPreview) {
+        const end = poolRayEnd(cue.x, cue.y, poolAimAngle);
+        const hit = poolAimHit(cue.x, cue.y, poolAimAngle);
+        const target = hit || end;
+        const cuePoint = project(cue.x, cue.y, r * 0.92);
+        const targetPoint = project(target.x, target.y, r * 0.92);
+        line(cuePoint, targetPoint, human ? 'rgba(255,255,255,0.48)' : 'rgba(255,203,122,0.6)', 1.1, [5 * scale, 7 * scale]);
+        if (hit) {
+          const hp = project(hit.x, hit.y, r);
+          const radius = screenRadius(hit.x, hit.y);
+          ctx.beginPath();
+          ctx.arc(hp.x, hp.y, radius, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255,255,255,0.14)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.36)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+
+        const power = Number(poolPower.value) || 55;
+        const back = r + 24 + power * 0.38;
+        const dirX = Math.cos(poolAimAngle);
+        const dirY = Math.sin(poolAimAngle);
+        const tipX = cue.x - dirX * back;
+        const tipY = cue.y - dirY * back;
+        const buttX = cue.x - dirX * (back + 188);
+        const buttY = cue.y - dirY * (back + 188);
+        const jointX = tipX + (buttX - tipX) * 0.62;
+        const jointY = tipY + (buttY - tipY) * 0.62;
+        const tip = project(tipX, tipY, r * 0.9);
+        const joint = project(jointX, jointY, r * 0.9);
+        const butt = project(buttX, buttY, r * 0.9);
+        ctx.save();
+        ctx.lineCap = 'round';
+        line({ x: butt.x + 3, y: butt.y + 4 }, { x: joint.x + 3, y: joint.y + 4 }, 'rgba(0,0,0,0.28)', 8, null);
+        line(butt, joint, '#3a2112', 7.2, null);
+        const gradient = ctx.createLinearGradient(tip.x, tip.y, joint.x, joint.y);
+        gradient.addColorStop(0, '#f0d7aa');
+        gradient.addColorStop(0.55, '#d2a675');
+        gradient.addColorStop(1, '#9b6b42');
+        ctx.strokeStyle = gradient;
+        ctx.lineWidth = 4.8 * scale;
+        ctx.beginPath();
+        ctx.moveTo(tip.x, tip.y);
+        ctx.lineTo(joint.x, joint.y);
+        ctx.stroke();
+        line(tip, joint, 'rgba(255,246,224,0.42)', 1, null);
+        line(tip, project(cue.x - dirX * (back - 6), cue.y - dirY * (back - 6), r * 0.9), '#d9d1bd', 3.4, null);
+        line(joint, butt, 'rgba(255,255,255,0.13)', 1, null);
+        ctx.restore();
+
+        if (poolCharging) {
+          const cp = project(cue.x, cue.y, r);
+          const radius = screenRadius(cue.x, cue.y) + 13 * scale;
+          const start = -Math.PI / 2;
+          const end = start + Math.PI * 2 * (poolChargePower / 100);
+          ctx.save();
+          ctx.lineWidth = 4;
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = 'rgba(8,22,17,0.35)';
+          ctx.beginPath();
+          ctx.arc(cp.x, cp.y, radius, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffca62';
+          ctx.beginPath();
+          ctx.arc(cp.x, cp.y, radius, start, end);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(255,240,205,0.96)';
+          ctx.font = '600 10px "SF Pro Display", -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.fillText(`${Math.round(poolChargePower)}%`, cp.x, cp.y + radius + 6);
+          ctx.restore();
+        }
+      }
+    }
+
+    if (state.phase === 'ball-in-hand' && state.turn === 'human' && poolPointer.inside) {
+      const valid = poolGame.canPlaceCueBall(poolPointer.x, poolPointer.y);
+      const center = project(poolPointer.x, poolPointer.y, r);
+      const radius = screenRadius(poolPointer.x, poolPointer.y);
+      ctx.save();
+      ctx.globalAlpha = 0.75;
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = valid ? 'rgba(245,242,233,0.78)' : 'rgba(240,120,110,0.7)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = valid ? 'rgba(255,255,255,0.8)' : 'rgba(255,150,140,0.9)';
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function pointerToPool(event) {
     const rect = poolCanvas.getBoundingClientRect();
+    if (pool3d) {
+      const mapped = pool3d.screenToWorld(event.clientX, event.clientY);
+      if (mapped) return { x: mapped.x, y: mapped.y, inside: true };
+    }
     return {
       x: ((event.clientX - rect.left) / rect.width) * 1000,
       y: ((event.clientY - rect.top) / rect.height) * 520,
