@@ -13,6 +13,7 @@
   let root = null;
   let activeGame = null;
   let currentBet = 500;
+  let allInBet = false;
   let timer = null;
   let chipModal = null;
 
@@ -40,7 +41,7 @@
       icon: '斗',
       tone: 'coral',
       desc: '叫分抢地主、出牌、管牌，和两个 AI 打完一副。',
-      note: '支持飞机、四带二、炸弹、王炸与春天；赢家收益扣 10% 台费。'
+      note: '支持飞机、四带二、炸弹、王炸与春天；AI 农民会配合让牌。'
     },
     blackjack: {
       title: '21 点',
@@ -56,7 +57,7 @@
       icon: '炸',
       tone: 'gold',
       desc: '闷牌、看牌、跟注、加倍、比牌，最后亮牌。',
-      note: '特殊235只吃豹子；赢家收益扣 10% 台费。'
+      note: '特殊235只吃豹子；AI 更积极加注和比牌。'
     },
     sicbo: {
       title: '骰宝',
@@ -454,15 +455,21 @@
 
   function betButtons(actionPrefix) {
     return `<div class="bet-options" role="group" aria-label="底注">
-      ${[100, 500, 1000, 5000]
+      ${[50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]
         .map(
           (value) =>
-            `<button class="bet-chip ${value === currentBet ? 'is-active' : ''}" type="button" data-bet="${value}" ${
+            `<button class="bet-chip ${
+              !allInBet && value === currentBet ? 'is-active' : ''
+            }" type="button" data-bet="${value}" ${
               chips() < value ? 'disabled' : ''
             }>${value}</button>`
         )
         .join('')}
-    </div>`;
+      <button class="bet-chip bet-chip-allin ${
+        allInBet && chips() > 0 && currentBet === chips() ? 'is-active' : ''
+      }" type="button" data-action="bet-allin" ${chips() <= 0 ? 'disabled' : ''}>梭哈</button>
+    </div>
+    <p class="bet-allin-note">更多注码可选；按「梭哈」会把当前全部筹码作为本局底注。</p>`;
   }
 
   function startPanel(gameKey, extraNote, extraHtml) {
@@ -578,6 +585,7 @@
     activeGame = key;
     lastFocus = document.activeElement;
     currentBet = 500;
+    allInBet = false;
     ddzSelected = new Set();
     bj = null;
     tc = null;
@@ -1243,6 +1251,17 @@
     const actionElement = event.target.closest('[data-action]');
     if (actionElement && root.contains(actionElement)) {
       const action = actionElement.getAttribute('data-action');
+      if (action === 'bet-allin') {
+        if (chips() <= 0) {
+          toast('没有可用筹码，无法梭哈');
+          return sound('error');
+        }
+        currentBet = chips();
+        allInBet = true;
+        sound('click');
+        renderGame();
+        return;
+      }
       if (action === 'back') {
         if (activeGame === 'sicbo' && sicbo) {
           if (sicboRolling) {
@@ -1471,6 +1490,7 @@
       const value = Number(betElement.dataset.bet);
       if (Number.isFinite(value)) {
         currentBet = value;
+        allInBet = false;
         sound('click');
         renderGame();
       }
