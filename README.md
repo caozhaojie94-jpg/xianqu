@@ -2,7 +2,7 @@
 
 一个苹果风格的 Windows 桌面小合集：十一种游戏，加上一个本地 TXT 小说阅读器。单文件 `exe`，双击即开，不经过浏览器，不需要安装，也完全不需要联网。
 
-当前版本：**1.17.1**（精简界面文案，保留玩法与规则说明）。
+当前版本：**1.18.0**（台球升级为 WebGL 3D 球桌，保留原有物理与 AI）。
 
 项目地址：<https://github.com/caozhaojie94-jpg/xianqu>
 
@@ -74,6 +74,13 @@
 - 台球、炸金花 AI 继续加强；
 - 猜数字 1–300（称号 9 次内）；2048 生成 4 概率 25%；扫雷 14/32/56；华容道新增 6×6；斗地主/麻将保留强 AI。
 
+### v1.18.0 台球 3D 渲染
+
+- 台球桌改为 WebGL 3D 透视渲染：木质桌框、立体库边、真实布纹、球体高光与阴影；
+- 原有击球物理、瞄准、力度、犯规和 AI 逻辑保留；
+- 使用 Three.js r160（MIT）离线内联，不联网；WebGL 不可用时自动回退到原 2D 球桌；许可文件见 `src/vendor/THREE-LICENSE.txt`；
+- 现有筹码、称号、战绩和阅读数据全部保留。
+
 ### v1.16.0 对手强化
 
 - 五子棋大师难度搜索加深到 9 层、长考约 6.2 秒，VCF/VCT 更深；
@@ -134,13 +141,13 @@
 ## 下载与运行
 
 1. 打开 [Releases](https://github.com/caozhaojie94-jpg/xianqu/releases/latest)；
-2. 下载 `Xianqu-Desktop-v1.17.1-Windows.zip` 并完整解压到一个文件夹；
+2. 下载 `Xianqu-Desktop-v1.18.0-Windows.zip` 并完整解压到一个文件夹；
 3. 双击 `闲趣.exe`。
 
 直接下载：
 
-- [Xianqu-Desktop-v1.17.1-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.17.1/Xianqu-Desktop-v1.17.1-Windows.zip)
-- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.17.1/Xianqu.exe)
+- [Xianqu-Desktop-v1.18.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.18.0/Xianqu-Desktop-v1.18.0-Windows.zip)
+- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.18.0/Xianqu.exe)
 
 压缩包内只有两个文件：
 

@@ -15,7 +15,7 @@
     // v1.13.0 起保留已有筹码、负债、流水、战绩和阅读数据；不再清空。
     (function () {
       try {
-        window.localStorage.setItem('xianqu.data.version', '1.17.1');
+        window.localStorage.setItem('xianqu.data.version', '1.18.0');
       } catch (error) {
         /* 隐私模式或本地文件限制下静默跳过 */
       }
@@ -286,7 +286,7 @@
           <span class="shortcut-keys"><kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>H</kbd></span>
           快速收起
         </p>
-        <p class="version">闲趣 for Desktop · 1.17.1</p>
+        <p class="version">闲趣 for Desktop · 1.18.0</p>
       </footer>
     </aside>
 
@@ -822,6 +822,8 @@
 
               <div class="pool-table-wrap" id="poolTableWrap">
                 <canvas id="poolCanvas" width="1000" height="520" aria-label="台球桌：移动鼠标瞄准，按住左键蓄力，松开击球" title="移动鼠标瞄准；按住左键蓄力，松开击球"></canvas>
+                <canvas id="pool3dCanvas" aria-hidden="true"></canvas>
+                <canvas id="poolGuideCanvas" aria-hidden="true"></canvas>
                 <div class="thinking-chip pool-thinking" id="poolThinking" hidden>
                   <span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span>
                   小白正在计算球路
@@ -1025,6 +1027,8 @@
   <script src="core.js"></script>
   <script src="casino-core.js"></script>
   <script src="casino-app.js"></script>
-  <script src="app.js"></script>
+  <script src="vendor/three.min.js"></script>
+<script src="pool3d.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
