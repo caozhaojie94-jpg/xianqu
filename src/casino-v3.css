@@ -227,6 +227,111 @@
   font-weight: 650;
 }
 
+.chip-credit-progress {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -5px 0 12px;
+  color: var(--text-3);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip-credit-progress b {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.chip-repay-presets {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 10px;
+  flex-wrap: wrap;
+}
+
+.chip-repay-presets button {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 6px 10px;
+  color: var(--text-2);
+  background: var(--card-soft);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.chip-repay-presets button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.chip-auto-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 14px 0 4px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-2);
+  font-size: 11px;
+}
+
+.chip-auto-toggle {
+  border: 1px solid rgba(202, 155, 72, 0.3);
+  border-radius: 999px;
+  padding: 4px 10px;
+  color: var(--text-3);
+  background: transparent;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.chip-auto-toggle.is-on {
+  border-color: rgba(202, 155, 72, 0.65);
+  color: #f1d49d;
+  background: rgba(202, 155, 72, 0.15);
+}
+
+.table-tier-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 5px;
+}
+
+.table-tier-button {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 7px;
+  padding: 4px 7px;
+  color: var(--text-3);
+  background: rgba(255, 255, 255, 0.025);
+  font: inherit;
+  font-size: 10px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.table-tier-button.is-active {
+  border-color: rgba(214, 168, 86, 0.5);
+  color: #f1d49d;
+  background: rgba(214, 168, 86, 0.13);
+}
+
+.table-tier-button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.table-tier-note {
+  min-height: 14px;
+  margin: 0 0 4px;
+  color: var(--text-3);
+  font-size: 10px;
+  line-height: 1.3;
+}
+
 .chip-loan-presets button:disabled {
   opacity: 0.38;
   cursor: default;
