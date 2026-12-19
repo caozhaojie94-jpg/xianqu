@@ -2,7 +2,7 @@
 
 一个苹果风格的 Windows 桌面小合集：十一种游戏，加上一个本地 TXT 小说阅读器。单文件 `exe`，双击即开，不经过浏览器，不需要安装，也完全不需要联网。
 
-当前版本：**1.18.0**（台球升级为 WebGL 3D 球桌，保留原有物理与 AI）。
+当前版本：**1.19.0**（信用额度、桌限与梭哈上限；清理异常账目）。
 
 项目地址：<https://github.com/caozhaojie94-jpg/xianqu>
 
@@ -74,6 +74,16 @@
 - 台球、炸金花 AI 继续加强；
 - 猜数字 1–300（称号 9 次内）；2048 生成 4 概率 25%；扫雷 14/32/56；华容道新增 6×6；斗地主/麻将保留强 AI。
 
+### v1.19.0 信用额度与桌限
+
+- 九出十三归不变，但不再无限借款：信用额度为普通 10,000、良好 20,000、优秀 40,000、黑金 60,000；
+- 初始信用分 40，还清全部负债 +8，信用分决定信用等级和额度；
+- 新增桌限：21 点 / 炸金花 / 骰宝底注上限 20,000，斗地主 / 麻将底注上限 5,000；
+- 骰宝单局总下注上限 20,000，任意豹子 5,000，指定豹子 2,000；
+- 梭哈只能押「当前余额或桌限」中较小者；
+- 旧版本中不安全或超过 1,000,000 的异常余额/负债会重置钱包，保留称号、阅读进度等其他数据；
+- 不提供免费免债；信用用尽后仍可玩普通桌、领取每日补给。
+
 ### v1.18.0 台球 3D 渲染
 
 - 台球桌改为 WebGL 3D 透视渲染：木质桌框、立体库边、真实布纹、球体高光与阴影；
@@ -141,13 +151,13 @@
 ## 下载与运行
 
 1. 打开 [Releases](https://github.com/caozhaojie94-jpg/xianqu/releases/latest)；
-2. 下载 `Xianqu-Desktop-v1.18.0-Windows.zip` 并完整解压到一个文件夹；
+2. 下载 `Xianqu-Desktop-v1.19.0-Windows.zip` 并完整解压到一个文件夹；
 3. 双击 `闲趣.exe`。
 
 直接下载：
 
-- [Xianqu-Desktop-v1.18.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.18.0/Xianqu-Desktop-v1.18.0-Windows.zip)
-- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.18.0/Xianqu.exe)
+- [Xianqu-Desktop-v1.19.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.19.0/Xianqu-Desktop-v1.19.0-Windows.zip)
+- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.19.0/Xianqu.exe)
 
 压缩包内只有两个文件：
 

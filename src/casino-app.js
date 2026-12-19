@@ -207,7 +207,8 @@
         sound('error');
         return;
       }
-      toast(`已还款 ${result.repaid}`);
+      const message = result.creditUp ? `已还款 ${result.repaid} · 信用提升为${result.creditLevel}` : `已还款 ${result.repaid}`;
+      toast(message);
       sound('click');
       renderChipModal(chipModal.dataset.tab);
       updateChips();
@@ -218,12 +219,15 @@
   function handleChipModalInput(event) {
     if (event.target && event.target.id === 'chipLoanAmount') {
       const preview = chipModal.querySelector('#chipLoanPreview');
-      if (preview) preview.textContent = loanPreview(Number(event.target.value));
+      if (preview) preview.textContent = loanPreview(Number(event.target.value), wallet.maxBorrowFace());
     }
   }
 
-  function loanPreview(amount) {
+  function loanPreview(amount, maxFace) {
     const face = Math.max(1, Math.floor(Number(amount) || 0));
+    if (Number.isFinite(Number(maxFace)) && face > Number(maxFace)) {
+      return `超过可借上限 ${money(Number(maxFace))}`;
+    }
     return `到账 ${Math.floor(face * 0.9)} · 负债 +${Math.floor(face * 1.3)}`;
   }
 
@@ -233,6 +237,13 @@
     const net = wallet.netWorth();
     const profit = wallet.profit();
     const activeTab = tab || 'loan';
+    const creditLevel = wallet.creditLevel();
+    const creditLimit = wallet.creditLimit();
+    const maxFace = wallet.maxBorrowFace();
+    const creditLine = `<div class="chip-credit-line">
+      <span>信用 <b>${creditLevel}</b> · 信用分 ${wallet.creditScore}</span>
+      <span>总额度 ${money(creditLimit)} · 最多可借 <b>${money(maxFace)}</b></span>
+    </div>`;
     const summary = `<div class="chip-modal-summary">
       <div><span>现金</span><b data-chip-balance>${money(chips())}</b></div>
       <div><span>负债</span><b data-chip-debt>${money(debt)}</b></div>
@@ -248,20 +259,30 @@
     </div>`;
     let body = '';
     if (activeTab === 'loan') {
+      const loanValue = Math.max(0, Math.min(10000, maxFace));
       body = `<div class="chip-modal-body">
-        <div class="chip-bank-rule"><b>九出十三归</b><span>借 1,000 实际到账 900，负债增加 1,300；可无限借款，纯虚拟筹码。</span></div>
+        <div class="chip-bank-rule"><b>九出十三归</b><span>借 1,000 实际到账 900，负债增加 1,300。还款后恢复额度。</span></div>
         <div class="chip-loan-presets">
           ${[1000, 5000, 10000, 50000]
-            .map((value) => `<button type="button" data-loan-preset="${value}">${money(value)}</button>`)
+            .map(
+              (value) =>
+                `<button type="button" data-loan-preset="${value}" ${
+                  value > maxFace ? 'disabled' : ''
+                }>${money(value)}</button>`
+            )
             .join('')}
         </div>
-        <label class="chip-input-label" for="chipLoanAmount">借款金额</label>
+        <label class="chip-input-label" for="chipLoanAmount">借款金额（最多 ${money(maxFace)}）</label>
         <div class="chip-input-row">
-          <input id="chipLoanAmount" type="number" min="1" step="100" value="10000">
-          <button class="primary-button" type="button" data-chip-action="borrow">借入</button>
+          <input id="chipLoanAmount" type="number" min="1" max="${Math.max(1, maxFace)}" step="100" value="${loanValue}" ${
+            maxFace < 1 ? 'disabled' : ''
+          }>
+          <button class="primary-button" type="button" data-chip-action="borrow" ${
+            maxFace < 1 ? 'disabled' : ''
+          }>借入</button>
         </div>
-        <div class="chip-loan-preview" id="chipLoanPreview">${loanPreview(10000)}</div>
-        <p class="chip-modal-note">借款无上限；每次单独记账。</p>
+        <div class="chip-loan-preview" id="chipLoanPreview">${loanPreview(loanValue, maxFace)}</div>
+        <p class="chip-modal-note">${maxFace < 1 ? '信用额度已用尽，先还款恢复额度。' : '还款后可继续借；还清全部负债会提升信用分。'}</p>
       </div>`;
     } else if (activeTab === 'repay') {
       body = `<div class="chip-modal-body">
@@ -315,6 +336,7 @@
       <button class="chip-modal-close" type="button" data-chip-close aria-label="关闭">×</button>
       <div class="chip-modal-head"><span class="casino-kicker">CHIP BANK</span><h3>筹码账户</h3><p>虚拟借贷 · 九出十三归</p></div>
       ${summary}
+      ${creditLine}
       ${tabs}
       ${body}
       <p class="chip-modal-foot">仅本机虚拟数据。</p>
@@ -453,7 +475,14 @@
       .join('')}</div>`;
   }
 
+  function tableLimit(gameKey) {
+    return (Core.TABLE_LIMITS && Core.TABLE_LIMITS[gameKey]) || { maxBet: 20000 };
+  }
+
   function betButtons(actionPrefix) {
+    const limit = tableLimit(actionPrefix);
+    const maxBet = limit.maxBet || 20000;
+    const allInValue = Math.min(chips(), maxBet);
     return `<div class="bet-options" role="group" aria-label="底注">
       ${[50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]
         .map(
@@ -461,15 +490,17 @@
             `<button class="bet-chip ${
               !allInBet && value === currentBet ? 'is-active' : ''
             }" type="button" data-bet="${value}" ${
-              chips() < value ? 'disabled' : ''
+              chips() < value || value > maxBet ? 'disabled' : ''
             }>${value}</button>`
         )
         .join('')}
       <button class="bet-chip bet-chip-allin ${
-        allInBet && chips() > 0 && currentBet === chips() ? 'is-active' : ''
-      }" type="button" data-action="bet-allin" ${chips() <= 0 ? 'disabled' : ''}>梭哈</button>
+        allInBet && chips() > 0 && currentBet === allInValue ? 'is-active' : ''
+      }" type="button" data-action="bet-allin" ${chips() <= 0 ? 'disabled' : ''}>${
+        chips() > maxBet ? `梭哈 ${money(maxBet)}` : '梭哈'
+      }</button>
     </div>
-    <p class="bet-allin-note">更多注码可选；梭哈 = 全部筹码。</p>`;
+    <p class="bet-allin-note">桌限 ${money(maxBet)}；梭哈 = 全部筹码或桌限。</p>`;
   }
 
   function startPanel(gameKey, extraNote, extraHtml) {
@@ -556,7 +587,7 @@
               wallet.rescueAvailable() ? '' : 'hidden'
             }>救济 1,000</button>
           </div>
-          <small>九出十三归 · 纯虚拟筹码</small>
+          <small>信用 ${wallet.creditLevel()} · 可借 ${money(wallet.maxBorrowFace())} · 九出十三归</small>
         </div>
       </section>
       <div class="casino-section-head">
@@ -1255,7 +1286,8 @@
           toast('没有可用筹码，无法梭哈');
           return sound('error');
         }
-        currentBet = chips();
+        const limit = tableLimit(activeGame).maxBet || 20000;
+        currentBet = Math.min(chips(), limit);
         allInBet = true;
         sound('click');
         renderGame();
@@ -1530,6 +1562,9 @@
     root.addEventListener('click', handleClick);
     wallet.onChange(updateChips);
     renderLobby();
+    if (wallet.migrated) {
+      global.setTimeout(() => toast('检测到异常账目，钱包已重置'), 400);
+    }
   }
 
   global.LeisureCasino = {
