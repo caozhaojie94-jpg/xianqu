@@ -65,7 +65,7 @@
       icon: '骰',
       tone: 'coral',
       desc: '猜大小、押豹子。',
-      note: '任意豹子 1赔18；指定豹子 1赔100。'
+      note: '任意豹子 1赔24；指定豹子 1赔150。'
     }
   };
 
@@ -500,7 +500,7 @@
         chips() > maxBet ? `梭哈 ${money(maxBet)}` : '梭哈'
       }</button>
     </div>
-    <p class="bet-allin-note">桌限 ${money(maxBet)}；梭哈 = 全部筹码或桌限。</p>`;
+    <p class="bet-allin-note">桌限 ${money(maxBet)}；梭哈仅押桌限内，超出余额留在钱包。</p>`;
   }
 
   function startPanel(gameKey, extraNote, extraHtml) {
@@ -888,7 +888,7 @@
           canBet ? '' : 'disabled'
         }>
           <b>${n}豹</b>
-          <small>${amount ? '已押 ' + money(amount) : '1赔100'}</small>
+          <small>${amount ? '已押 ' + money(amount) : '1赔150'}</small>
         </button>`;
       })
       .join('');
@@ -899,7 +899,7 @@
         </div>`
       : `<div class="sb-result is-waiting">
           <span>${rolling ? '骰盅摇晃中…' : '选好下注区域，再摇骰子'}</span>
-          <strong>${state.stake ? '本局已下注 ' + money(state.stake) : '大小 1 赔 1 · 豹子 1 赔 18'}</strong>
+          <strong>${state.stake ? '本局已下注 ' + money(state.stake) : '大小 1 赔 1 · 任意豹子 1 赔 24'}</strong>
         </div>`;
     const actions = phase === 'over'
       ? `<button class="primary-button" type="button" data-action="sicbo-again">再来一局</button>
@@ -926,9 +926,9 @@
           <div class="sb-areas">
             ${area('small', '小', '4–10 点 · 1赔1', '1赔1', 'is-small')}
             ${area('big', '大', '11–17 点 · 1赔1', '1赔1', 'is-big')}
-            ${area('triple', '任意豹子', '三颗点数相同 · 1赔18', '1赔18', 'is-triple')}
+            ${area('triple', '任意豹子', '三颗点数相同 · 1赔24', '1赔24', 'is-triple')}
           </div>
-          <div class="sb-triples-head"><span>指定豹子</span><small>三颗都是指定点数 · 1赔100</small></div>
+          <div class="sb-triples-head"><span>指定豹子</span><small>三颗都是指定点数 · 1赔150</small></div>
           <div class="sb-triples">${triples}</div>
           ${result}
           <div class="sb-message">${escapeHtml(state.message)}</div>
@@ -940,7 +940,7 @@
             chips()
           )}</b></span>
         </div>
-        <p class="sb-note">小 4–10 · 大 11–17 · 任意豹子 18 倍 · 指定豹子 100 倍</p>
+        <p class="sb-note">小 4–10 · 大 11–17 · 任意豹子 24 倍 · 指定豹子 150 倍</p>
       </section>`
     );
     updateChips();
