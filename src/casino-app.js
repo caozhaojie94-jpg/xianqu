@@ -13,6 +13,7 @@
   let root = null;
   let activeGame = null;
   let currentBet = 500;
+  let currentTier = 'normal';
   let allInBet = false;
   let timer = null;
   let chipModal = null;
@@ -25,6 +26,7 @@
   let sicboRolling = false;
   let ddzSelected = new Set();
   let lastFocus = null;
+  let roundTracker = { key: null, startBalance: 0, applied: true };
 
   const GAME_META = {
     mahjong: {
@@ -99,6 +101,20 @@
 
   function chips() {
     return wallet ? wallet.balance : 0;
+  }
+
+  function trackRoundStart(key, startBalance) {
+    roundTracker = { key, startBalance, applied: false };
+  }
+
+  function maybeAutoRepay(key, terminal) {
+    if (!terminal || roundTracker.key !== key || roundTracker.applied) return null;
+    roundTracker.applied = true;
+    const net = wallet.balance - roundTracker.startBalance;
+    if (net <= 0 || !wallet.autoRepay || wallet.debt <= 0) return null;
+    const result = wallet.autoRepayFromWinnings(net);
+    if (result.ok) toast(`自动还款 ${money(result.repaid)} · 净盈利的 10%`);
+    return result.ok ? result : null;
   }
 
   function updateChips() {
@@ -179,7 +195,7 @@
       if (input) {
         input.value = preset.getAttribute('data-loan-preset');
         const preview = chipModal.querySelector('#chipLoanPreview');
-        if (preview) preview.textContent = loanPreview(Number(input.value));
+        if (preview) preview.textContent = loanPreview(Number(input.value), wallet.maxBorrowFace());
       }
       return;
     }
@@ -201,19 +217,36 @@
       refreshScreen();
     } else if (type === 'repay') {
       const input = chipModal.querySelector('#chipRepayAmount');
-      const result = wallet.repay(Number(input ? input.value : 0));
-      if (!result.ok) {
-        toast(result.message);
-        sound('error');
-        return;
-      }
-      const message = result.creditUp ? `已还款 ${result.repaid} · 信用提升为${result.creditLevel}` : `已还款 ${result.repaid}`;
-      toast(message);
+      performWalletRepay(Number(input ? input.value : 0));
+    } else if (type === 'repay-quick') {
+      performWalletRepay(Math.min(1000, wallet.debt, wallet.balance));
+    } else if (type === 'repay-full') {
+      performWalletRepay(Math.min(wallet.debt, wallet.balance));
+    } else if (type === 'auto-repay') {
+      const result = wallet.setAutoRepay(!wallet.autoRepay);
+      toast(result.autoRepay ? '已开启自动还款' : '已关闭自动还款');
       sound('click');
       renderChipModal(chipModal.dataset.tab);
       updateChips();
       refreshScreen();
     }
+  }
+
+  function performWalletRepay(amount) {
+    const result = wallet.repay(Number(amount));
+    if (!result.ok) {
+      toast(result.message);
+      sound('error');
+      return;
+    }
+    let message = `已还款 ${result.repaid}`;
+    if (result.repaidPrincipalGain > 0) message += ` · 累计已还本金 +${result.repaidPrincipalGain}`;
+    if (result.creditUp) message += ` · 信用提升为${result.creditLevel}`;
+    toast(message);
+    sound('click');
+    renderChipModal(chipModal.dataset.tab);
+    updateChips();
+    refreshScreen();
   }
 
   function handleChipModalInput(event) {
@@ -239,10 +272,17 @@
     const activeTab = tab || 'loan';
     const creditLevel = wallet.creditLevel();
     const creditLimit = wallet.creditLimit();
+    const maxDebt = wallet.maxDebt();
     const maxFace = wallet.maxBorrowFace();
+    const progress = wallet.creditProgress();
+    const nextLevel = progress.next;
     const creditLine = `<div class="chip-credit-line">
-      <span>信用 <b>${creditLevel}</b> · 信用分 ${wallet.creditScore}</span>
-      <span>总额度 ${money(creditLimit)} · 最多可借 <b>${money(maxFace)}</b></span>
+      <span>信用 <b>${creditLevel}</b> · 累计已还本金 ${money(progress.repaid)}</span>
+      <span>可借本金 ${money(creditLimit)} · 最多可借 <b>${money(maxFace)}</b></span>
+    </div>
+    <div class="chip-credit-progress">
+      <span>${nextLevel ? `下一等级：${nextLevel.name}` : '已达最高信用等级'}</span>
+      <b>${nextLevel ? `${money(progress.repaid)} / ${money(nextLevel.min)}` : '信用已封顶'}</b>
     </div>`;
     const summary = `<div class="chip-modal-summary">
       <div><span>现金</span><b data-chip-balance>${money(chips())}</b></div>
@@ -261,7 +301,7 @@
     if (activeTab === 'loan') {
       const loanValue = Math.max(0, Math.min(10000, maxFace));
       body = `<div class="chip-modal-body">
-        <div class="chip-bank-rule"><b>九出十三归</b><span>借 1,000 实际到账 900，负债增加 1,300。还款后恢复额度。</span></div>
+        <div class="chip-bank-rule"><b>九出十三归</b><span>借 1,000 实际到账 900，负债增加 1,300。一笔借款全部还清后计入累计已还本金。</span></div>
         <div class="chip-loan-presets">
           ${[1000, 5000, 10000, 50000]
             .map(
@@ -272,7 +312,7 @@
             )
             .join('')}
         </div>
-        <label class="chip-input-label" for="chipLoanAmount">借款金额（最多 ${money(maxFace)}）</label>
+        <label class="chip-input-label" for="chipLoanAmount">借款本金（最多 ${money(maxFace)}）</label>
         <div class="chip-input-row">
           <input id="chipLoanAmount" type="number" min="1" max="${Math.max(1, maxFace)}" step="100" value="${loanValue}" ${
             maxFace < 1 ? 'disabled' : ''
@@ -282,19 +322,50 @@
           }>借入</button>
         </div>
         <div class="chip-loan-preview" id="chipLoanPreview">${loanPreview(loanValue, maxFace)}</div>
-        <p class="chip-modal-note">${maxFace < 1 ? '信用额度已用尽，先还款恢复额度。' : '还款后可继续借；还清全部负债会提升信用分。'}</p>
+        <p class="chip-modal-note">${
+          maxFace < 1
+            ? '可借本金已用尽，先还款恢复额度。'
+            : nextLevel
+              ? `还清整笔借款后计入升级进度；累计已还本金 ${money(progress.repaid)} / ${money(nextLevel.min)}。`
+              : '已达最高信用等级；正常还款即可。'
+        }</p>
       </div>`;
     } else if (activeTab === 'repay') {
+      const defaultRepay = Math.min(debt, wallet.balance, 10000);
+      const canRepay = debt > 0 && wallet.balance > 0;
       body = `<div class="chip-modal-body">
-        <div class="chip-bank-rule"><b>当前负债 ${money(debt)}</b><span>用现金筹码还款；还款后负债和净资产立即更新。</span></div>
+        <div class="chip-bank-rule"><b>当前负债 ${money(debt)}</b><span>还款优先偿还最早一笔借款；一笔借款全部还清后，该笔本金计入累计已还本金。</span></div>
+        <div class="chip-repay-presets">
+          <button type="button" data-chip-action="repay-quick" ${
+            !canRepay ? 'disabled' : ''
+          }>还 1,000</button>
+          <button type="button" data-chip-action="repay-full" data-chip-repay-full ${
+            !canRepay ? 'disabled' : ''
+          }>全部还清</button>
+        </div>
         <label class="chip-input-label" for="chipRepayAmount">还款金额</label>
         <div class="chip-input-row">
-          <input id="chipRepayAmount" type="number" min="1" step="100" value="${Math.min(debt, 10000)}">
+          <input id="chipRepayAmount" type="number" min="1" max="${Math.max(1, debt)}" step="100" value="${defaultRepay}" ${
+            !canRepay ? 'disabled' : ''
+          }>
           <button class="primary-button" type="button" data-chip-action="repay" ${
-            debt <= 0 ? 'disabled' : ''
+            !canRepay ? 'disabled' : ''
           }>还款</button>
         </div>
-        <p class="chip-modal-note">${debt > 0 ? `最多可还 ${money(debt)}；现金不足时无法还款。` : '当前没有负债。'}</p>
+        <p class="chip-modal-note">${
+          debt <= 0
+            ? '当前没有负债。'
+            : wallet.balance <= 0
+              ? '现金不足，暂时无法还款。'
+              : `最多可还 ${money(debt)}；现金不足时无法还款。`
+        }</p>
+        <div class="chip-auto-row">
+          <span>自动还款</span>
+          <button type="button" class="chip-auto-toggle ${wallet.autoRepay ? 'is-on' : ''}" data-chip-action="auto-repay" aria-pressed="${wallet.autoRepay ? 'true' : 'false'}">${
+            wallet.autoRepay ? '已开启' : '已关闭'
+          }</button>
+        </div>
+        <p class="chip-modal-note">开启后，整手牌净盈利的 10% 自动还款；默认关闭。</p>
       </div>`;
     } else {
       const entries = wallet.ledger || [];
@@ -475,22 +546,74 @@
       .join('')}</div>`;
   }
 
-  function tableLimit(gameKey) {
-    return (Core.TABLE_LIMITS && Core.TABLE_LIMITS[gameKey]) || { maxBet: 20000 };
+  function tierConfig(tier) {
+    return (Core.TABLE_TIERS && Core.TABLE_TIERS[tier]) || Core.TABLE_TIERS.normal;
+  }
+
+  function tableLimit(gameKey, tier) {
+    const config = tierConfig(tier || currentTier);
+    return (config.limits && config.limits[gameKey]) || { maxBet: 20000 };
+  }
+
+  function playerTitle() {
+    try {
+      return typeof host.currentTitle === 'function' ? host.currentTitle() : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function tierUnlocked(tier) {
+    if (tier === 'normal') return true;
+    const level = wallet.creditLevelInfo().id;
+    const title = playerTitle();
+    const titleIndex = title && Number.isFinite(title.index) ? title.index : 0;
+    if (tier === 'high') return level !== 'normal' && titleIndex >= 1;
+    if (tier === 'whale') return level === 'black' && titleIndex >= 5;
+    return false;
+  }
+
+  function tierRequirement(tier) {
+    if (tier === 'high') return '信用良好 + 小试牛刀';
+    if (tier === 'whale') return '信用黑金 + 一代宗师';
+    return '';
+  }
+
+  function ensureTier() {
+    if (!tierUnlocked(currentTier)) currentTier = 'normal';
+    return currentTier;
+  }
+
+  function tierTabsHtml() {
+    return `<div class="table-tier-tabs" role="group" aria-label="桌型">
+      ${['normal', 'high', 'whale']
+        .map((tier) => {
+          const config = tierConfig(tier);
+          const unlocked = tierUnlocked(tier);
+          return `<button type="button" class="table-tier-button ${
+            currentTier === tier ? 'is-active' : ''
+          }" data-table-tier="${tier}" ${unlocked ? '' : 'disabled'} title="${
+            unlocked ? `${config.name} · 最低 ${money(config.minBet)}` : `${config.name}需要 ${tierRequirement(tier)}`
+          }">${config.name}${unlocked ? '' : ' · 未解锁'}</button>`;
+        })
+        .join('')}
+    </div>`;
   }
 
   function betButtons(actionPrefix) {
     const limit = tableLimit(actionPrefix);
-    const maxBet = limit.maxBet || 20000;
+    const tier = tierConfig(currentTier);
+    const maxBet = limit.maxBet || tier.minBet || 50;
+    const chipValues = tier.chips || [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
     const allInValue = Math.min(chips(), maxBet);
     return `<div class="bet-options" role="group" aria-label="底注">
-      ${[50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]
+      ${chipValues
         .map(
           (value) =>
             `<button class="bet-chip ${
               !allInBet && value === currentBet ? 'is-active' : ''
             }" type="button" data-bet="${value}" ${
-              chips() < value || value > maxBet ? 'disabled' : ''
+              chips() < value || value > maxBet || value < tier.minBet ? 'disabled' : ''
             }>${value}</button>`
         )
         .join('')}
@@ -500,11 +623,19 @@
         chips() > maxBet ? `梭哈 ${money(maxBet)}` : '梭哈'
       }</button>
     </div>
-    <p class="bet-allin-note">桌限 ${money(maxBet)}；梭哈仅押桌限内，超出余额留在钱包。</p>`;
+    <p class="bet-allin-note">${tier.name} · 最低 ${money(tier.minBet)} · 桌限 ${money(maxBet)}；梭哈仅押桌限内，超出余额留在钱包。</p>`;
   }
 
   function startPanel(gameKey, extraNote, extraHtml) {
     const meta = GAME_META[gameKey];
+    ensureTier();
+    const tier = tierConfig(currentTier);
+    const limit = tableLimit(gameKey);
+    const maxBet = limit.maxBet || 20000;
+    const minBet = tier.minBet || 50;
+    const canStart = chips() >= currentBet && currentBet >= minBet && currentBet <= maxBet;
+    const lockedHint =
+      currentTier === 'normal' ? '' : tierUnlocked(currentTier) ? '' : `${tier.name}需要 ${tierRequirement(currentTier)}`;
     return `<section class="casino-start">
       <div class="casino-start-icon tone-${meta.tone}">${meta.icon}</div>
       <div class="casino-start-copy">
@@ -514,12 +645,21 @@
         ${extraHtml || ''}
       </div>
       <div class="casino-start-actions">
+        ${tierTabsHtml()}
+        <div class="table-tier-note">${lockedHint || `${tier.name} · ${money(minBet)}–${money(maxBet)} 筹码`}</div>
         <div class="bet-label">本局底注 <b>${currentBet}</b> 筹码 · 余额 <span data-chip-balance>${money(chips())}</span></div>
         ${betButtons(gameKey)}
         <button class="primary-button casino-start-button" type="button" data-action="${gameKey}-start" ${
-          chips() < currentBet ? 'disabled' : ''
+          canStart ? '' : 'disabled'
         }>开始牌局</button>
-        <p class="casino-start-hint">${chips() < currentBet ? '筹码不足，先回牌桌领补给。' : '仅本机筹码，不涉及现金。'}</p>
+        <button class="secondary-button casino-start-loan" type="button" data-action="loan">借贷</button>
+        <p class="casino-start-hint">${
+          chips() < minBet
+            ? `最少需要 ${money(minBet)} 筹码，当前 ${money(chips())}。可以先回牌桌领取补给。`
+            : chips() < currentBet || currentBet < minBet || currentBet > maxBet
+              ? `本桌底注范围 ${money(minBet)}–${money(maxBet)}。`
+              : '仅本机筹码，不涉及现金。'
+        }</p>
       </div>
     </section>`;
   }
@@ -614,7 +754,8 @@
     clearTimer();
     activeGame = key;
     lastFocus = document.activeElement;
-    currentBet = 500;
+    ensureTier();
+    currentBet = Math.min(Math.max(500, tierConfig(currentTier).minBet), tableLimit(key).maxBet || 20000);
     allInBet = false;
     ddzSelected = new Set();
     bj = null;
@@ -658,6 +799,7 @@
       return;
     }
     const state = bj.state();
+    maybeAutoRepay('blackjack', state.phase === 'over');
     const dealerCards = state.dealer.map((card) => cardHtml(card, !card));
     const playerCards = state.player.map((card) => cardHtml(card));
     let status = '要牌、停牌，还是加倍？';
@@ -700,13 +842,18 @@
   }
 
   function startBlackjack() {
-    bj = new Core.BlackjackGame(wallet, { bet: currentBet });
+    bj = new Core.BlackjackGame(wallet, {
+      bet: currentBet,
+      maxBet: tableLimit('blackjack').maxBet
+    });
+    const startBalance = wallet.balance;
     const result = bj.start();
     if (!result.ok) {
       toast(result.message);
       sound('error');
       return;
     }
+    trackRoundStart('blackjack', startBalance);
     sound('click');
     renderBlackjack();
   }
@@ -722,6 +869,7 @@
       return;
     }
     const state = tc.state();
+    maybeAutoRepay('threecard', state.phase === 'over');
     const showdown = state.phase === 'over';
     const player = state.players[0];
     const humanReveal = !player.folded && (showdown || state.humanSeen);
@@ -821,13 +969,18 @@
   }
 
   function startThreeCard() {
-    tc = new Core.ThreeCardGame(wallet, { bet: currentBet });
+    tc = new Core.ThreeCardGame(wallet, {
+      bet: currentBet,
+      maxStake: tableLimit('threecard').maxStake
+    });
+    const startBalance = wallet.balance;
     const result = tc.start();
     if (!result.ok) {
       toast(result.message);
       sound('error');
       return;
     }
+    trackRoundStart('threecard', startBalance);
     sound('click');
     renderThreeCard();
     scheduleTcAi();
@@ -865,6 +1018,7 @@
       return;
     }
     const state = sicbo.state();
+    maybeAutoRepay('sicbo', state.phase === 'over');
     const rolling = sicboRolling;
     const phase = state.phase;
     const canBet = phase === 'betting' && !rolling;
@@ -947,8 +1101,13 @@
   }
 
   function startSicBo() {
-    sicbo = new Core.SicBoGame(wallet, { bet: currentBet });
+    sicbo = new Core.SicBoGame(wallet, {
+      bet: currentBet,
+      limits: tableLimit('sicbo')
+    });
+    const startBalance = wallet.balance;
     sicbo.start();
+    trackRoundStart('sicbo', startBalance);
     sicboRolling = false;
     sound('click');
     renderSicBo();
@@ -994,6 +1153,7 @@
       return;
     }
     const state = ddz.state();
+    maybeAutoRepay('doudizhu', state.phase === 'over');
     if (state.phase === 'bidding') {
       const hand = state.hands[0].map((card) => ddzCard(card, false, false)).join('');
       const isTurn = state.bidder === 0;
@@ -1104,13 +1264,18 @@
   }
 
   function startDdz() {
-    ddz = new Core.DouDizhuGame(wallet, { bet: currentBet });
+    ddz = new Core.DouDizhuGame(wallet, {
+      bet: currentBet,
+      maxBet: tableLimit('doudizhu').maxBet
+    });
+    const startBalance = wallet.balance;
     const result = ddz.start();
     if (!result.ok) {
       toast(result.message);
       sound('error');
       return;
     }
+    trackRoundStart('doudizhu', startBalance);
     ddzSelected = new Set();
     sound('click');
     renderDdz();
@@ -1174,6 +1339,7 @@
       return;
     }
     const state = mj.state();
+    maybeAutoRepay('mahjong', state.phase === 'over');
     const playerTiles = state.hands[0].map((tile) => tileHtml(tile)).join('');
     const river = state.discards
       .slice(-28)
@@ -1248,13 +1414,18 @@
   }
 
   function startMahjong() {
-    mj = new Core.MahjongGame(wallet, { bet: currentBet });
+    mj = new Core.MahjongGame(wallet, {
+      bet: currentBet,
+      maxBet: tableLimit('mahjong').maxBet
+    });
+    const startBalance = wallet.balance;
     const result = mj.start();
     if (!result.ok) {
       toast(result.message);
       sound('error');
       return;
     }
+    trackRoundStart('mahjong', startBalance);
     sound('click');
     renderMahjong();
     scheduleMjAi();
@@ -1278,6 +1449,23 @@
   /* ------------------------------------------------------------------ */
 
   function handleClick(event) {
+    const tierButton = event.target.closest('[data-table-tier]');
+    if (tierButton && root.contains(tierButton)) {
+      const tier = tierButton.getAttribute('data-table-tier');
+      if (!tierUnlocked(tier)) {
+        toast(`${tierConfig(tier).name}需要 ${tierRequirement(tier)}`);
+        sound('error');
+        return;
+      }
+      currentTier = tier;
+      allInBet = false;
+      const config = tierConfig(tier);
+      const maxBet = tableLimit(activeGame, tier).maxBet || 20000;
+      currentBet = Math.min(Math.max(currentBet, config.minBet), maxBet);
+      sound('click');
+      renderGame();
+      return;
+    }
     const actionElement = event.target.closest('[data-action]');
     if (actionElement && root.contains(actionElement)) {
       const action = actionElement.getAttribute('data-action');
@@ -1376,7 +1564,9 @@
       if (action === 'sicbo-roll') return rollSicBo();
       if (action === 'sicbo-again') {
         if (!sicbo) return startSicBo();
+        const startBalance = wallet.balance;
         sicbo.start();
+        trackRoundStart('sicbo', startBalance);
         sicboRolling = false;
         sound('click');
         return renderSicBo();

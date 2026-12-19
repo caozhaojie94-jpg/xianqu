@@ -15,27 +15,74 @@
   const START_BALANCE = 10000;
   const DAILY_BONUS = 2000;
   const RESCUE_BONUS = 1000;
-  const CREDIT_MODEL_VERSION = 1;
+  const CREDIT_MODEL_VERSION = 2;
   const MAX_REASONABLE_MONEY = 1000000;
   const CREDIT_LEVELS = [
-    { id: 'normal', name: '普通', min: 0, limit: 10000 },
-    { id: 'good', name: '良好', min: 60, limit: 20000 },
-    { id: 'great', name: '优秀', min: 80, limit: 40000 },
-    { id: 'black', name: '黑金', min: 95, limit: 60000 }
+    { id: 'normal', name: '普通', min: 0, principalLimit: 10000 },
+    { id: 'good', name: '良好', min: 10000, principalLimit: 20000 },
+    { id: 'great', name: '优秀', min: 20000, principalLimit: 40000 },
+    { id: 'black', name: '黑金', min: 40000, principalLimit: 60000 }
   ];
-  const TABLE_LIMITS = {
-    blackjack: { maxBet: 20000, label: '21 点' },
-    threecard: { maxBet: 20000, maxStake: 20000, label: '炸金花' },
-    doudizhu: { maxBet: 5000, label: '斗地主' },
-    mahjong: { maxBet: 5000, label: '麻将' },
-    sicbo: {
-      maxBet: 20000,
-      maxTotal: 20000,
-      maxAnyTriple: 5000,
-      maxSpecificTriple: 2000,
-      label: '骰宝'
+  const TABLE_TIERS = {
+    normal: {
+      id: 'normal',
+      name: '普通桌',
+      minBet: 50,
+      chips: [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000],
+      limits: {
+        blackjack: { maxBet: 20000, label: '21 点' },
+        threecard: { maxBet: 20000, maxStake: 20000, label: '炸金花' },
+        doudizhu: { maxBet: 5000, label: '斗地主' },
+        mahjong: { maxBet: 5000, label: '麻将' },
+        sicbo: {
+          maxBet: 20000,
+          maxTotal: 20000,
+          maxAnyTriple: 5000,
+          maxSpecificTriple: 2000,
+          label: '骰宝'
+        }
+      }
+    },
+    high: {
+      id: 'high',
+      name: '高额桌',
+      minBet: 500,
+      chips: [500, 1000, 2000, 5000, 10000, 20000, 50000],
+      limits: {
+        blackjack: { maxBet: 50000, label: '21 点' },
+        threecard: { maxBet: 50000, maxStake: 50000, label: '炸金花' },
+        doudizhu: { maxBet: 20000, label: '斗地主' },
+        mahjong: { maxBet: 20000, label: '麻将' },
+        sicbo: {
+          maxBet: 50000,
+          maxTotal: 50000,
+          maxAnyTriple: 10000,
+          maxSpecificTriple: 5000,
+          label: '骰宝'
+        }
+      }
+    },
+    whale: {
+      id: 'whale',
+      name: '豪客桌',
+      minBet: 2000,
+      chips: [2000, 5000, 10000, 20000, 50000, 100000],
+      limits: {
+        blackjack: { maxBet: 100000, label: '21 点' },
+        threecard: { maxBet: 100000, maxStake: 100000, label: '炸金花' },
+        doudizhu: { maxBet: 50000, label: '斗地主' },
+        mahjong: { maxBet: 50000, label: '麻将' },
+        sicbo: {
+          maxBet: 100000,
+          maxTotal: 100000,
+          maxAnyTriple: 20000,
+          maxSpecificTriple: 10000,
+          label: '骰宝'
+        }
+      }
     }
   };
+  const TABLE_LIMITS = TABLE_TIERS.normal.limits;
 
   function todayKey() {
     const now = new Date();
@@ -68,7 +115,9 @@
       this.balance = START_BALANCE;
       this.debt = 0;
       this.initialCapital = START_BALANCE;
-      this.creditScore = 40;
+      this.repaidPrincipalTotal = 0;
+      this.loanLots = [];
+      this.autoRepay = false;
       this.creditModelVersion = CREDIT_MODEL_VERSION;
       this.migrated = false;
       this.lastDaily = '';
@@ -97,7 +146,9 @@
           this.balance = START_BALANCE;
           this.debt = 0;
           this.initialCapital = START_BALANCE;
-          this.creditScore = 40;
+          this.repaidPrincipalTotal = 0;
+          this.loanLots = [];
+          this.autoRepay = false;
           this.ledger = [];
           this.migrated = true;
         } else {
@@ -106,9 +157,60 @@
           this.initialCapital = Number.isFinite(Number(saved.initialCapital))
             ? Math.max(1, Math.floor(Number(saved.initialCapital)))
             : START_BALANCE;
-          this.creditScore = Number.isFinite(Number(saved.creditScore))
-            ? Math.max(0, Math.min(100, Math.floor(Number(saved.creditScore))))
-            : 40;
+          if (oldModel) {
+            const score = Number.isFinite(Number(saved.creditScore))
+              ? Math.max(0, Math.min(100, Math.floor(Number(saved.creditScore))))
+              : 40;
+            // v1.20 的信用分等级映射到新的“累计已还本金”起点。
+            this.repaidPrincipalTotal =
+              score >= 95 ? 40000 : score >= 80 ? 20000 : score >= 60 ? 10000 : 0;
+            this.autoRepay = false;
+          } else {
+            const repaid = Number(saved.repaidPrincipalTotal);
+            this.repaidPrincipalTotal =
+              Number.isFinite(repaid) && repaid >= 0 ? Math.floor(repaid) : 0;
+            this.autoRepay = saved.autoRepay === true;
+          }
+          const loadedLots = oldModel || !Array.isArray(saved.loanLots) ? [] : saved.loanLots;
+          const lots = [];
+          loadedLots.forEach((entry) => {
+            if (!entry) return;
+            const face = Math.floor(Number(entry.face));
+            const debtRemaining = Math.floor(Number(entry.debtRemaining));
+            if (!Number.isFinite(face) || face < 1) return;
+            if (!Number.isFinite(debtRemaining) || debtRemaining < 1) return;
+            lots.push({
+              id: typeof entry.id === 'string' ? entry.id : `loan-${lots.length + 1}`,
+              face,
+              debtAdded: Math.max(debtRemaining, Math.floor(Number(entry.debtAdded) || debtRemaining)),
+              debtRemaining,
+              createdAt: typeof entry.createdAt === 'string' ? entry.createdAt : ''
+            });
+          });
+          // 兼容旧存档或意外损坏：剩余负债没有对应借款时，补一笔迁移借款。
+          let accounted = lots.reduce((sum, lot) => sum + lot.debtRemaining, 0);
+          if (accounted > this.debt) {
+            let excess = accounted - this.debt;
+            while (excess > 0 && lots.length) {
+              const last = lots[lots.length - 1];
+              const cut = Math.min(last.debtRemaining, excess);
+              last.debtRemaining -= cut;
+              excess -= cut;
+              if (last.debtRemaining <= 0) lots.pop();
+            }
+            accounted = this.debt;
+          }
+          if (accounted < this.debt) {
+            const missing = this.debt - accounted;
+            lots.push({
+              id: `migration-${Date.now()}`,
+              face: Math.max(1, Math.floor(missing / 1.3)),
+              debtAdded: missing,
+              debtRemaining: missing,
+              createdAt: new Date().toISOString()
+            });
+          }
+          this.loanLots = lots;
           const ledger = Array.isArray(saved.ledger) ? saved.ledger : [];
           const maxLedger = oldModel ? MAX_REASONABLE_MONEY : Number.MAX_SAFE_INTEGER;
           this.ledger = ledger
@@ -146,7 +248,9 @@
         balance: this.balance,
         debt: this.debt,
         initialCapital: this.initialCapital,
-        creditScore: this.creditScore,
+        repaidPrincipalTotal: this.repaidPrincipalTotal,
+        loanLots: this.loanLots,
+        autoRepay: this.autoRepay,
         creditModelVersion: this.creditModelVersion,
         lastDaily: this.lastDaily,
         lastRescue: this.lastRescue,
@@ -208,7 +312,7 @@
     creditLevelInfo() {
       let level = CREDIT_LEVELS[0];
       CREDIT_LEVELS.forEach((item) => {
-        if (this.creditScore >= item.min) level = item;
+        if (this.repaidPrincipalTotal >= item.min) level = item;
       });
       return level;
     }
@@ -217,16 +321,42 @@
       return this.creditLevelInfo().name;
     }
 
+    nextCreditLevelInfo() {
+      return CREDIT_LEVELS.find((item) => item.min > this.repaidPrincipalTotal) || null;
+    }
+
     creditLimit() {
-      return this.creditLevelInfo().limit;
+      return this.creditLevelInfo().principalLimit;
+    }
+
+    maxDebt() {
+      return Math.floor(this.creditLimit() * 1.3);
     }
 
     remainingCredit() {
-      return Math.max(0, this.creditLimit() - this.debt);
+      return Math.max(0, this.maxDebt() - this.debt);
     }
 
     maxBorrowFace() {
       return Math.floor(this.remainingCredit() / 1.3);
+    }
+
+    creditProgress() {
+      const current = this.creditLevelInfo();
+      const next = this.nextCreditLevelInfo();
+      return {
+        level: current,
+        next,
+        repaid: this.repaidPrincipalTotal,
+        target: next ? next.min : null
+      };
+    }
+
+    setAutoRepay(enabled) {
+      this.autoRepay = Boolean(enabled);
+      this.save();
+      this.notify();
+      return { ok: true, autoRepay: this.autoRepay };
     }
 
     borrow(principal) {
@@ -236,15 +366,22 @@
       }
       const maxFace = this.maxBorrowFace();
       if (maxFace < 1) {
-        return { ok: false, message: '信用额度已用尽，请先还款' };
+        return { ok: false, message: '信用额度已用尽，先还款恢复额度' };
       }
       if (face > maxFace) {
-        return { ok: false, message: `超出信用额度，当前最多可借 ${maxFace} 筹码` };
+        return { ok: false, message: `超出可借本金，当前最多可借 ${maxFace} 筹码` };
       }
       const received = Math.floor(face * 0.9);
       const debtAdded = Math.floor(face * 1.3);
       this.balance += received;
       this.debt += debtAdded;
+      this.loanLots.push({
+        id: `loan-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        face,
+        debtAdded,
+        debtRemaining: debtAdded,
+        createdAt: new Date().toISOString()
+      });
       this.record(
         'loan',
         `借款 ${face} · 九出十三归（到账 ${received}，负债 ${debtAdded}）`,
@@ -263,11 +400,12 @@
         net: this.netWorth(),
         creditLevel: this.creditLevel(),
         creditLimit: this.creditLimit(),
+        maxDebt: this.maxDebt(),
         maxBorrowFace: this.maxBorrowFace()
       };
     }
 
-    repay(amount) {
+    repay(amount, reason) {
       const requested = Math.floor(Number(amount));
       if (!Number.isFinite(requested) || requested < 1) {
         return { ok: false, message: '还款金额至少为 1 筹码' };
@@ -279,27 +417,56 @@
       }
       const beforeDebt = this.debt;
       const beforeLevel = this.creditLevel();
+      const beforeRepaid = this.repaidPrincipalTotal;
       this.balance -= value;
       this.debt -= value;
-      let creditUp = false;
-      if (beforeDebt > 0 && this.debt === 0) {
-        this.creditScore = Math.min(100, this.creditScore + 8);
-        creditUp = this.creditLevel() !== beforeLevel;
+      // 还款按最早一笔借款优先；整笔还清时才把该笔本金计入升级进度。
+      let remaining = value;
+      let repaidPrincipalGain = 0;
+      for (let i = 0; i < this.loanLots.length && remaining > 0; i += 1) {
+        const lot = this.loanLots[i];
+        const payment = Math.min(lot.debtRemaining, remaining);
+        lot.debtRemaining -= payment;
+        remaining -= payment;
+        if (lot.debtRemaining <= 0) {
+          repaidPrincipalGain += lot.face;
+          this.repaidPrincipalTotal += lot.face;
+          this.loanLots.splice(i, 1);
+          i -= 1;
+        }
       }
-      this.record('repay', `还款 ${value}`, -value, -value);
+      let creditUp = false;
+      if (this.creditLevel() !== beforeLevel) creditUp = true;
+      this.record('repay', `${reason === 'auto' ? '自动还款' : '还款'} ${value}`, -value, -value);
       this.save();
       this.notify();
       return {
         ok: true,
         repaid: value,
+        repaidPrincipalGain,
         balance: this.balance,
         debt: this.debt,
         net: this.netWorth(),
-        creditScore: this.creditScore,
+        repaidPrincipalTotal: this.repaidPrincipalTotal,
         creditLevel: this.creditLevel(),
         creditLimit: this.creditLimit(),
+        maxDebt: this.maxDebt(),
         creditUp
       };
+    }
+
+    autoRepayFromWinnings(netProfit) {
+      const profit = Math.floor(Number(netProfit));
+      if (!this.autoRepay || !Number.isFinite(profit) || profit <= 0 || this.debt <= 0) {
+        return { ok: false, amount: 0 };
+      }
+      const amount = Math.min(this.debt, Math.floor(profit * 0.1));
+      if (amount < 1) return { ok: false, amount: 0 };
+      return this.repay(amount, 'auto');
+    }
+
+    repayFull() {
+      return this.repay(this.debt);
     }
 
     netWorth() {
@@ -432,7 +599,8 @@
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.bet = Math.min(20000, Math.max(1, Math.floor(opts.bet || 500)));
+      this.maxBet = Math.min(100000, Math.max(1, Math.floor(Number(opts.maxBet) || 20000)));
+      this.bet = Math.min(this.maxBet, Math.max(1, Math.floor(opts.bet || 500)));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.deck = [];
       this.player = [];
@@ -639,8 +807,8 @@
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.bet = Math.min(20000, Math.max(1, Math.floor(opts.bet || 500)));
-      this.maxStake = TABLE_LIMITS.threecard.maxStake;
+      this.maxStake = Math.min(100000, Math.max(1, Math.floor(Number(opts.maxStake) || 20000)));
+      this.bet = Math.min(this.maxStake, Math.max(1, Math.floor(opts.bet || 500)));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.players = [];
       this.phase = 'idle';
@@ -1243,7 +1411,8 @@
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.bet = Math.min(5000, Math.max(1, Math.floor(opts.bet || 500)));
+      this.maxBet = Math.min(50000, Math.max(1, Math.floor(Number(opts.maxBet) || 5000)));
+      this.bet = Math.min(this.maxBet, Math.max(1, Math.floor(opts.bet || 500)));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.hands = [[], [], []];
       this.bottom = [];
@@ -1781,7 +1950,8 @@
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.bet = Math.min(5000, Math.max(1, Math.floor(opts.bet || 500)));
+      this.maxBet = Math.min(50000, Math.max(1, Math.floor(Number(opts.maxBet) || 5000)));
+      this.bet = Math.min(this.maxBet, Math.max(1, Math.floor(opts.bet || 500)));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.wall = [];
       this.hands = [[], [], [], []];
@@ -2165,7 +2335,8 @@
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.bet = Math.min(20000, Math.max(1, Math.floor(opts.bet || 500)));
+      this.limits = Object.assign({}, TABLE_LIMITS.sicbo, opts.limits || {});
+      this.bet = Math.min(this.limits.maxBet, Math.max(1, Math.floor(opts.bet || 500)));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.bets = emptySicboBets();
       this.phase = 'betting';
@@ -2197,7 +2368,7 @@
       if (!meta) return { ok: false, message: '没有这个下注区域' };
       const value = Math.floor(Number(amount));
       if (!Number.isFinite(value) || value < 1) return { ok: false, message: '下注金额至少为 1 筹码' };
-      const limits = TABLE_LIMITS.sicbo;
+      const limits = this.limits;
       const areaMax =
         type === 'triple'
           ? limits.maxAnyTriple
@@ -2288,6 +2459,7 @@
     ChipWallet,
     CREDIT_LEVELS,
     TABLE_LIMITS,
+    TABLE_TIERS,
     BlackjackGame,
     ThreeCardGame,
     SicBoGame,
