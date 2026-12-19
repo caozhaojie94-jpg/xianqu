@@ -2144,13 +2144,13 @@
   const SICBO_TYPES = {
     small: { label: '小', odds: 1 },
     big: { label: '大', odds: 1 },
-    triple: { label: '任意豹子', odds: 18 },
-    triple1: { label: '一豹', odds: 100 },
-    triple2: { label: '二豹', odds: 100 },
-    triple3: { label: '三豹', odds: 100 },
-    triple4: { label: '四豹', odds: 100 },
-    triple5: { label: '五豹', odds: 100 },
-    triple6: { label: '六豹', odds: 100 }
+    triple: { label: '任意豹子', odds: 24 },
+    triple1: { label: '一豹', odds: 150 },
+    triple2: { label: '二豹', odds: 150 },
+    triple3: { label: '三豹', odds: 150 },
+    triple4: { label: '四豹', odds: 150 },
+    triple5: { label: '五豹', odds: 150 },
+    triple6: { label: '六豹', odds: 150 }
   };
 
   function emptySicboBets() {
