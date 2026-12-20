@@ -106,13 +106,25 @@
     }
   }
 
-  function writeJson(key, value) {
-    try {
-      window.localStorage.setItem(key, JSON.stringify(value));
-      return true;
-    } catch (error) {
-      return false;
+  function copyState(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function roundState(game) {
+    const { wallet, random, acted, ...state } = game;
+    if (acted) state.acted = Array.from(acted);
+    return copyState(state);
+  }
+
+  function applyRound(game, state) {
+    // 这些字段在部分游戏首次下注时才创建，重载后同样要能回滚结算。
+    game.autoRepaid = 0;
+    game.net = 0;
+    for (const field of Object.keys(game)) {
+      if (field === 'wallet' || field === 'random' || !Object.hasOwn(state, field)) continue;
+      game[field] = field === 'acted' ? new Set(state[field]) : state[field];
     }
+    return game;
   }
 
   class ChipWallet {
@@ -134,11 +146,27 @@
       this.round = null;
       this.eventActive = false;
       this.events = { days: [], cup: null, cupWins: 0, badges: {} };
+      this.table = null;
+      this.writingTurn = false;
+      this.storageError = '';
+      this.lastRaw = null;
       this.load();
+      this.savedMoney = copyState(this.moneyFields());
     }
 
     load() {
-      const saved = readJson(this.key);
+      let saved;
+      try {
+        this.lastRaw = window.localStorage.getItem(this.key);
+        if (this.lastRaw !== null) {
+          saved = JSON.parse(this.lastRaw);
+          if (!saved || typeof saved !== 'object' || Array.isArray(saved)) throw Error('wallet');
+        }
+      } catch {
+        this.readOnly = true;
+        this.storageError = '无法读取筹码存档，已保留原数据。请检查存储后重开。';
+        return;
+      }
       if (saved) {
         const events = saved.events;
         if (events) {
@@ -246,7 +274,33 @@
             .slice(0, 300);
         }
         this.creditModelVersion = CREDIT_MODEL_VERSION;
-        this.save();
+        if (!anomaly && saved.table) {
+          try {
+            const { key, state, tier, id } = saved.table;
+            if (!Object.hasOwn(TABLE_GAMES, key) || !Object.hasOwn(TABLE_TIERS, tier)
+                || !id || !state || !Number.isSafeInteger(state.stake) || state.stake < 0
+                || !Number.isSafeInteger(state.bet) || state.bet <= 0
+                || !TABLE_PHASES[key].includes(state.phase)) throw Error('incomplete');
+            const game = applyRound(new TABLE_GAMES[key](this), copyState(state));
+            game.state();
+            this.round = game;
+            this.table = saved.table;
+          } catch {
+            this.readOnly = true;
+            this.storageError = '牌局存档无法识别，已保护原始账目。请使用对应版本打开。';
+            return;
+          }
+        }
+        if (oldModel || anomaly) {
+          try {
+            window.localStorage.setItem(this.key + '.before-migration', this.lastRaw);
+          } catch {
+            this.storageError = '暂时无法备份旧账目，本次未覆盖原存档';
+            this.readOnly = true;
+            return;
+          }
+          this.save();
+        }
         return;
       }
 
@@ -263,9 +317,8 @@
       }
     }
 
-    save() {
-      return writeJson(this.key, {
-        events: this.events,
+    moneyFields() {
+      return {
         balance: this.balance,
         debt: this.debt,
         initialCapital: this.initialCapital,
@@ -276,7 +329,91 @@
         lastDaily: this.lastDaily,
         lastRescue: this.lastRescue,
         ledger: this.ledger.slice(0, 300)
-      });
+      };
+    }
+
+    // 对比加载时的原文，防止旧窗口覆盖新账目。整个钱包与局面只写一个键。
+    save() {
+      if (this.readOnly) return false;
+      if (this.writingTurn) return true;
+      try {
+        if (window.localStorage.getItem(this.key) !== this.lastRaw) {
+          this.storageError = '另一个窗口已更新存档，请重开闲趣后再操作';
+          return false;
+        }
+        const money = this.moneyFields();
+        const raw = JSON.stringify({ ...money, table: this.table, events: this.events });
+        window.localStorage.setItem(this.key, raw);
+        this.lastRaw = raw;
+        this.savedMoney = copyState(money);
+        this.storageError = '';
+        return true;
+      } catch {
+        this.storageError = '本次操作未保存，请检查本机存储空间后重试';
+        return false;
+      }
+    }
+
+    commitMoney() {
+      if (this.writingTurn) return true;
+      if (!this.save()) {
+        Object.assign(this, copyState(this.savedMoney));
+        return false;
+      }
+      this.notify();
+      return true;
+    }
+
+    failedWrite() {
+      return { ok: false, unsaved: true, message: this.storageError };
+    }
+
+    // 每个玩家或 AI 操作是一次提交，下注、牌序、赔付和自动还款不能分开写。
+    play(key, tier, game, action, ...args) {
+      if (!Object.hasOwn(TABLE_GAMES, key) || !(game instanceof TABLE_GAMES[key]) ||
+          game.wallet !== this || this.eventActive || this.writingTurn ||
+          (action === 'start' ? this.round : this.round !== game)) {
+        return { ok: false, message: '请先完成当前牌局' };
+      }
+      const previous = this.table;
+      const oldRound = this.round;
+      const before = roundState(game);
+      const rollback = () => {
+        this.table = previous;
+        this.round = oldRound;
+        applyRound(game, before);
+        Object.assign(this, copyState(this.savedMoney));
+      };
+      let result;
+      this.writingTurn = true;
+      try {
+        if (action === 'leave') {
+          if (key === 'sicbo' && game.stake > 0) game.clearBets();
+          else if (game.stake > 0) this.record('leave', '放弃未结算牌局', 0, 0);
+          this.round = null;
+          result = { ok: true };
+        } else {
+          result = game[action](...args);
+        }
+        if (result?.ok === false) {
+          rollback();
+          return result;
+        }
+        this.table = this.round ? {
+          key, tier, id: previous?.id || Date.now().toString(36), state: roundState(game)
+        } : null;
+      } catch (error) {
+        rollback();
+        throw error;
+      } finally {
+        this.writingTurn = false;
+      }
+      if (!this.save()) {
+        rollback();
+        return this.failedWrite();
+      }
+      this.notify();
+      return result || { ok: true };
     }
 
     record(type, label, amount, debtDelta) {
@@ -316,9 +453,7 @@
       if (!this.canBet(value)) return false;
       this.balance -= value;
       this.record('bet', label || '牌局下注', -value, 0);
-      this.save();
-      this.notify();
-      return true;
+      return this.commitMoney();
     }
 
     credit(amount, label) {
@@ -326,8 +461,7 @@
       if (!value) return;
       this.balance += value;
       this.record('payout', label || '牌局赔付', value, 0);
-      this.save();
-      this.notify();
+      return this.commitMoney();
     }
 
     creditLevelInfo() {
@@ -375,8 +509,7 @@
 
     setAutoRepay(enabled) {
       this.autoRepay = Boolean(enabled);
-      this.save();
-      this.notify();
+      if (!this.commitMoney()) return this.failedWrite();
       return { ok: true, autoRepay: this.autoRepay };
     }
 
@@ -411,8 +544,7 @@
         received,
         debtAdded
       );
-      this.save();
-      this.notify();
+      if (!this.commitMoney()) return this.failedWrite();
       return {
         ok: true,
         face,
@@ -461,8 +593,7 @@
       let creditUp = false;
       if (this.creditLevel() !== beforeLevel) creditUp = true;
       this.record('repay', `${reason === 'auto' ? '自动还款' : '还款'} ${value}`, -value, -value);
-      this.save();
-      this.notify();
+      if (!this.commitMoney()) return this.failedWrite();
       return {
         ok: true,
         repaid: value,
@@ -511,8 +642,7 @@
       this.lastDaily = todayKey();
       this.balance += DAILY_BONUS;
       this.record('daily', `每日补给 +${DAILY_BONUS}`, DAILY_BONUS, 0);
-      this.save();
-      this.notify();
+      if (!this.commitMoney()) return this.failedWrite();
       return { ok: true, amount: DAILY_BONUS };
     }
 
@@ -527,8 +657,7 @@
       this.lastRescue = todayKey();
       this.balance += RESCUE_BONUS;
       this.record('rescue', `救济补给 +${RESCUE_BONUS}`, RESCUE_BONUS, 0);
-      this.save();
-      this.notify();
+      if (!this.commitMoney()) return this.failedWrite();
       return { ok: true, amount: RESCUE_BONUS };
     }
   }
@@ -657,6 +786,7 @@
       this.message = '';
       this.stake = 0;
       this.round = 0;
+      this.history = [];
     }
 
     start() {
@@ -673,6 +803,7 @@
       this.result = null;
       this.message = '';
       this.round += 1;
+      this.history = [];
 
       if (this.phase === 'player') this.checkNaturals();
       return { ok: true, state: this.state() };
@@ -699,6 +830,7 @@
         return { ok: false, message: '保险筹码不足' };
       }
       this.insurance = amount;
+      this.history.push(amount ? '投保 ' + amount : '不投保');
       this.stake += amount;
       this.phase = 'player';
       this.checkNaturals();
@@ -722,6 +854,7 @@
       if (!this.canSplit()) return { ok: false, message: '分牌需要两张同点数牌和足够筹码，最多四手' };
       if (!this.wallet.bet(this.bet, '21 点分牌')) return { ok: false, message: '分牌筹码不足' };
       this.stake += this.bet;
+      this.history.push('第 ' + (this.activeHand + 1) + ' 手分牌');
       const aces = this.player[0].value === 14;
       const pair = this.player.map((card) => this.newHand([card, drawCard(this.deck)], aces));
       this.hands.splice(this.activeHand, 1, ...pair);
@@ -750,6 +883,7 @@
 
     hit() {
       if (this.phase !== 'player') return { ok: false, message: '现在不能要牌' };
+      this.history.push('第 ' + (this.activeHand + 1) + ' 手要牌');
       this.player.push(drawCard(this.deck));
       this.advance();
       return { ok: true, state: this.state() };
@@ -757,6 +891,7 @@
 
     stand() {
       if (this.phase !== 'player') return { ok: false, message: '现在不能停牌' };
+      this.history.push('第 ' + (this.activeHand + 1) + ' 手停牌');
       this.hands[this.activeHand].done = true;
       this.advance();
       return { ok: true, state: this.state() };
@@ -768,6 +903,7 @@
         return { ok: false, message: '筹码不足，无法加倍' };
       }
       this.stake += this.bet;
+      this.history.push('第 ' + (this.activeHand + 1) + ' 手加倍');
       this.hands[this.activeHand].stake += this.bet;
       this.hands[this.activeHand].done = true;
       this.player.push(drawCard(this.deck));
@@ -2642,6 +2778,11 @@
   const EVENT_GAMES = { blackjack: BlackjackGame, sicbo: SicBoGame, threecard: ThreeCardGame };
   const CUP_STAGES = Object.keys(EVENT_GAMES);
   const CUP_FEE = 1000;
+  const TABLE_GAMES = { ...EVENT_GAMES, doudizhu: DouDizhuGame, mahjong: MahjongGame };
+  const TABLE_PHASES = {
+    blackjack: ['insurance', 'player'], threecard: ['betting'], sicbo: ['betting'],
+    doudizhu: ['bidding', 'playing'], mahjong: ['claim', 'discard']
+  };
   const CUP_PRIZE = 2000;
   const MONTHLY_GOAL = 5;
 
@@ -2717,12 +2858,7 @@
       this.session = { mode, bank, key, day, stage: cup?.stage, result: null };
       let game = null;
       if (cup?.round) {
-        const saved = cup.round;
-        game = new EVENT_GAMES[key](bank);
-        for (const field of Object.keys(game)) {
-          if (field === 'wallet' || field === 'random' || !Object.hasOwn(saved, field)) continue;
-          game[field] = field === 'acted' ? new Set(saved[field]) : saved[field];
-        }
+        game = applyRound(new EVENT_GAMES[key](bank), copyState(cup.round));
         bank.round = game;
       }
       return { ok: true, game, key };
@@ -2733,16 +2869,36 @@
       this.wallet.eventActive = false;
     }
 
+    // 比赛进度、门票和首通奖共用钱包存档。失败时恢复比赛筹码、原牌序和奖励资格。
+    play(game, action, ...args) {
+      const session = this.session;
+      if (!session || session.result || game.wallet !== session.bank ||
+          !(game instanceof EVENT_GAMES[session.key]) ||
+          (action === 'start' ? session.bank.round : session.bank.round !== game)) {
+        return { ok: false, message: '当前挑战已结束' };
+      }
+      const before = roundState(game);
+      const { balance, round } = session.bank;
+      const data = copyState(this.data);
+      const result = game[action](...args);
+      if (result?.ok === false) return result;
+      this.checkpoint(game);
+      if (!session.saveFailed) return result || { ok: true };
+      Object.assign(session.bank, { balance, round });
+      applyRound(game, before);
+      Object.assign(this.data, data);
+      Object.assign(this.wallet, copyState(this.wallet.savedMoney));
+      session.result = null;
+      return this.wallet.failedWrite();
+    }
+
     checkpoint(game) {
       const session = this.session;
       if (!session || session.result || game.wallet !== session.bank || !(game instanceof EVENT_GAMES[session.key])) return;
       const cup = session.mode === 'cup' ? this.data.cup : null;
       if (cup) {
         cup.balance = session.bank.balance;
-        // 保存牌堆、轮次和下注。对象方法、钱包引用和随机数函数不写入存档。
-        const { wallet, random, acted, ...state } = game;
-        if (acted) state.acted = Array.from(acted);
-        cup.round = game.phase === 'over' ? null : state;
+        cup.round = game.phase === 'over' ? null : roundState(game);
       }
       if (game.phase !== 'over') {
         if (cup) session.saveFailed = !this.wallet.save();
@@ -2785,7 +2941,7 @@
       }
       session.result = { won, next, message };
       session.saveFailed = !this.wallet.save();
-      this.wallet.notify();
+      if (!session.saveFailed) this.wallet.notify();
     }
   }
 

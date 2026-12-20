@@ -1,0 +1,201 @@
+'use strict';
+// 可选集成测试。每项使用隔离的 Edge 配置和内存页面，不接触桌面版目录。
+const { chromium } = require('playwright');
+const { readFileSync } = require('node:fs');
+const { resolve } = require('node:path');
+const assert = require('node:assert/strict');
+const html = readFileSync(resolve(__dirname, '../../leisure-games.html'));
+const url = 'https://xianqu.test/app.html';
+const key = 'xianqu.chips.v2';
+const action = (p, value) => p.locator(`[data-action="${value}"]`).first().click();
+const nav = (p, value) => p.click(`[data-game="${value}"]`);
+const account = p => p.evaluate(k => localStorage.getItem(k), key);
+const dashboard = async p => {
+  await p.click('#appearanceButton');
+  await p.click('#backupOpen');
+  await p.waitForSelector('#backupClose:enabled');
+};
+const save = async p => {
+  await p.click('#backupSave');
+  await p.locator('#backupHint').filter({ hasText: '已在本机备份' }).waitFor();
+};
+const restore = p => Promise.all([p.waitForEvent('load'), p.click('#backupRestore')]);
+
+async function wallet(p) {
+  await p.goto(url + '#casino');
+  await action(p, 'daily');
+  const other = await p.context().newPage();
+  await other.goto(url);
+  await other.waitForSelector('#otherWindow[open]', { timeout: 5000 });
+  await other.close();
+  await dashboard(p);
+  await save(p);
+  await p.click('#backupClose');
+  await action(p, 'loan');
+  await p.click('[data-loan-preset="5000"]');
+  await p.click('[data-chip-action="borrow"]');
+  const loan = await account(p);
+  assert.equal(JSON.parse(loan).debt, 6500);
+  await p.click('[data-chip-tab="repay"]');
+  await p.evaluate(k => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) {
+      if (k === name) throw new DOMException('模拟空间不足', 'QuotaExceededError');
+      return original.call(this, name, value);
+    };
+  }, key);
+  await p.click('[data-chip-action="repay-full"]');
+  assert.match(await p.textContent('#toastText'), /未保存/);
+  assert.equal(await account(p), loan);
+  await p.reload();
+  await dashboard(p);
+  assert.ok(await p.isDisabled('#backupRestore'));
+  await p.click('#backupClose');
+  assert.equal(await account(p), loan);
+  await action(p, 'repay');
+  await p.click('[data-chip-action="repay-full"]');
+  assert.equal(JSON.parse(await account(p)).repaidPrincipalTotal, 5000);
+}
+
+async function tables(p) {
+  await p.goto(url + '#casino');
+  await p.click('[data-casino="blackjack"]');
+  await p.evaluate(() => {
+    const deck = CasinoCore.makeDeck();
+    const sequence = [11, 12, 9, 8, 13, 10, 11, 12, 13, 11].map(value => {
+      const index = deck.findIndex(c => c.value === value);
+      const sample = (index + 0.5) / deck.length;
+      deck[index] = deck[deck.length - 1];
+      deck.pop();
+      return sample;
+    });
+    const random = Math.random;
+    Math.random = () => sequence.shift() ?? random();
+  });
+  await action(p, 'blackjack-start');
+  for (let i = 0; i < 3; i++) await action(p, 'bj-split');
+  const live = await account(p);
+  await dashboard(p);
+  await save(p);
+  await p.click('#backupClose');
+  await nav(p, 'home');
+  await p.reload();
+  await p.locator('#homeCup').filter({ hasText: '继续牌局' }).click();
+  assert.equal(await p.locator('.bj-hand').count(), 4);
+  assert.equal(await account(p), live);
+  await action(p, 'back');
+  await p.click('#confirmLeave [value="stay"]');
+  await p.evaluate(k => {
+    if (location.hostname !== 'xianqu.test') throw Error('测试来源异常');
+    localStorage.removeItem(k);
+  }, key);
+  await p.reload();
+  await dashboard(p);
+  await restore(p);
+  await p.waitForSelector('.bj-hand');
+  assert.equal(await account(p), live);
+  for (let i = 0; i < 4; i++) await action(p, 'bj-stand');
+  await action(p, 'bj-review');
+  await p.waitForSelector('#roundReview[open]');
+  const result = await account(p);
+  assert.equal(JSON.parse(result).balance, 12000);
+  await p.reload();
+  await p.waitForSelector('.casino-lobby');
+  assert.equal(await account(p), result);
+  await p.setViewportSize({ width: 760, height: 540 });
+  await p.click('[data-casino="sicbo"]');
+  await action(p, 'sicbo-start');
+  await p.click('[data-bet="odd"]');
+  const roll = await p.locator('[data-action="sicbo-roll"]').boundingBox();
+  assert.ok(roll.y + roll.height <= 540);
+  await action(p, 'sicbo-roll');
+  const settled = await account(p);
+  assert.equal(JSON.parse(settled).table, null);
+  await p.reload();
+  await p.waitForSelector('.casino-lobby');
+  assert.equal(await account(p), settled);
+}
+
+async function shelf(p) {
+  await p.goto(url + '#reader');
+  await p.setInputFiles('#readerFileInput', {
+    name: '试读.txt', mimeType: 'text/plain',
+    buffer: Buffer.from('第一章 清晨\n一行白鹭。\n第二章 晚风\n远处的灯火。')
+  });
+  await p.waitForSelector('.reader-book', { state: 'attached' });
+  if (!await p.isVisible('#readerOverlay')) await p.click('.reader-book-cover');
+  await p.click('#readerNext');
+  await p.waitForTimeout(130);
+  await p.reload();
+  await p.click('.reader-book-cover');
+  await p.waitForSelector('#readerOverlay');
+  assert.match(await p.innerText('#readerChapterTitle'), /晚风/);
+  await p.click('#readerBack');
+  await dashboard(p);
+  await p.click('#backupBooks');
+  await save(p);
+  await p.click('#backupClose');
+  await p.click('.reader-book-delete');
+  await p.waitForSelector('.reader-book', { state: 'detached' });
+  await dashboard(p);
+  await restore(p);
+  await p.click('.reader-book-cover');
+  await p.waitForSelector('#readerOverlay');
+  assert.match(await p.innerText('#readerChapterTitle'), /晚风/);
+  assert.match(await p.textContent('#readerOverlay'), /远处的灯火/);
+}
+
+async function sports(p) {
+  await p.goto(url + '#gomoku');
+  await p.click('#gomokuView [data-level="master"]');
+  await p.click('#gomokuBoard');
+  await p.waitForTimeout(900);
+  await p.click('[data-game="pool"]', { timeout: 2200 });
+  await nav(p, 'gomoku');
+  assert.equal(await p.textContent('#moveStat'), '1');
+  await p.click('#gomokuView [data-level="hard"]');
+  await p.click('#gomokuBoard');
+  await p.waitForFunction(() => document.querySelector('#moveStat').textContent === '2');
+  await nav(p, 'pool');
+  await p.click('[data-mode="practice"]');
+  const previous = await account(p);
+  await p.click('#poolShoot');
+  const retry = p.locator('#poolShoot').filter({ hasText: '再试' });
+  await retry.waitFor();
+  const result = await p.textContent('#practiceStats');
+  assert.match(result, /1 \/ 1/);
+  await p.click('#poolReplay');
+  await retry.waitFor();
+  assert.equal(await p.textContent('#practiceStats'), result);
+  assert.equal(await account(p), previous);
+}
+
+async function run() {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true });
+  try {
+    for (const scenario of [wallet, tables, shelf, sports]) {
+      const context = await browser.newContext({ viewport: { width: 900, height: 600 }, reducedMotion: 'reduce' });
+      await context.route('**/*', route => route.request().url().startsWith(url)
+        ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }) : route.abort());
+      const page = await context.newPage();
+      page.setDefaultTimeout(12000);
+      const errors = [];
+      page.on('pageerror', e => errors.push(e.message));
+      page.on('dialog', d => d.accept());
+      try {
+        await scenario(page);
+        assert.deepEqual(errors, []);
+        console.log('PASS', scenario.name);
+      } catch (error) {
+        console.error(scenario.name, errors);
+        throw error;
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; });

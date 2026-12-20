@@ -94,16 +94,81 @@
   }
 
   function toast(message) {
-    if (typeof host.showToast === 'function') host.showToast(message);
+    if (typeof host.showToast === 'function') host.showToast(message, wallet?.storageError === message ? '!' : undefined);
   }
 
   function chips() {
     return events?.session?.bank.balance ?? wallet?.balance ?? 0;
   }
 
+  // 普通桌以一次玩家/AI 操作为存档边界，赛事继续使用各自的独立钱包。
+  function turn(game, action, ...args) {
+    if (events.session) return events.play(game, action, ...args);
+    return wallet.play(activeGame, currentTier, game, action, ...args);
+  }
+
+  function scheduleOpponent() {
+    if (tc) scheduleTcAi();
+    if (ddz) scheduleDdzAi();
+    if (mj) scheduleMjAi();
+  }
+
+  function opponentStep(game, action) {
+    const result = turn(game, action);
+    if (!result?.unsaved) return true;
+    const dialog = document.getElementById('turnRetry');
+    dialog.querySelector('p').textContent = result.message;
+    dialog.onclose = () => {
+      if (dialog.returnValue === 'retry') scheduleOpponent();
+      else toast('牌局已保留，再次进入牌桌时继续');
+    };
+    dialog.returnValue = '';
+    dialog.showModal();
+    return false;
+  }
+
+  function leaveTable() {
+    if (sicboRolling) return toast('骰子还在摇，稍等一下');
+    if (!wallet.round || events.session) return backToLobby();
+    const game = wallet.round;
+    const exit = () => {
+      const result = turn(game, 'leave');
+      if (!result.ok) {
+        toast(result.message);
+        return scheduleOpponent();
+      }
+      backToLobby();
+    };
+    if (game === sicbo || !game.stake) return exit();
+    clearTimer();
+    const dialog = document.getElementById('confirmLeave');
+    dialog.querySelector('h3').textContent = `放弃这局${GAME_META[activeGame].title}？`;
+    const hands = game === bj ? `${bj.hands.length} 手共` : '本局投入的';
+    dialog.querySelector('p').textContent = `放弃后，${hands} ${money(game.stake)} 筹码不退回。切换侧栏或关闭窗口可保留本局。`;
+    dialog.onclose = () => dialog.returnValue === 'leave' ? exit() : scheduleOpponent();
+    dialog.returnValue = '';
+    dialog.showModal();
+  }
+
+  function showReview() {
+    if (!bj || bj.phase !== 'over') return;
+    const dialog = document.getElementById('roundReview');
+    const signed = value => (value > 0 ? '+' : '') + money(value);
+    const rows = bj.hands.map((hand, i) => [
+      `第 ${i + 1} 手 · ${Core.handValue(hand.cards).total} 点`, signed(hand.payout - hand.stake)
+    ]);
+    if (bj.insurance) rows.push(['保险净额', signed(bj.insurancePayout - bj.insurance)]);
+    rows.push(['总投入', money(bj.stake)], ['总赔付', money(bj.net + bj.stake)], ['本局净收益', signed(bj.net)]);
+    if (bj.autoRepaid) rows.push(['自动还款', '−' + money(bj.autoRepaid)]);
+    rows.push(['本局余额变化', signed(bj.net - (bj.autoRepaid || 0))]);
+    dialog.querySelector('.review-lines').innerHTML = rows.map(([label, value]) =>
+      `<div><span>${label}</span><b>${value}</b></div>`).join('');
+    dialog.querySelector('p').textContent = bj.history.join('  →  ') || '首轮结算';
+    dialog.showModal();
+  }
+
   function syncRound(game) {
     if (trackedGame !== game) return;
-    if (events.session) events.checkpoint(game);
     if (game.phase !== 'over') return;
     trackedGame = null;
     if (game.autoRepaid) toast(`自动还款 ${money(game.autoRepaid)} · 净盈利的 10%`);
@@ -226,6 +291,7 @@
       performWalletRepay(Math.min(wallet.debt, wallet.balance));
     } else if (type === 'auto-repay') {
       const result = wallet.setAutoRepay(!wallet.autoRepay);
+      if (!result.ok) return toast(result.message);
       toast(result.autoRepay ? '已开启自动还款' : '已关闭自动还款');
       sound('click');
       renderChipModal(chipModal.dataset.tab);
@@ -291,7 +357,7 @@
       <div><span>现金</span><b data-chip-balance>${money(chips())}</b></div>
       <div><span>负债</span><b data-chip-debt>${money(debt)}</b></div>
       <div><span>净资产</span><b data-chip-net class="${net < 0 ? 'is-negative' : ''}">${money(net)}</b></div>
-      <div><span>当前盈亏</span><b data-chip-profit class="${profit >= 0 ? 'is-positive' : 'is-negative'}">${
+      <div><span>净资产变化</span><b data-chip-profit class="${profit >= 0 ? 'is-positive' : 'is-negative'}">${
         profit >= 0 ? '+' : '-'
       }${money(Math.abs(profit))}</b></div>
     </div>`;
@@ -728,7 +794,7 @@
         <button class="primary-button casino-start-button" type="button" data-action="${gameKey}-start" ${
           canStart ? '' : 'disabled'
         }>开始牌局</button>
-        ${events.session ? '' : '<button class="secondary-button casino-start-loan" type="button" data-action="loan">借贷</button>'}
+        ${events.session ? '' : '<button class="secondary-button casino-start-loan" type="button" data-action="loan">账户</button>'}
         </div>
         ${canStart ? '' : `<p class="casino-start-hint" role="status">${
           chips() < minBet ? `余额不足，最低需要 ${money(minBet)}` : '请选择余额范围内的底注'
@@ -738,7 +804,7 @@
   }
 
   function accountButton() {
-    return events.session ? '' : '<button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>';
+    return events.session ? '' : '<button class="secondary-button casino-loan-button" type="button" data-action="loan">账户</button>';
   }
 
   function roundButtons(action) {
@@ -797,7 +863,7 @@
             <span>·</span>
             净资产 <b data-chip-net>${money(wallet.netWorth())}</b>
           </div>
-          <div class="chip-wallet-profit">当前盈亏 <b data-chip-profit>${wallet.profit() >= 0 ? '+' : '-'}${money(
+          <div class="chip-wallet-profit">净资产变化 <b data-chip-profit>${wallet.profit() >= 0 ? '+' : '-'}${money(
             Math.abs(wallet.profit())
           )}</b></div>
         </div>
@@ -921,17 +987,20 @@
       if (key === 'blackjack') bj = restored;
       if (key === 'threecard') tc = restored;
       if (key === 'sicbo') sicbo = restored;
+      if (key === 'doudizhu') ddz = restored;
+      if (key === 'mahjong') mj = restored;
       trackedGame = restored;
       currentBet = restored.bet;
     }
     renderGame();
-    if (tc) scheduleTcAi();
-    root.querySelector('[data-action="back"]')?.focus({ preventScroll: true });
+    scheduleOpponent();
+    const first = bj ? '.casino-actionbar button:not(:disabled)' : '[data-action="back"]';
+    root.querySelector(first)?.focus({ preventScroll: true });
   }
 
   function backToLobby() {
     clearTimer();
-    wallet.round = null;
+    if (wallet.round) return;
     trackedGame = null;
     activeGame = null;
     bj = null;
@@ -1013,12 +1082,16 @@
                  <button class="secondary-button" type="button" data-action="bj-split" ${state.canSplit ? '' : 'disabled'}>分牌</button>`
               : roundButtons('bj-again')
           }
+          ${over ? '<button class="secondary-button" type="button" data-action="bj-review">复盘</button>' : ''}
           ${state.hands.length > 1 || state.insurance ? `<span class="casino-bet-note">总投入 ${money(state.stake)}</span>` : ''}
           ${accountButton()}
         </div>
       </section>`
     );
     updateChips();
+    if (document.activeElement === document.body && !root.closest('[hidden]')) {
+      root.querySelector('.casino-actionbar button:not(:disabled)')?.focus({ preventScroll: true });
+    }
   }
 
   function startBlackjack() {
@@ -1026,7 +1099,7 @@
       bet: currentBet,
       maxBet: tableLimit('blackjack').maxBet
     });
-    const result = bj.start();
+    const result = turn(bj, 'start');
     if (!result.ok) {
       bj = null;
       toast(result.message);
@@ -1126,7 +1199,7 @@
     timer = global.setTimeout(() => {
       timer = null;
       if (!tc || tc.phase !== 'betting' || tc.current === 0) return;
-      tc.aiAct();
+      if (!opponentStep(tc, 'aiAct')) return;
       sound('click');
       renderThreeCard();
       scheduleTcAi();
@@ -1139,7 +1212,7 @@
       tier: events.session?.mode === 'cup' ? 'high' : currentTier,
       maxStake: tableLimit('threecard').maxStake
     });
-    const result = tc.start();
+    const result = turn(tc, 'start');
     if (!result.ok) {
       tc = null;
       toast(result.message);
@@ -1186,7 +1259,7 @@
     const state = sicbo.state();
     syncRound(sicbo);
     const rolling = sicboRolling;
-    const phase = state.phase;
+    const phase = rolling ? 'rolling' : state.phase;
     const canBet = phase === 'betting' && !rolling;
     const dice = phase === 'over' ? state.dice : rolling ? [6, 3, 5] : [0, 0, 0];
     const dieClass = rolling ? 'is-rolling' : '';
@@ -1269,7 +1342,11 @@
       bet: currentBet,
       limits: tableLimit('sicbo')
     });
-    sicbo.start();
+    const result = turn(sicbo, 'start');
+    if (!result.ok) {
+      sicbo = null;
+      return toast(result.message);
+    }
     trackedGame = sicbo;
     sicboRolling = false;
     sound('click');
@@ -1284,13 +1361,15 @@
       sound('error');
       return;
     }
+    // 先落账再播放动画，动画期间关闭也不能重掷或撤销。
+    const result = turn(sicbo, 'roll');
+    if (!result.ok) return toast(result.message);
     sicboRolling = true;
     renderSicBo();
     clearTimer();
     timer = global.setTimeout(() => {
       timer = null;
       if (!sicbo) return;
-      const result = sicbo.roll();
       sicboRolling = false;
       sound(result.state.result === 'win' ? 'win' : 'lose');
       renderSicBo();
@@ -1415,7 +1494,7 @@
           <div class="ddz-hand">${hand}</div>
         </div>
         <div class="casino-actionbar ddz-actionbar">${actionBar}
-          <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
+          <button class="secondary-button casino-loan-button" type="button" data-action="loan">账户</button>
           <span class="casino-bet-note">底注 ${money(state.stake)} · ${state.multiplier} 倍</span>
         </div>
       </section>`
@@ -1429,7 +1508,7 @@
       tier: currentTier,
       maxBet: tableLimit('doudizhu').maxBet
     });
-    const result = ddz.start();
+    const result = turn(ddz, 'start');
     if (!result.ok) {
       ddz = null;
       toast(result.message);
@@ -1449,7 +1528,7 @@
       timer = global.setTimeout(() => {
         timer = null;
         if (!ddz || ddz.phase !== 'bidding' || ddz.bidder === 0) return;
-        ddz.aiBid();
+        if (!opponentStep(ddz, 'aiBid')) return;
         sound('click');
         renderDdz();
         scheduleDdzAi();
@@ -1460,7 +1539,7 @@
     timer = global.setTimeout(() => {
       timer = null;
       if (!ddz || ddz.phase !== 'playing' || ddz.current === 0) return;
-      ddz.aiTurn();
+      if (!opponentStep(ddz, 'aiTurn')) return;
       sound('click');
       renderDdz();
       scheduleDdzAi();
@@ -1529,7 +1608,7 @@
           ${state.pendingClaim.canPong ? '<button class="secondary-button" type="button" data-action="mj-pong">碰</button>' : ''}
           ${state.pendingClaim.canChi ? '<button class="secondary-button" type="button" data-action="mj-chi">吃</button>' : ''}
           <button class="secondary-button" type="button" data-action="mj-pass-claim">过</button>
-          <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
+          <button class="secondary-button casino-loan-button" type="button" data-action="loan">账户</button>
         </div>
       </div>`;
     } else if (state.phase === 'over') {
@@ -1565,7 +1644,7 @@
           <div class="mj-hand">${playerTiles}</div>
         </div>
         <div class="mj-actionbar">${actions}
-          <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
+          <button class="secondary-button casino-loan-button" type="button" data-action="loan">账户</button>
           <span class="casino-bet-note">底注 ${money(state.stake)}</span>
         </div>
       </section>`
@@ -1579,7 +1658,7 @@
       tier: currentTier,
       maxBet: tableLimit('mahjong').maxBet
     });
-    const result = mj.start();
+    const result = turn(mj, 'start');
     if (!result.ok) {
       mj = null;
       toast(result.message);
@@ -1598,7 +1677,7 @@
     timer = global.setTimeout(() => {
       timer = null;
       if (!mj || mj.phase !== 'discard' || mj.current === 0) return;
-      mj.aiDiscard();
+      if (!opponentStep(mj, 'aiDiscard')) return;
       sound('click');
       renderMahjong();
       scheduleMjAi();
@@ -1650,18 +1729,8 @@
         renderGame();
         return;
       }
-      if (action === 'back') {
-        if (activeGame === 'sicbo' && sicbo) {
-          if (sicboRolling) {
-            toast('骰子还在摇，稍等一下');
-            return;
-          }
-          if (!events.session && sicbo.state().phase === 'betting' && sicbo.state().stake > 0) {
-            sicbo.clearBets();
-          }
-        }
-        return backToLobby();
-      }
+      if (action === 'back') return leaveTable();
+      if (action === 'bj-review') return showReview();
       if (action === 'daily') {
         const result = wallet.claimDaily();
         toast(result.ok ? `领取 ${result.amount} 筹码` : result.message);
@@ -1692,24 +1761,25 @@
       if (action === 'bj-insure' || action === 'bj-decline' || action === 'bj-split') {
         const premium = root.querySelector('#bjPremium');
         if (action === 'bj-insure' && (!premium?.value || !premium.reportValidity())) return;
-        const result = action === 'bj-split' ? bj.split() : bj.insure(action === 'bj-decline' ? 0 : premium.valueAsNumber);
+        const result = action === 'bj-split' ? turn(bj, 'split') : turn(bj, 'insure', action === 'bj-decline' ? 0 : premium.valueAsNumber);
         if (!result.ok) return toast(result.message);
         sound('click');
         return renderBlackjack();
       }
       if (action === 'bj-hit') {
-        const result = bj.hit();
+        const result = turn(bj, 'hit');
         if (!result.ok) return toast(result.message);
         sound('click');
         return renderBlackjack();
       }
       if (action === 'bj-stand') {
-        bj.stand();
+        const result = turn(bj, 'stand');
+        if (!result.ok) return toast(result.message);
         sound('click');
         return renderBlackjack();
       }
       if (action === 'bj-double') {
-        const result = bj.double();
+        const result = turn(bj, 'double');
         if (!result.ok) return toast(result.message);
         sound('click');
         return renderBlackjack();
@@ -1722,7 +1792,7 @@
       if (action === 'sicbo-place') {
         if (!sicbo) return;
         const type = actionElement.getAttribute('data-bet');
-        const result = sicbo.placeBet(type, sicbo.bet);
+        const result = turn(sicbo, 'placeBet', type, sicbo.bet);
         if (!result.ok) {
           toast(result.message);
           sound('error');
@@ -1733,36 +1803,29 @@
       }
       if (action === 'sicbo-clear') {
         if (!sicbo) return;
-        const result = sicbo.clearBets();
+        const result = turn(sicbo, 'clearBets');
         if (!result.ok) return toast(result.message);
         sound('click');
         return renderSicBo();
       }
       if (action === 'sicbo-roll') return rollSicBo();
-      if (action === 'sicbo-again') {
-        if (!sicbo) return startSicBo();
-        sicbo.start();
-        trackedGame = sicbo;
-        sicboRolling = false;
-        sound('click');
-        return renderSicBo();
-      }
+      if (action === 'sicbo-again') return startSicBo();
       if (action === 'threecard-start') return startThreeCard();
       if (action === 'tc-peek') {
-        const result = tc.peek();
+        const result = turn(tc, 'peek');
         if (!result.ok) return toast(result.message);
         sound('click');
         return renderThreeCard();
       }
       if (action === 'tc-call') {
-        const result = tc.call(0);
+        const result = turn(tc, 'call', 0);
         if (!result.ok) return toast(result.message);
         sound(result.state.result === 'win' ? 'win' : 'click');
         renderThreeCard();
         return scheduleTcAi();
       }
       if (action === 'tc-raise') {
-        const result = tc.raise(0);
+        const result = turn(tc, 'raise', 0);
         if (!result.ok) return toast(result.message);
         sound(result.state.result === 'win' ? 'win' : 'click');
         renderThreeCard();
@@ -1771,14 +1834,15 @@
       if (action === 'tc-compare') {
         const target = Number(actionElement.dataset.target);
         if (target < 0) return toast('没有可比的玩家');
-        const result = tc.compareWith(0, target);
+        const result = turn(tc, 'compareWith', 0, target);
         if (!result.ok) return toast(result.message);
         sound('click');
         renderThreeCard();
         return scheduleTcAi();
       }
       if (action === 'tc-fold') {
-        tc.fold(0);
+        const result = turn(tc, 'fold', 0);
+        if (!result.ok) return toast(result.message);
         sound('lose');
         return renderThreeCard();
       }
@@ -1789,14 +1853,14 @@
       if (action === 'doudizhu-start') return startDdz();
       if (action === 'ddz-bid') {
         const value = Number(actionElement.getAttribute('data-value'));
-        const result = ddz.bid(value);
+        const result = turn(ddz, 'bid', value);
         if (!result.ok) return toast(result.message);
         sound('click');
         renderDdz();
         return scheduleDdzAi();
       }
       if (action === 'ddz-pass-bid') {
-        const result = ddz.bid(0);
+        const result = turn(ddz, 'bid', 0);
         if (!result.ok) return toast(result.message);
         sound('click');
         renderDdz();
@@ -1805,7 +1869,7 @@
       if (action === 'ddz-play') {
         if (!ddz || ddz.current !== 0) return;
         const cards = ddz.hands[0].filter((card) => ddzSelected.has(card.id));
-        const result = ddz.play(0, cards);
+        const result = turn(ddz, 'play', 0, cards);
         if (!result.ok) {
           sound('error');
           return toast(result.message);
@@ -1816,7 +1880,7 @@
         return scheduleDdzAi();
       }
       if (action === 'ddz-pass') {
-        const result = ddz.pass(0);
+        const result = turn(ddz, 'pass', 0);
         if (!result.ok) return toast(result.message);
         sound('click');
         renderDdz();
@@ -1837,21 +1901,21 @@
       }
       if (action === 'mahjong-start') return startMahjong();
       if (action === 'mj-pong') {
-        const result = mj.claimPong();
+        const result = turn(mj, 'claimPong');
         if (!result.ok) return toast(result.message);
         sound('click');
         renderMahjong();
         return;
       }
       if (action === 'mj-chi') {
-        const result = mj.claimChi();
+        const result = turn(mj, 'claimChi');
         if (!result.ok) return toast(result.message);
         sound('click');
         renderMahjong();
         return;
       }
       if (action === 'mj-kong') {
-        const result = mj.claimKong();
+        const result = turn(mj, 'claimKong');
         if (!result.ok) return toast(result.message);
         sound('click');
         renderMahjong();
@@ -1859,19 +1923,21 @@
       }
       if (action === 'mj-concealed-kong') {
         const kind = Number(actionElement.getAttribute('data-kind'));
-        const result = mj.claimConcealedKong(kind);
+        const result = turn(mj, 'claimConcealedKong', kind);
         if (!result.ok) return toast(result.message);
         sound('click');
         renderMahjong();
         return;
       }
       if (action === 'mj-win') {
-        mj.claimWin();
+        const result = turn(mj, 'claimWin');
+        if (!result.ok) return toast(result.message);
         sound('win');
         return renderMahjong();
       }
       if (action === 'mj-pass-claim') {
-        mj.passClaim();
+        const result = turn(mj, 'passClaim');
+        if (!result.ok) return toast(result.message);
         sound('click');
         renderMahjong();
         return scheduleMjAi();
@@ -1912,7 +1978,7 @@
 
     const tileElement = event.target.closest('[data-tile-id]');
     if (tileElement && mj && mj.phase === 'discard' && mj.current === 0) {
-      const result = mj.discard(0, tileElement.getAttribute('data-tile-id'));
+      const result = turn(mj, 'discard', 0, tileElement.getAttribute('data-tile-id'));
       if (!result.ok) return toast(result.message);
       sound('click');
       renderMahjong();
@@ -1929,13 +1995,30 @@
     root.addEventListener('click', handleClick);
     wallet.onChange(updateChips);
     renderLobby();
-    if (wallet.migrated) {
+    if (wallet.storageError) {
+      global.setTimeout(() => toast(wallet.storageError), 350);
+    } else if (wallet.migrated) {
       global.setTimeout(() => toast('检测到异常账目，钱包已重置'), 400);
     }
   }
 
   global.LeisureCasino = {
     init,
+    pending() {
+      if (!wallet?.table) return null;
+      const g = wallet.round;
+      const detail = wallet.table.key === 'blackjack'
+        ? (g.phase === 'insurance' ? '待选保险' : `第 ${g.activeHand + 1} 手`)
+        : tierConfig(wallet.table.tier).name;
+      return { title: GAME_META[wallet.table.key].title, detail: `${detail} · 已投入 ${money(g.stake)}` };
+    },
+    backupStatus() {
+      return {
+        blocked: !!wallet.readOnly || !!wallet.storageError,
+        inEvent: !!events.session,
+        balance: wallet.balance, debt: wallet.debt, raw: wallet.lastRaw
+      };
+    },
     eventStatus() {
       return events.status();
     },
@@ -1947,11 +2030,13 @@
     },
     enter() {
       if (!root) return;
+      if (!activeGame && wallet.table) {
+        currentTier = wallet.table.tier;
+        return openGame(wallet.table.key, wallet.round);
+      }
       refreshScreen();
       updateChips();
-      if (activeGame === 'threecard') scheduleTcAi();
-      if (activeGame === 'doudizhu') scheduleDdzAi();
-      if (activeGame === 'mahjong') scheduleMjAi();
+      scheduleOpponent();
     },
     leave() {
       if (!sicboRolling) clearTimer();
@@ -1960,7 +2045,7 @@
       return wallet?.balance || 0;
     },
     reset() {
-      backToLobby();
+      leaveTable();
     }
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

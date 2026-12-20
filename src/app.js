@@ -407,7 +407,13 @@
   });
 
   let poolMode = readStorage(STORAGE.poolMode, 'eight');
-  if (!['eight', 'nine', 'snooker'].includes(poolMode)) poolMode = 'eight';
+  if (!['eight', 'nine', 'snooker', 'practice'].includes(poolMode)) poolMode = 'eight';
+  let poolDrill = 0;
+  let lastPractice = null;
+  let practiceShots = 0;
+  let practiceHits = 0;
+  let replaying = false;
+  let lastClack = 0;
   let poolDifficultyValue = readStorage(STORAGE.poolDifficulty, 'normal');
   if (!['easy', 'normal', 'hard'].includes(poolDifficultyValue)) poolDifficultyValue = 'normal';
   let poolGame = null;
@@ -681,10 +687,158 @@
     if (!keys.length) {
       list.innerHTML = '<div class="library-empty">暂无最近记录</div>';
     }
+    const pending = window.LeisureCasino.pending();
+    $('.spotlight-copy h3').textContent = pending ? pending.title : '闲趣杯';
+    $('#homeCup').firstChild.nodeValue = pending ? '继续牌局 ' : '查看挑战 ';
+    if (pending) {
+      $('#cupSummary').textContent = pending.detail;
+      return;
+    }
     const status = window.LeisureCasino.eventStatus();
     $('#cupSummary').textContent = status.cup
       ? `第 ${status.cup.stage + 1} 关 · 杯赛筹码 ${status.cup.balance.toLocaleString('zh-CN')}`
       : '21 点 · 骰宝 · 炸金花';
+  }
+
+  // 手动备份单独存放，预览时不加载 TXT 正文。更新预览和书架共用一次事务。
+  async function backupStore(mode, operation) {
+    const db = await new Promise((resolve, reject) => {
+      const open = indexedDB.open('xianqu.backup.v1', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('manual');
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction('manual', mode);
+        tx.onabort = () => reject(tx.error);
+        try {
+          const request = operation(tx.objectStore('manual'));
+          tx.oncomplete = () => resolve(request.result);
+        } catch (error) {
+          tx.abort();
+          reject(error);
+        }
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  // 已存在的书和阅读进度优先，书籍元数据和正文成对补回。
+  async function restoreBooks(books) {
+    if (!books.length) return;
+    const db = await openReaderDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(['books', 'contents'], 'readwrite');
+      const shelf = tx.objectStore('books');
+      const contents = tx.objectStore('contents');
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+      for (const { meta, content } of books) {
+        const key = shelf.getKey(meta.id);
+        const body = contents.getKey(meta.id);
+        body.onsuccess = () => {
+          if (key.result === undefined) shelf.add(meta);
+          if (body.result === undefined) contents.add(content);
+        };
+      }
+    });
+  }
+
+  function bindBackup() {
+    const dialog = $('#backupSheet');
+    const hint = $('#backupHint');
+    const save = $('#backupSave');
+    const restore = $('#backupRestore');
+    const include = $('#backupBooks');
+    const close = $('#backupClose');
+    const walletKey = 'xianqu.chips.v2';
+    const keys = [PROGRESS_KEY, ...Object.values(STORAGE), walletKey];
+    let saved, busy = false;
+    const describe = item => [
+      item.title, '余额 ' + item.balance.toLocaleString('zh-CN'), '负债 ' + item.debt.toLocaleString('zh-CN'),
+      item.ids ? '书架 ' + item.ids.length + ' 本' : '未含书架'
+    ].join(' · ');
+    function current() {
+      const { balance, debt, raw, blocked } = window.LeisureCasino.backupStatus();
+      if (blocked || raw !== localStorage.getItem(walletKey)) throw Error('wallet');
+      return { balance, debt, title: currentTitle().name, ids: readerBooks.map(b => b.id) };
+    }
+    function missing() {
+      return saved && (keys.some(k => typeof saved.values[k] === 'string' && localStorage.getItem(k) === null)
+        || saved.ids?.some(id => !readerBooks.some(b => b.id === id)));
+    }
+    function preview(message) {
+      $('#backupCurrent').textContent = describe(current());
+      $('#backupTime').textContent = saved ? '备份于 ' + new Date(saved.time).toLocaleString('zh-CN') : '尚无备份';
+      $('#backupSaved').textContent = saved ? describe(saved) : '含账目、牌局、称号、成绩和设置';
+      save.textContent = saved ? '更新备份' : '创建备份';
+      save.disabled = false;
+      restore.disabled = !missing() || window.LeisureCasino.backupStatus().inEvent;
+      hint.textContent = message || '只补回缺失的记录，已有账目和书籍会保留。清除应用数据也会删除本机备份。';
+    }
+    async function run(task) {
+      if (busy) return;
+      busy = save.disabled = restore.disabled = include.disabled = close.disabled = true;
+      try {
+        await task();
+      } catch (error) {
+        hint.textContent = error?.message === 'wallet' ? '当前账目未同步，请重开闲趣后再试。'
+          : '操作未完成，请检查本机空间后重试。已有数据会保留。';
+      } finally {
+        busy = include.disabled = close.disabled = false;
+      }
+    }
+    dialog.oncancel = event => { if (busy) event.preventDefault(); };
+    close.onclick = () => dialog.close();
+    $('#backupOpen').onclick = () => run(async () => {
+      $('#appearanceSheet').close();
+      $('#backupCurrent').textContent = $('#backupSaved').textContent = '';
+      $('#backupTime').textContent = '正在读取…';
+      hint.textContent = '';
+      dialog.showModal();
+      saved = await backupStore('readonly', store => store.get('preview'));
+      include.checked = !!saved?.ids;
+      preview();
+    });
+    save.onclick = () => run(async () => {
+      if (saved && !window.confirm('替换上次的本机备份？' +
+          (saved.ids?.length && !include.checked ? '新备份将不再包含书架。' : ''))) return preview();
+      hint.textContent = '正在备份…';
+      const books = [];
+      if (include.checked) {
+        for (const meta of await getAllReaderBooks()) {
+          const content = await getReaderContent(meta.id);
+          if (!content) throw Error('incomplete');
+          books.push({ meta, content });
+        }
+      }
+      const snapshot = {
+        ...current(), time: Date.now(), ids: include.checked ? books.map(b => b.meta.id) : null,
+        values: Object.fromEntries(keys.map(k => [k, localStorage.getItem(k)]))
+      };
+      await backupStore('readwrite', store => {
+        store.put(books, 'books');
+        return store.put(snapshot, 'preview');
+      });
+      saved = snapshot;
+      preview('已在本机备份。' + (include.checked ? '已包含书架和阅读进度。' : '未包含 TXT 书架。'));
+    });
+    restore.onclick = () => run(async () => {
+      if (!missing() || !window.confirm('仅补回缺失的存档和书籍，随后重新打开闲趣。未保存的小游戏进度将丢失，继续吗？')) return preview();
+      hint.textContent = '正在补回缺失记录…';
+      const books = saved.ids?.length ? await backupStore('readonly', store => store.get('books')) : [];
+      await restoreBooks(books);
+      current();
+      // 账目是单个原子记录，永远不拆出余额、借据或未结算的押注单独恢复。
+      for (const k of keys) {
+        if (typeof saved.values[k] === 'string' && localStorage.getItem(k) === null) {
+          localStorage.setItem(k, saved.values[k]);
+        }
+      }
+      location.reload();
+    });
   }
 
   function bindAppearance() {
@@ -814,6 +968,14 @@
     stageTitle.classList.add('is-switching');
 
 
+    if (previousGame !== nextGame && gomoku.status === 'thinking') {
+      if (previousGame === 'gomoku') {
+        gomoku.aiGeneration++;
+        stopSearch();
+      } else if (nextGame === 'gomoku') {
+        scheduleAIMove();
+      }
+    }
     if (nextGame === 'gomoku') {
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(resizeBoard);
@@ -1613,8 +1775,16 @@
     return ended;
   }
 
-  function scheduleAIMove() {
+  let searchWorker = null;
+
+  function stopSearch() {
     window.clearTimeout(gomoku.aiTimer);
+    searchWorker?.terminate();
+    searchWorker = null;
+  }
+
+  function scheduleAIMove() {
+    stopSearch();
     gomoku.aiGeneration += 1;
     const generation = gomoku.aiGeneration;
     const delay = 420 + Math.random() * 280;
@@ -1623,17 +1793,38 @@
       gomoku.aiTimer = null;
       if (generation !== gomoku.aiGeneration || gomoku.status !== 'thinking') return;
 
-      const move = Core.chooseMove(gomoku.grid, Core.WHITE, gomoku.difficulty);
-      if (!move) {
-        gomoku.status = 'draw';
-        gomoku.winningLine = null;
-        finishGomokuGame();
-        return;
-      }
-      commitMove(move.row, move.col, Core.WHITE);
-      updateBoardCursor(null);
-      if (gomoku.status === 'playing') {
-        scheduleBoardDraw();
+      const valid = () => generation === gomoku.aiGeneration && gomoku.status === 'thinking';
+      const receive = move => {
+        if (!valid()) return;
+        stopSearch();
+        if (!move) {
+          gomoku.status = 'draw';
+          gomoku.winningLine = null;
+          finishGomokuGame();
+          return;
+        }
+        commitMove(move.row, move.col, Core.WHITE);
+        updateBoardCursor(null);
+        if (gomoku.status === 'playing') scheduleBoardDraw();
+      };
+      const fallback = () => {
+        if (valid()) receive(Core.chooseMove(gomoku.grid, Core.WHITE, gomoku.difficulty));
+      };
+      if (!window.Worker || !['hard', 'master'].includes(gomoku.difficulty)) return fallback();
+      let url;
+      try {
+        url = URL.createObjectURL(new Blob([Core.gomokuWorkerSource()], { type: 'text/javascript' }));
+        searchWorker = new Worker(url);
+        searchWorker.onmessage = event => receive(event.data);
+        searchWorker.onerror = error => {
+          error.preventDefault();
+          fallback();
+        };
+        searchWorker.postMessage({ grid: gomoku.grid, difficulty: gomoku.difficulty });
+      } catch {
+        fallback();
+      } finally {
+        if (url) URL.revokeObjectURL(url);
       }
     }, delay);
   }
@@ -1688,7 +1879,7 @@
 
   function resetGomoku(options) {
     const settings = options || {};
-    window.clearTimeout(gomoku.aiTimer);
+    stopSearch();
     gomoku.aiTimer = null;
     gomoku.aiGeneration += 1;
     gomoku.grid = Core.createBoard();
@@ -1711,7 +1902,7 @@
 
   function undoGomoku() {
     if (undoButton.disabled) return;
-    window.clearTimeout(gomoku.aiTimer);
+    stopSearch();
     gomoku.aiTimer = null;
     gomoku.aiGeneration += 1;
 
@@ -2777,7 +2968,7 @@
     try {
       await putReaderMeta(readerActiveBook);
     } catch (error) {
-      /* Progress saving is best effort. */
+      showToast('阅读进度未保存，请检查本地存储空间', '!');
     }
   }
 
@@ -2868,9 +3059,9 @@
     if (!readerActiveBook || !readerContentData) return;
     const next = readerChapterIndex + delta;
     if (next < 0 || next >= readerContentData.chapters.length) return;
-    saveReaderProgressNow();
     readerScrollRatio = 0;
     renderReaderChapter(next, 0);
+    saveReaderProgressNow();
   }
 
   async function reparseReaderEncoding() {
@@ -2989,13 +3180,16 @@
   }
 
   function poolDefaultAngle() {
+    if (poolMode === 'practice') return lastPractice?.angle ?? poolGame.startAngle;
     return poolMode === 'snooker' ? 0.02 : 0;
   }
 
   function resetPoolGame() {
     clearPoolAiTimer();
     cancelPoolCharge();
+    replaying = false;
     poolGame = new Core.PoolGame(poolMode, {
+      drill: poolMode === 'practice' ? poolDrill : null,
       difficulty: poolDifficultyValue,
       random: Math.random
     });
@@ -3034,6 +3228,7 @@
     poolCanvas.height = 1040;
     poolCtx.setTransform(2, 0, 0, 2, 0, 0);
     poolGame = new Core.PoolGame(poolMode, {
+      drill: poolMode === 'practice' ? poolDrill : null,
       difficulty: poolDifficultyValue,
       random: Math.random
     });
@@ -3083,6 +3278,17 @@
       const inMotion = poolGame.phase === 'rolling';
       if (inMotion) {
         const event = poolGame.update(dt);
+        const impacts = poolGame.impacts;
+        if (impacts.pot) {
+          tone(168, { type: 'triangle', duration: 0.14, gain: 0.055, slideTo: 73 });
+          tone(110, { type: 'sine', duration: 0.09, gain: 0.025, delay: 0.045 });
+        } else if (now - lastClack > 52 && (impacts.contact > 36 || impacts.rail)) {
+          const ball = impacts.contact > 36;
+          const gain = ball ? Math.min(0.06, 0.012 + impacts.contact / 45000) : 0.027;
+          tone(ball ? 1220 : 280, { type: 'triangle', gain, duration: ball ? 0.036 : 0.062, slideTo: ball ? 590 : 140 });
+          lastClack = now;
+        }
+        poolGame.impacts = {};
         if (event) handlePoolShotEvent(event);
       }
       if (poolCharging) updatePoolCharge(now);
@@ -3136,6 +3342,16 @@
   }
 
   function handlePoolShotEvent(event) {
+    if (event?.type === 'practice') {
+      if (!replaying) {
+        practiceShots++;
+        if (event.hit) practiceHits++;
+      }
+      replaying = false;
+      updatePoolUI();
+      drawPool();
+      return;
+    }
     updatePoolUI();
     if (event && event.foul) Sound.error();
     if (poolGame.phase === 'over') {
@@ -3153,6 +3369,22 @@
     const state = poolGame.getState();
     const isHumanTurn = state.turn === 'human' && state.phase !== 'over';
     const canAim = state.phase === 'aiming' && state.turn === 'human';
+    const drill = poolMode === 'practice';
+    poolDifficulty.hidden = drill;
+    $('#poolDrills').hidden = !drill;
+    $('#poolReplay').hidden = !drill || !lastPractice || state.phase === 'rolling';
+    poolNewButton.textContent = drill ? '重摆' : '新一局';
+    $('.pool-scoreboard').hidden = drill;
+    $('#practiceBar').hidden = !drill;
+    if (drill) {
+      $('#practiceInfo').textContent = replaying ? '单杆回放' : '单杆练习';
+      $('#practiceStats').textContent = '进球 ' + practiceHits + ' / ' + practiceShots;
+      $$('#poolDrills button').forEach(button => {
+        const selected = Number(button.dataset.drill) === poolDrill;
+        button.classList.toggle('is-active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+      });
+    }
 
     poolModeControl.querySelectorAll('button[data-mode]').forEach((button) => {
       const active = button.dataset.mode === poolMode;
@@ -3201,10 +3433,10 @@
     poolStatus.textContent = status;
 
     const waiting = !canAim || state.phase === 'rolling';
-    poolShootButton.disabled = !canAim || poolCharging;
+    poolShootButton.disabled = (!canAim && state.phase !== 'complete') || poolCharging;
     poolPower.disabled = !canAim || poolCharging;
     poolCanvas.classList.toggle('is-waiting', waiting);
-    poolShootButton.textContent = state.phase === 'ball-in-hand' ? '先放母球' : '击球';
+    poolShootButton.textContent = state.phase === 'complete' ? '再试' : state.phase === 'ball-in-hand' ? '先放母球' : '击球';
     poolThinking.hidden = !(state.turn === 'ai' && state.phase !== 'over' && state.phase !== 'rolling');
 
     if (state.phase === 'over') {
@@ -3459,7 +3691,7 @@
 
   function drawPool() {
     if (!poolGame || poolView.hidden) return;
-    const state = poolGame.getState();
+    const state = poolGame.getRenderState();
     if (pool3d) {
       drawPoolScene(state);
       return;
@@ -4126,7 +4358,8 @@
     if (!poolGame || poolGame.phase !== 'aiming' || poolGame.turn !== 'human') return;
     if (!poolGame.cueBall.active) return;
     const strength = Math.max(1, Math.min(100, Number(power) || 55));
-    Sound.click();
+    tone(410, { duration: 0.052, gain: 0.02 + strength * 0.00028, type: 'triangle', slideTo: 155 });
+    if (poolMode === 'practice' && !replaying) lastPractice = { angle: poolAimAngle, strength };
     poolAiPreview = false;
     poolPower.value = String(Math.round(strength));
     poolPowerValue.textContent = String(Math.round(strength));
@@ -4136,6 +4369,7 @@
   }
 
   function shootPool() {
+    if (poolGame.phase === 'complete') return resetPoolGame();
     if (poolCharging) return;
     const power = Number(poolPower.value) || 55;
     executePoolShot(power);
@@ -4144,7 +4378,7 @@
   /* 键盘 ------------------------------------------------------------------ */
 
   function handleGameKeys(event) {
-    if (!helpModal.hidden || $('#appearanceSheet').open || (rankModal && !rankModal.hidden)) return;
+    if (!helpModal.hidden || $('dialog[open]') || (rankModal && !rankModal.hidden)) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const target = event.target;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
@@ -4186,7 +4420,7 @@
     home: [
       { title: '快速打开', text: '在首页或左侧栏选择游戏和书架。最近打开按访问顺序排列，点击标题旁的侧栏图标可以腾出更多空间。' },
       { title: '挑战与徽章', text: '从闲趣杯进入每日挑战、月度目标与三关杯赛。牌局尚未结束时，先返回当前牌局。' },
-      { title: '外观和数据', text: '从侧栏打开外观，选择浅色、深色或跟随系统。游戏战绩、筹码、书籍和偏好仅保存在本机。' }
+      { title: '设置和备份', text: '在侧栏「设置」切换外观或创建本机备份。补回缺失记录时，已有账目和书籍会保留。' }
     ],
     guess: [
       {
@@ -4280,7 +4514,11 @@
     ],
     pool: [
       {
-        title: '三种单机模式',
+        title: '单杆练习',
+        text: '选择直线、薄切或长台，击球后可重摆或回放上一杆。回放不计次数，练习不影响称号。'
+      },
+      {
+        title: '三种比赛模式',
         text: '中八、九球、斯诺克都采用人机对战。切换模式会立即摆好新的球局。'
       },
       {
@@ -4320,6 +4558,10 @@
         text: '初始 10,000 筹码。每天可以在牌桌领取 2,000；余额低于 500 时还能领取一次 1,000 救济。筹码只在本机娱乐，不涉及现金、充值或提现。'
       },
       {
+        title: '继续牌局',
+        text: '切换侧栏或关闭窗口会保留普通牌局。下次点首页的「继续牌局」即可接着打。主动放弃会损失已投入的筹码，骰宝开骰前可撤注。'
+      },
+      {
         title: '挑战与闲趣杯',
         text: '每日挑战免费，21 点、骰宝、炸金花按日轮换，净赢一局记一天。本月累计完成 5 天获得月度徽章，挑战不奖励筹码，不改变称号。\n\n每次报名闲趣杯用 1,000 筹码，带 10,000 独立筹码依次过三关，每关净赢一局晋级。低于 50 筹码淘汰，离桌可续赛。杯赛中不能借款、领补给或转出筹码。首次夺冠得 2,000 筹码和冠军徽章，重玩不重复发奖。'
       },
@@ -4333,7 +4575,7 @@
       },
       {
         title: '21 点',
-        text: '庄家软 17 要牌，明牌为 A 时先问保险，再和 10 点牌一样检查黑杰克。保险最多为原注一半，庄家黑杰克时 1 赔 2。天然黑杰克赔 6:5。\n\n首两张同点数可再押一注分牌，最多四手。分 A 后每手只补一张。其他手牌首两张 9–11 点可加倍。分牌后的 21 点赔 1:1。各手依次操作，最后统一结算。'
+        text: '庄家软 17 要牌，明牌为 A 时先问保险，再和 10 点牌一样检查黑杰克。保险最多为原注一半，庄家黑杰克时 1 赔 2。天然黑杰克赔 6:5。\n\n首两张同点数可再押一注分牌，最多四手。分 A 后每手只补一张。其他手牌首两张 9–11 点可加倍。分牌后的 21 点赔 1:1。各手依次操作，统一结算后可点「复盘」查看每手盈亏。'
       },
       {
         title: '炸金花',
@@ -4404,6 +4646,7 @@
 
   function bindEvents() {
     bindAppearance();
+    bindBackup();
     $('#homeFilter').addEventListener('click', event => {
       const choice = event.target.closest('[data-filter]');
       if (!choice) return;
@@ -4420,7 +4663,7 @@
     });
     $('#homeCup').addEventListener('click', () => {
       setActiveGame('casino');
-      window.LeisureCasino.showEvents();
+      if (!window.LeisureCasino.pending()) window.LeisureCasino.showEvents();
     });
     $$('.nav-item').forEach((item) => {
       item.addEventListener('click', () => {
@@ -4594,9 +4837,9 @@
     readerTocList.addEventListener('click', (event) => {
       const item = event.target.closest('[data-chapter-index]');
       if (!item) return;
-      saveReaderProgressNow();
       readerScrollRatio = 0;
       renderReaderChapter(Number(item.dataset.chapterIndex), 0);
+      saveReaderProgressNow();
       readerToc.hidden = true;
       readerContentWrap.classList.remove('is-toc-open');
     });
@@ -4637,12 +4880,17 @@
     readerPrev.addEventListener('click', () => goReaderChapter(-1));
     readerNext.addEventListener('click', () => goReaderChapter(1));
     document.addEventListener('keydown', handleReaderKeyboard);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && readerActiveBook) saveReaderProgressNow();
+    });
 
     poolModeControl.addEventListener('click', (event) => {
       const button = event.target.closest('button[data-mode]');
       if (!button || button.dataset.mode === poolMode) return;
       poolMode = button.dataset.mode;
       writeStorage(STORAGE.poolMode, poolMode);
+      lastPractice = null;
+      practiceShots = practiceHits = 0;
       resetPoolGame();
     });
     poolDifficulty.addEventListener('click', (event) => {
@@ -4655,6 +4903,20 @@
       showToast(`小白难度：${button.textContent}`);
     });
     poolNewButton.addEventListener('click', resetPoolGame);
+    $('#poolDrills').addEventListener('click', e => {
+      const choice = e.target.closest('[data-drill]');
+      if (!choice || Number(choice.dataset.drill) === poolDrill) return;
+      poolDrill = Number(choice.dataset.drill);
+      lastPractice = null;
+      practiceShots = practiceHits = 0;
+      resetPoolGame();
+    });
+    $('#poolReplay').addEventListener('click', () => {
+      if (!lastPractice || poolMode !== 'practice' || poolGame.phase === 'rolling') return;
+      resetPoolGame();
+      replaying = true;
+      executePoolShot(lastPractice.strength);
+    });
     poolShootButton.addEventListener('click', shootPool);
     poolPower.addEventListener('input', () => {
       if (poolCharging) return;
@@ -4795,5 +5057,29 @@
     });
   }
 
-  init();
+  // 只允许一个可写窗口，关闭时自动释放。钱包另有旧版本覆盖检查。
+  function launch() {
+    try { localStorage.setItem('xianqu.data.version', '1.28.0'); } catch {}
+    init();
+  }
+
+  if (navigator.locks?.request) {
+    let entered = false;
+    navigator.locks.request('xianqu.active.v1', { ifAvailable: true }, async lock => {
+      if (!lock) {
+        const dialog = $('#otherWindow');
+        dialog.oncancel = e => e.preventDefault();
+        dialog.querySelector('button').onclick = () => location.reload();
+        dialog.showModal();
+        return;
+      }
+      entered = true;
+      launch();
+      await new Promise(resolve => window.addEventListener('pagehide', resolve, { once: true }));
+    }).catch(error => {
+      if (!entered) launch();
+      else console.error(error);
+    });
+    window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+  } else launch();
 })();

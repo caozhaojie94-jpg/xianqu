@@ -4,17 +4,17 @@
 
 ## 1. 当前状态
 
-- 当前版本 **v1.25.0**
-- [最新发布](https://github.com/caozhaojie94-jpg/xianqu/releases/tag/v1.25.0)
+- 当前版本 **v1.28.0**
+- [最新发布](https://github.com/caozhaojie94-jpg/xianqu/releases/tag/v1.28.0)
 - 仓库：https://github.com/caozhaojie94-jpg/xianqu
 - 本地项目目录：
   `C:\Users\60177\Documents\deepseek-harness\default-workspace\leisure-games`
 - 已安装桌面程序：
-  `C:\Users\60177\Desktop\闲趣 v1.25.0\闲趣.exe`
+  `C:\Users\60177\Desktop\闲趣 v1.28.0\闲趣.exe`
 - 桌面快捷方式：`C:\Users\60177\Desktop\闲趣.lnk`
 - 最新桌面压缩包：`leisure-games\闲趣桌面版-Windows.zip`
 
-v1.25.0 改进牌桌、3D 台球、五子棋与各页信息层次，未改动 `src/core.js` 和 `src/casino-core.js`。之前的 v1.24.0 已交付 v1.22 至 v1.24 的三个阶段。
+v1.28.0 合并交付体验评估提出的四个阶段。五张普通牌桌可续局，新增本机备份、台球三组练习与回放、21 点复盘，五子棋改用后台搜索。升级前先退出旧版本，避免旧程序写回无法识别新字段的存档。
 
 - 已完成 21 点多手和保险、局中借款限制、骰宝 17 区、四人炸金花、高额桌 AI、每日挑战、月度徽章和可续赛的三关闲趣杯。
 - 默认入口为「今天」，保留旧页面的哈希链接。参考 iOS 更新了侧栏、各游戏、牌桌、账户、称号、外观和阅读界面。
@@ -32,7 +32,8 @@ leisure-games/
     casino-app.js       牌桌界面、桌型、还款界面、游戏交互
     casino.css / casino-v2.css / casino-v3.css
     styles.css / rank.css  外观、侧栏、各游戏、阅读器与称号
-    tests/casino.test.js  Node 内置测试，使用隔离存档
+    tests/casino.test.js、tests/pool.test.js  Node 核心测试
+    tests/browser.js    可选 Playwright + Edge 隔离交互测试
     pool3d.js           台球 WebGL 渲染
     vendor/three.min.js  Three.js r160（MIT，离线内联）
   build-web.js          把 src 内联成 leisure-games.html
@@ -61,7 +62,8 @@ foreach ($file in Get-ChildItem -Path '.\src\*.js','.\src\tests\*.js','.\build-w
   & $node --check $file.FullName
   if ($LASTEXITCODE -ne 0) { throw $file.Name }
 }
-& $node --test .\src\tests\casino.test.js
+& $node --test .\src\tests\casino.test.js .\src\tests\pool.test.js
+if ($LASTEXITCODE -ne 0) { throw '核心测试失败' }
 ```
 
 构建网页：
@@ -87,9 +89,10 @@ foreach ($file in Get-ChildItem -Path '.\src\*.js','.\src\tests\*.js','.\build-w
 - `node --check` 检查修改过的 JS。
 - 用 Node 配合假 `window.localStorage` 直接测试 `casino-core.js` 的借贷、还本、层级和桌限。
 - 可用 Edge 无头模式 + CDP 测试界面；测试浏览器使用独立用户数据目录，不要覆盖真实桌面数据。
-- 无需 npm 安装。v1.25.0 已通过 15 组 Node 测试，包括骰宝全部 216 种开骰与 17 个区域、跨月徽章、重复通关与存储失败。
+- 核心测试只用 Node 内置模块。v1.28.0 通过 22 组测试，包含全部 216 种骰子与 17 个区域、杯赛奖励、写入失败、五桌恢复和三种台球比赛的固定开球。
+- 完成网页构建后，在可加载 `playwright` 的 Node 环境执行 `& $node .\src\tests\browser.js`。需要 Microsoft Edge，测试运行时拦截虚拟地址 `https://xianqu.test`，不访问桌面玩家存档。
 - 本次使用隔离 Edge 在 1240×810、900×600 检查各入口、明暗外观、键盘弹窗、书架导入与重载，并在牌局中验证保险、四手、信用或称号独立解锁、三关逐关重载和 WebGL 3D。使用模拟存档，不读取玩家数据。
-- v1.25.0 另测了五张牌桌在两种窗口下的布局和操作、20 张手牌首尾选择及出牌、五子棋人机落子与悔棋、中八蓄力击球、九球与斯诺克切换和禁用 WebGL 的 2D 回退。
+- 增测 760×540 下摇骰按钮、20 张牌首尾选择及出牌、五子棋长考切页、无 WebGL 的 2D 回退和 TXT 恢复。60 组开球在 30、60、120、144 Hz 下的进球、犯规、换手等结果与 v1.25.0 的 60 Hz 基线一致。
 
 ## 4. 当前关键规则
 
@@ -144,10 +147,13 @@ foreach ($file in Get-ChildItem -Path '.\src\*.js','.\src\tests\*.js','.\build-w
   - `loanLots`（每笔 `{id, face, debtAdded, debtRemaining, createdAt}`）
   - `autoRepay`
   - `lastDaily`、`lastRescue`、`ledger`
+  - `table` 保存未完成的普通牌局，包括 `id`、`key`、`tier` 和 `state`。结束时为 `null`。加载后通过对应的游戏类恢复 `wallet.round`，炸金花的 `acted` 还原为 Set。
   - `events` 包含 `days`、`badges`、`cup` 和 `cupWins`。报名费、首通奖励与赛事记录在同一个存档内写入。`cup.round` 存放未完成的杯赛局面，包含牌堆、操作轮次或可撤回的骰注。
 - `xianqu.appearance.v1` 保存主题、减少动态效果和紧凑侧栏。`xianqu.recent.v1` 保存最近打开的入口。
 - `xianqu.progress.v1`：称号、积分、高难度挑战、游戏记录。
-- `xianqu.data.version`：写入版本号，不用于清空数据。
+- `xianqu.data.version` 在获得活动窗口权限后写入，不用于清空数据。
+- 升级旧信用模型或修复异常数据前，原始钱包保存在 `xianqu.chips.v2.before-migration`。读取失败或不能识别牌局时禁止覆盖。
+- `xianqu.backup.v1` 是独立的 IndexedDB 数据库。`manual` 仓库的 `preview` 与 `books` 一次提交，备份包含可选的书籍和阅读进度。只向缺失的键补写，已有钱包整条跳过。保留原书架 `leisure-reader`。清除桌面用户目录会同时丢失本机备份。
 
 迁移原则：
 
@@ -160,7 +166,7 @@ foreach ($file in Get-ChildItem -Path '.\src\*.js','.\src\tests\*.js','.\build-w
 ## 6. 发布流程
 
 1. 更新以下版本位置：
-   - `src\index.html` 里 `xianqu.data.version` 和页脚桌面版本号；
+   - `src\app.js` 里 `xianqu.data.version` 和 `src\index.html` 页脚桌面版本号，
    - `desktop\src\AssemblyInfo.cs`；
    - `desktop\使用说明.txt` 版本行；
    - `README.md` 当前版本与下载链接；
@@ -219,6 +225,14 @@ foreach ($file in Get-ChildItem -Path '.\src\*.js','.\src\tests\*.js','.\build-w
 - 牌面、牌背和大厅插图由 `src/casino-app.js` 生成，样式在 `casino-v2.css` 和 `casino-v3.css`。暗牌不向 DOM 写入实际点数。检查多手、叫地主与出牌时，优先确认 900×600 下的边牌可操作。
 - 台球的 3D 台呢、库边、球体旋转、球杆、摄像机与瞄准投影在 `src/pool3d.js`。球心投影要与鼠标反投影使用同一高度。渲染只读取物理状态，切换模式时重置纹理朝向。`src/app.js` 保留 2D 绘制和输入。
 - 首页与牌桌大厅图形均为内联矢量图。五子棋缓存木纹与棋盘网格，尺寸变化时重绘。常驻说明已精简，帮助和重要结算提示需继续保留。
+
+### v1.28 续局、备份和单杆练习
+
+- UI 走 `turn` 调用 `ChipWallet.play` 或 `TableEvents.play`。在操作边界提交钱包与牌局，渲染函数不能顺便扣费或发奖。写入失败时回滚资金与牌序，玩家重试或让 AI 重新行动。骰宝先结算再播动画，未开骰离桌可撤注。
+- `navigator.locks` 限制同源的第二个活动窗口。钱包写入前再核对 `lastRaw`，兼容不支持 Web Locks 的环境。不要从旧窗口盲目覆盖。
+- 台球以每秒 60 次、每次 10 个子步推进，绘制取 `getRenderState`。练习使用中八的碰撞模型，不触发对战奖励。回放使用固定球位、上一杆角度和力度。
+- 五子棋由 `gomokuWorkerSource` 创建离线 Worker。重开、悔棋与切换页面需要使旧的搜索结果失效。阅读器切章和隐藏时及时提交进度。
+- 下一轮可优先收集不同显卡与缩放设置下的表现、单杆练习的难度和玩家对复盘的反馈。保持存档保护和既有桌限。
 
 ## 8. 交接后如何继续
 

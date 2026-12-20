@@ -2,15 +2,17 @@
 
 闲趣把十一种单机游戏和本地 TXT 阅读器放进一个 Windows 程序。解压后双击即可运行，游戏、书籍和进度都留在本机。
 
-**[下载 v1.25.0 Windows 版](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.25.0/Xianqu-Desktop-v1.25.0-Windows.zip)** · [更新记录](CHANGELOG.md) · [深色外观预览](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.25.0/Xianqu-Dark.png)
+**[下载 v1.28.0 Windows 版](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.28.0/Xianqu-Desktop-v1.28.0-Windows.zip)** · [更新记录](CHANGELOG.md) · [深色外观预览](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.28.0/Xianqu-Dark.png)
 
 项目地址：<https://github.com/caozhaojie94-jpg/xianqu>
 
-![闲趣 v1.25.0 的今天首页](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.25.0/Xianqu-Home.png)
+![闲趣 v1.28.0 的今天首页](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.28.0/Xianqu-Home.png)
 
 ## 从「今天」开始
 
-首页展示闲趣杯进度和八个图标入口，切换到「最近打开」就能找到上次玩的游戏或书架。参考 iOS 的侧栏、分段控件和分组列表，游戏中优先显示当前回合与操作，详细规则可从右上角的帮助查看。点击左上角可折叠侧栏，在「外观」里可以选择浅色、深色、跟随系统或减少动态效果。
+首页有八个入口。有未完的普通牌局时，点「继续牌局」就能接着打，平时这里会显示闲趣杯进度。切到「最近打开」可以找到上次玩的游戏或书架。点击左上角折叠侧栏，在左下角「设置」调整外观、减弱动态效果或管理本机备份。
+
+**老玩家升级前请先退出旧版，包括托盘中的窗口。** 保留 `%LOCALAPPDATA%\XianQu`，用新版打开即可接续存档。旧版不识别普通桌续局信息，升级后请避免交替使用。
 
 ## 挑战与闲趣杯
 
@@ -23,19 +25,21 @@
 | 内容 | 玩法 |
 |---|---|
 | **猜数字** | 1–300 随机数字，根据大小提示缩小范围，挑战最少次数 |
-| **五子棋** | 15×15 棋盘，和本地 AI「小白」对弈，支持四档难度与悔棋 |
+| **五子棋** | 15×15 棋盘，四档难度与悔棋。大师后台思考时仍可切页或重开 |
 | **2048** | 用方向键或 WASD 滑动合并数字，挑战更高分 |
 | **扫雷** | 9×9 / 12×12 / 16×16 三档棋盘，首点安全，支持插旗 |
 | **数字华容道** | 3×3 至 6×6 滑动数字归位，记录步数与最佳成绩 |
-| **台球** | 中八 / 九球 / 斯诺克三种模式，单机对战 AI |
+| **台球** | 中八、九球、斯诺克对战本地 AI，另有三种单杆练习 |
 | **牌桌** | 麻将 / 斗地主 / 21 点 / 炸金花 / 骰宝，本机筹码与每日补给 |
 | **小说阅读** | 导入本地 TXT，自动分章，书架、目录、进度与排版设置 |
 
 ## 牌桌与本机筹码
 
-![闲趣牌桌大厅](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.25.0/Xianqu-Lobby.png)
+![闲趣牌桌大厅](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.28.0/Xianqu-Lobby.png)
 
-v1.25.0 重绘了扑克牌、麻将和骰子。21 点分手时高亮当前手牌，斗地主在 900 像素宽的窗口也能选到全部 20 张牌。麻将牌河会标记最新打出的一张。
+v1.28.0 支持五张常规牌桌中途续局。切到其他游戏或关闭窗口后，牌序、当前手牌、回合和投入都能保留。主动离桌会提示放弃代价，确认后已投入的筹码不退。骰宝在开骰前离桌会退回下注，开骰后立即结算。
+
+21 点结束后点「复盘」，可查看分牌、要牌、加倍的操作顺序，逐手对照盈亏、保险、自动还款和余额变化。
 
 五张牌桌均可离线游玩。高额桌和豪客桌的 AI 会调整决策，发牌和开骰概率保持一致。
 
@@ -83,9 +87,11 @@ v1.25.0 重绘了扑克牌、麻将和骰子。21 点分手时高亮当前手牌
 
 ## 单机台球
 
-![中八开球视角](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.25.0/Xianqu-Pool.png)
+![中八开球视角](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.28.0/Xianqu-Pool.png)
 
-进入台球可在三种模式之间切换，均可与本机 AI 对战。
+想单练一杆时，选择「练习」里的直线、薄切或长台。每次从相同的球位出发，可以查看进球数和母球停点，回放上一杆的方向和力度。回放不增加练习次数，练习不影响筹码或称号。
+
+比赛采用固定步长模拟，显示器刷新率不同也能保持相同的击球结果。三种比赛都可以与本机 AI 对战。
 
 - **中八**：1–7 全色、8 号黑球、9–15 花色；开球后确定分组，先清完自己的一组，最后打黑 8。
 - **九球**的九颗目标球按菱形摆放，必须先碰当前最小号球，合法打进 9 号球获胜。
@@ -110,7 +116,7 @@ v1.25.0 重绘了扑克牌、麻将和骰子。21 点分手时高亮当前手牌
 - 自动识别「第 X 章 / 第 X 回 / 卷 / 番外」等标题，识别不到时按段落拆成小节；
 - 书架显示阅读进度，支持删除与继续阅读；
 - 阅读器支持目录、上一章 / 下一章、字号、行距、版心宽度、纸张 / 白纸 / 夜间主题；
-- 自动记住章节与滚动位置；
+- 切章时立即保存当前章节，同时记录滚动位置。
 - 文件、正文和进度只保存在本机，不会上传到任何服务器。
 
 阅读器快捷键：
@@ -123,14 +129,14 @@ v1.25.0 重绘了扑克牌、麻将和骰子。21 点分手时高亮当前手牌
 ## 下载与运行
 
 1. 打开 [Releases](https://github.com/caozhaojie94-jpg/xianqu/releases/latest)；
-2. 下载 `Xianqu-Desktop-v1.25.0-Windows.zip` 并完整解压到一个文件夹。
+2. 下载 `Xianqu-Desktop-v1.28.0-Windows.zip` 并完整解压到一个文件夹。
 3. 双击 `闲趣.exe`。
 
 直接下载：
 
-- [Xianqu-Desktop-v1.25.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.25.0/Xianqu-Desktop-v1.25.0-Windows.zip)
-- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.25.0/Xianqu.exe)
-- [SHA-256 校验值](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.25.0/SHA256SUMS.txt)
+- [Xianqu-Desktop-v1.28.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.28.0/Xianqu-Desktop-v1.28.0-Windows.zip)
+- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.28.0/Xianqu.exe)
+- [SHA-256 校验值](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.28.0/SHA256SUMS.txt)
 
 压缩包内只有两个文件：
 
@@ -171,7 +177,11 @@ v1.25.0 重绘了扑克牌、麻将和骰子。21 点分手时高亮当前手牌
 %LOCALAPPDATA%\XianQu
 ```
 
-升级前请退出旧版本，再打开新版。保留上述文件夹即可沿用筹码、借款、称号、书架和阅读进度。
+同一存档只需打开一个窗口。若提示账目未保存，请检查磁盘空间并重试。普通牌桌操作、自动还款和杯赛奖励会和对应的局面一起保存。
+
+在「设置 → 本机备份」查看当前存档和上次备份的时间、余额、负债、称号与书架数量。手动备份包含账目、未完成的普通牌局、杯赛进度、称号、成绩和偏好。勾选「同时备份 TXT 书架」才会包含书籍和阅读进度。
+
+「补回缺失项」只补回缺失的记录和书籍。现有账目优先，不会用旧余额替换新借据。恢复后应用会重新加载。备份只有一份，保存在本机同一个用户目录。换电脑或清理应用数据前，请另外保留自己的 TXT 和数据目录。
 
 ## 开发与重新构建
 
@@ -199,10 +209,12 @@ leisure-games/
 ```powershell
 git clone https://github.com/caozhaojie94-jpg/xianqu.git
 cd xianqu
-node --test .\src\tests\casino.test.js
+node --test .\src\tests\casino.test.js .\src\tests\pool.test.js
 node .\build-web.js
 powershell -NoProfile -ExecutionPolicy Bypass -File .\desktop\build.ps1
 ```
+
+已安装 Playwright 和 Microsoft Edge 的开发环境还可运行 `node .\src\tests\browser.js` 检查窗口互斥、局面与备份恢复、快速切章、台球回放和五子棋切页。测试使用隔离存档。
 
 构建脚本会重新生成 `leisure-games.html`、`desktop/dist-single/闲趣.exe` 和根目录的 `闲趣桌面版-Windows.zip`。
 
@@ -215,7 +227,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\desktop\build.ps1
 - 数字华容道先完成第一行，再逐行向下；
 - 台球先瞄准目标球与袋口的假想球位置，力度过小可能连球都碰不到；
 - 小说支持 GBK，导入老 TXT 如果出现乱码，在「排版」里手动换编码重新解析即可；
-- 首次运行如果 Windows 提示未知发布者，可选择「更多信息」→「仍要运行」。
+- 桌面程序未签名。请从项目发布页下载，并用 `Get-FileHash` 核对 SHA-256。
 
 ## 参与贡献
 

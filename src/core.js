@@ -6,7 +6,7 @@
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.LeisureCore = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function createLeisureCore() {
   'use strict';
 
   /* ------------------------------------------------------------------ */
@@ -1355,6 +1355,7 @@
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.config = POOL_MODES[this.mode];
       this.ballRadius = this.config.ballRadius;
+      this.drill = opts.drill ?? null;
       this.pocketRadius = this.config.pocketRadius;
       this.reset();
     }
@@ -1412,7 +1413,27 @@
       this.cueBall = this.balls.find(function (ball) {
         return ball.id === 0;
       });
+      this.accumulator = 0;
+      this.previous = null;
+      this.impacts = {};
+      if (this.drill !== null) this.setupDrill();
       return this;
+    }
+
+    setupDrill() {
+      // 三组固定球位与正常比赛共用台面和碰撞规则，仅单杆判定。
+      const layouts = [
+        [500, 361, 500, 179, '直线中袋'],
+        [288, 310, 669, 184, '薄切底袋'],
+        [224, 142, 715, 356, '长台走位']
+      ];
+      const [x, y, tx, ty, label] = layouts[this.drill];
+      const target = this.getBall(this.drill + 1);
+      Object.assign(this.cueBall, { x, y });
+      Object.assign(target, { x: tx, y: ty });
+      this.balls = [this.cueBall, target];
+      this.startAngle = Math.atan2(ty - y, tx - x);
+      this.message = label + ' · 打进 ' + target.id + ' 号球';
     }
 
     addBall(ball) {
@@ -1680,6 +1701,9 @@
 
     shoot(angle, power) {
       if (this.phase !== 'aiming' || !this.cueBall || !this.cueBall.active) return false;
+      this.accumulator = 0;
+      this.previous = null;
+      this.impacts = {};
       const strength = clamp(Number(power) || 50, 1, 100);
       const speed =
         (this.mode === 'snooker' ? 300 : 320) +
@@ -1754,6 +1778,7 @@
       for (let index = 0; index < this.pockets.length; index += 1) {
         const pocket = this.pockets[index];
         if (Math.hypot(ball.x - pocket.x, ball.y - pocket.y) < this.pocketRadius) {
+          this.impacts.pot = 1;
           ball.active = false;
           ball.vx = 0;
           ball.vy = 0;
@@ -1836,6 +1861,7 @@
           const relative = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
           if (relative < 0) {
             const impulse = (-(1 + 0.96) * relative) / 2;
+            this.impacts.contact = Math.max(this.impacts.contact || 0, -relative);
             a.vx -= impulse * nx;
             a.vy -= impulse * ny;
             b.vx += impulse * nx;
@@ -1853,6 +1879,7 @@
     markRail() {
       if (!this.shot) return;
       this.shot.railHits += 1;
+      this.impacts.rail = 1;
       if (this.shot.firstContact) {
         this.shot.railAfterContact = true;
       }
@@ -1864,10 +1891,36 @@
       });
     }
 
+    // 保留 v1.25 的 60 Hz 手感，每次物理更新固定十个子步。
     update(dt) {
       if (this.phase !== 'rolling') return null;
-      const total = Math.min(0.05, Math.max(0, dt || 0.016));
-      const steps = Math.max(10, Math.ceil(total / (1 / 600)));
+      this.accumulator += Math.min(0.05, Math.max(0, Number.isFinite(dt) ? dt : 1 / 60));
+      const tick = 1 / 60;
+      while (this.accumulator + 1e-12 >= tick) {
+        this.accumulator = Math.max(0, this.accumulator - tick);
+        this.previous = this.balls.map(b => ({ x: b.x, y: b.y, active: b.active }));
+        const event = this.stepFrame();
+        if (event || this.phase !== 'rolling') return event;
+      }
+      return null;
+    }
+
+    getRenderState() {
+      const state = this.getState();
+      if (this.phase !== 'rolling' || !this.previous) return state;
+      const alpha = Math.min(1, this.accumulator * 60);
+      state.balls.forEach((ball, index) => {
+        const old = this.previous[index];
+        if (!ball.active || !old.active) return;
+        ball.x = old.x + (ball.x - old.x) * alpha;
+        ball.y = old.y + (ball.y - old.y) * alpha;
+      });
+      return state;
+    }
+
+    stepFrame() {
+      const total = 1 / 60;
+      const steps = 10;
       const step = total / steps;
       for (let index = 0; index < steps; index += 1) {
         this.stepPhysics(step);
@@ -2255,7 +2308,15 @@
       if (!this.shot) return null;
       const shot = this.shot;
       let event;
-      if (this.mode === 'eight') {
+      if (this.drill !== null) {
+        this.phase = 'complete';
+        const hit = shot.potted.length > 0 && !shot.cuePotted;
+        const dx = Math.round(100 * (this.cueBall.x - POOL_WORLD.left) / (POOL_WORLD.right - POOL_WORLD.left));
+        const dy = Math.round(100 * (this.cueBall.y - POOL_WORLD.top) / (POOL_WORLD.bottom - POOL_WORLD.top));
+        this.message = shot.cuePotted ? '母球落袋' :
+          `${hit ? '进球' : '未进'} · 白球落点 横 ${dx}%  纵 ${dy}%`;
+        event = { type: 'practice', hit, foul: shot.cuePotted };
+      } else if (this.mode === 'eight') {
         event = this.resolveEightBallShot(shot);
       } else if (this.mode === 'nine') {
         event = this.resolveNineBallShot(shot);
@@ -2475,8 +2536,13 @@
     immediateWinningCells: immediateWinningCells,
     scanThreats: scanThreats,
     vcfSearch: vcfSearch,
-    chooseMove: chooseMove
+    chooseMove: chooseMove,
+    // 单文件、file:// 与 WebView2 共用同一搜索实现，无须另载脚本。
+    gomokuWorkerSource() {
+      return `const rules = (${createLeisureCore.toString()})();
+        self.onmessage = ({ data }) => {
+          self.postMessage(rules.chooseMove(data.grid, rules.WHITE, data.difficulty));
+        };`;
+    }
   };
 });
-
-  

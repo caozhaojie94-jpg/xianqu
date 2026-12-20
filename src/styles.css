@@ -5255,7 +5255,17 @@ button:not(:disabled):active { transform: scale(.975); }
 .pref-toggle input::before { content: ""; display: block; width: 20px; height: 20px; background: white; border-radius: 50%; box-shadow: 0 1px 4px #0003; transition: transform .24s var(--press); }
 .pref-toggle input:checked { background: #2cbe5f; }
 .pref-toggle input:checked::before { transform: translateX(17px); }
-.appearance-sheet p { margin: 10px 0 0; color: var(--text-3); font-size: 12px; }
+#backupOpen, #backupSheet header { display: flex; align-items: center; justify-content: space-between; }
+#backupOpen { width: 100%; border-top: 1px solid var(--separator); font-size: 15px; padding: 12px 0 0; }
+#backupOpen span { font-size: 22px; line-height: 1; }
+#backupClose { color: var(--blue); font-weight: 600; border: 0; background: transparent; padding: 8px; }
+#backupPreview { background: var(--card-bg); border-radius: 16px; margin: 14px 0; font-size: 14px; }
+#backupPreview section { padding: 11px 14px; }
+#backupPreview section + section { border-top: 1px solid var(--separator); }
+#backupPreview span { display: block; margin-top: 4px; color: var(--text-2); font-size: 13px; line-height: 1.65; }
+#backupSheet .pref-toggle { border-top: none; padding: 4px 0; font-size: 14px; }
+#backupSheet #backupHint { min-height: 3em; line-height: 1.5; }
+#backupSheet [disabled] { opacity: .48; cursor: default; }
 .help-modal, body .chip-modal {
   border-radius: 27px;
   max-height: calc(100dvh - 48px);
@@ -5271,7 +5281,7 @@ button:not(:disabled):active { transform: scale(.975); }
 .help-step strong { font-size: 15px; }
 .help-step p { white-space: pre-line; font-size: 13px; line-height: 1.65; }
 .modal-close, body .chip-modal-close { color: var(--text-2); background: var(--card-soft); border-radius: 50%; }
-.toast { font-size: 13px; border-radius: 99px; box-shadow: 0 4px 16px #0d16241f; }
+.toast { z-index: 1500; font-size: 13px; border-radius: 99px; box-shadow: 0 4px 16px #0d16241f; }
 html.compact-nav { --pane: 83px; }
 .compact-nav .sidebar { padding-inline: 8px; }
 .compact-nav .sidebar :is(.brand-copy,.nav-label,.nav-copy,.sound-text,.version,.switch,.appearance-row span,.appearance-row small,.shortcut-hint) { display: none !important; }
@@ -5531,3 +5541,54 @@ html.compact-nav { --pane: 83px; }
 .pool-power input { width: clamp(140px,18vw,280px); cursor: pointer; }
 .pool-controls .pool-shoot { min-width: 76px; }
 .pool-controls .pool-status { line-height: 1.45; }
+
+.xq-sheet {
+  color: var(--text); background: var(--canvas); padding: 24px; width: min(405px,92vw);
+  border-radius: 24px; border: 1px solid var(--edge); box-shadow: 0 18px 75px #0003;
+  max-height: 89vh; overflow: auto; margin: auto;
+}
+.xq-sheet::backdrop { background: #06152b52; backdrop-filter: blur(10px); }
+.xq-sheet h3 { font-size: 20px; margin: 0; letter-spacing: -.025em; }
+.xq-sheet p { color: var(--text-2); font-size: 14px; line-height: 1.7; margin: 12px 0 20px; }
+.xq-sheet .sheet-actions { display: flex; align-items: center; gap: 10px; flex-direction: row-reverse; }
+.xq-sheet :is(.primary-button,.secondary-button) { flex: 1; min-height: 41px; width: 100%; }
+.xq-sheet .danger { color: #da382e; background: #f4494015; }
+[data-scheme=dark] .xq-sheet .danger { color: #ff8076; }
+.review-lines { border-radius: 16px; overflow: hidden; margin: 15px 0 20px; background: var(--card-bg); }
+.review-lines div { display: flex; justify-content: space-between; font-size: 14px; padding: 10px 14px; }
+.review-lines div + div { border-top: 1px solid var(--separator); }
+.review-lines div:last-child { color: var(--blue); font-weight: 700; background: var(--blue-soft); }
+@media (max-width: 860px), (max-height: 555px) {
+  .casino-game-view .sb-table .casino-actionbar { position: sticky; bottom: 3px; z-index: 2; background: var(--canvas); box-shadow: 0 -4px 18px #142a3824; }
+  .sb-table button { scroll-margin-bottom: 64px; }
+}
+@media (max-height: 585px) {
+  .sidebar .nav-label, .sidebar .version { display: none; }
+  .sidebar .nav-item { height: 37px; }
+  .sidebar .nav-item[data-game="reader"] { margin-top: 4px; }
+  .sidebar .brand { margin-bottom: 5px; }
+  .home-spotlight { min-height: 150px; padding-block: 10px; }
+  .home-heading { margin-block: 8px; }
+}
+.pool-topbar .pool-mode { width: clamp(218px, 23vw, 300px); grid-template-columns: repeat(4,1fr); }
+.pool-card [hidden] { display: none !important; }
+#practiceBar {
+  display: flex; gap: 14px; align-items: center; margin: 6px 0; min-height: 34px;
+  font-size: 13px; padding-inline: 6px 0; color: var(--text-2);
+}
+#practiceBar strong { color: var(--text); }
+#poolReplay { margin-left: auto; padding: 5px 14px; min-height: 32px; }
+@media (max-width: 860px) {
+  .pool-topbar .pool-mode { width: 216px; }
+  .pool-topbar .segmented button { min-width: 0; padding-inline: 4px; }
+  .pool-controls .pool-power input { width: 95px; }
+}
+@media (min-width: 700px) and (max-width: 860px), (max-height: 555px) {
+  .casino-game-view .sb-table .sb-felt { max-height: calc(100vh - 205px); overflow-y: auto; }
+  .casino-game-view .sb-table .sb-areas { grid-template-columns: repeat(5, minmax(0,1fr)); gap: 5px; }
+  .casino-game-view .sb-table .sb-area.is-triple { grid-column: auto; }
+  .casino-game-view .sb-table .sb-triples { grid-template-columns: repeat(6, minmax(0,1fr)); gap: 5px; }
+  .casino-game-view .sb-table .sb-area-title { font-size: 14px; }
+  .casino-game-view .sb-table .sb-area { padding-inline: 4px; }
+  .casino-game-view .sb-table .sb-tray { min-height: 0; }
+}

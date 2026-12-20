@@ -405,3 +405,101 @@ test('闲趣杯破产后结束，存储写入失败不扣报名费', () => {
   assert.equal(w.balance, 9000);
   assert.equal(w.ledger.length, 1);
 });
+
+test('写入失败不改变还款本金，旧窗口不能覆盖新账目', () => {
+  const w = walletWith();
+  const stale = new C.ChipWallet();
+  w.borrow(5000);
+  const source = window.localStorage;
+  const before = source.getItem(key);
+  assert.equal(stale.claimDaily().unsaved, true);
+  source.setItem = () => { throw Error('quota'); };
+  assert.equal(w.repay(6500).unsaved, true);
+  assert.deepEqual([w.balance, w.debt, w.repaidPrincipalTotal], [14500, 6500, 0]);
+  assert.equal(w.ledger.length, 1);
+  assert.equal(source.getItem(key), before);
+  assert.equal(new C.ChipWallet().debt, 6500);
+});
+
+test('分牌加倍后重开，结算写入失败可按原牌序重试，仅还款一次', () => {
+  let w = walletWith();
+  w.borrow(1000);
+  w.setAutoRepay(true);
+  let g = new C.BlackjackGame(w, { random: deal([5, 5, 14, 7, 6, 10, 12, 9]) });
+  const act = (action, ...args) => w.play('blackjack', 'normal', g, action, ...args);
+  assert.ok(act('start').ok);
+  assert.ok(act('insure', 100).ok);
+  assert.ok(act('split').ok);
+  assert.ok(act('double').ok);
+  w.repay(200);
+  w = new C.ChipWallet();
+  g = w.round;
+  assert.equal(g.activeHand, 1);
+  assert.equal(w.borrow(500).ok, false);
+  const { setItem } = window.localStorage;
+  const before = g.state();
+  const saved = w.lastRaw;
+  window.localStorage.setItem = () => { throw Error('quota'); };
+  assert.equal(act('hit').unsaved, true);
+  assert.deepEqual(g.state(), before);
+  assert.equal(w.lastRaw, saved);
+  assert.equal(w.debt, 1100);
+  let writes = 0;
+  window.localStorage.setItem = (...args) => { writes++; setItem(...args); };
+  assert.ok(act('hit').ok);
+  assert.equal(writes, 1);
+  w = new C.ChipWallet();
+  assert.deepEqual([g.net, w.balance, w.debt, w.round], [400, 11060, 1060, null]);
+  assert.equal(w.ledger.filter(e => e.label.includes('自动还款')).length, 1);
+});
+
+test('另外四桌保留原牌及桌档，未开骰撤注，放弃其余桌不退投入', () => {
+  for (const [name, Game] of Object.entries({
+    threecard: C.ThreeCardGame, sicbo: C.SicBoGame, mahjong: C.MahjongGame, doudizhu: C.DouDizhuGame
+  })) {
+    const w = walletWith();
+    const g = new Game(w, { bet: 500, random: () => 0.41 });
+    const act = (action, ...args) => w.play(name, 'normal', g, action, ...args);
+    assert.ok(act('start').ok);
+    if (name === 'sicbo') assert.ok(act('placeBet', 'odd', 500).ok);
+    if (name === 'threecard') assert.ok(act('peek').ok);
+    const saved = new C.ChipWallet();
+    assert.deepEqual(saved.table, w.table);
+    assert.deepEqual(saved.round.state(), g.state());
+    if (name === 'threecard') assert.ok(saved.round.acted instanceof Set);
+    assert.equal(new C.TableEvents(saved).open('cup').ok, false);
+    assert.ok(saved.play(name, 'normal', saved.round, 'leave').ok);
+    const next = new C.ChipWallet();
+    assert.equal(next.table, null);
+    assert.equal(next.balance, name === 'sicbo' ? 10000 : 9500);
+  }
+});
+
+test('杯赛过关写入失败，回到原牌局并可重试，无重复报名费', () => {
+  const w = walletWith();
+  const events = new C.TableEvents(w);
+  events.open('cup');
+  const game = new C.BlackjackGame(events.session.bank, { random: deal([10, 9, 10, 7]) });
+  assert.ok(events.play(game, 'start').ok);
+  const { setItem } = window.localStorage;
+  window.localStorage.setItem = () => { throw Error('quota'); };
+  assert.equal(events.play(game, 'stand').unsaved, true);
+  assert.equal(events.data.cup.stage, 0);
+  assert.equal(events.session.result, null);
+  assert.equal(game.phase, 'player');
+  window.localStorage.setItem = setItem;
+  assert.ok(events.play(game, 'stand').ok);
+  const saved = new C.ChipWallet();
+  assert.equal(saved.events.cup.stage, 1);
+  assert.equal(saved.balance, 9000);
+});
+
+test('不可读的账目和无法识别的未完牌局只读保护', () => {
+  for (const raw of ['{', JSON.stringify({ balance: 18000, debt: 0, creditModelVersion: 2, table: { key: 'unknown' } })]) {
+    walletWith();
+    window.localStorage.setItem(key, raw);
+    const w = new C.ChipWallet();
+    assert.equal(w.claimDaily().ok, false);
+    assert.equal(window.localStorage.getItem(key), raw);
+  }
+});

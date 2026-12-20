@@ -21,16 +21,6 @@
       document.documentElement.classList.add('desktop-app');
     }
   </script>
-  <script>
-    // v1.13.0 起保留已有筹码、负债、流水、战绩和阅读数据；不再清空。
-    (function () {
-      try {
-        window.localStorage.setItem('xianqu.data.version', '1.25.0');
-      } catch (error) {
-        /* 隐私模式或本地文件限制下静默跳过 */
-      }
-    })();
-  </script>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDI0IDEwMjQiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0i6Zey6Laj5bqU55So5Zu+5qCHIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0ieGlCZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMwQTg0RkYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIwLjUyIiBzdG9wLWNvbG9yPSIjMkM2QkZGIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzc2NUNGRiIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0ieGlHbG93IiBjeD0iMC4yNiIgY3k9IjAuMTYiIHI9IjAuNzgiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZmZmZmYiIHN0b3Atb3BhY2l0eT0iMC40Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC41NSIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIgc3RvcC1vcGFjaXR5PSIwLjA3Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIgc3RvcC1vcGFjaXR5PSIwIi8+CiAgICA8L3JhZGlhbEdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJ4aVdvb2QiIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRjVFQUQ4Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC41IiBzdG9wLWNvbG9yPSIjRUREQ0MyIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI0RGQzZBMCIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0id2hpdGVTdG9uZSIgY3g9IjAuMzUiIGN5PSIwLjI4IiByPSIwLjgiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNGRkZGRkYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIwLjYiIHN0b3AtY29sb3I9IiNGMkYyRjQiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjQzlDOUQyIi8+CiAgICA8L3JhZGlhbEdyYWRpZW50PgogICAgPHJhZGlhbEdyYWRpZW50IGlkPSJ4aVN0b25lIiBjeD0iMC4zNSIgY3k9IjAuMjgiIHI9IjAuOCI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzcwNzA3NyIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjAuMyIgc3RvcC1jb2xvcj0iIzM0MzQzQSIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwNzA3MDgiLz4KICAgIDwvcmFkaWFsR3JhZGllbnQ+CiAgICA8ZmlsdGVyIGlkPSJ4aUJvYXJkU2hhZG93IiB4PSItMzAlIiB5PSItMzAlIiB3aWR0aD0iMTYwJSIgaGVpZ2h0PSIxNjAlIj4KICAgICAgPGZlRHJvcFNoYWRvdyBkeD0iMCIgZHk9IjIyIiBzdGREZXZpYXRpb249IjI0IiBmbG9vZC1jb2xvcj0iIzA4MjM1QyIgZmxvb2Qtb3BhY2l0eT0iMC40MiIvPgogICAgPC9maWx0ZXI+CiAgICA8Y2xpcFBhdGggaWQ9InhpU3F1aXJjbGUiPgogICAgICA8cmVjdCB4PSI0MCIgeT0iNDAiIHdpZHRoPSI5NDQiIGhlaWdodD0iOTQ0IiByeD0iMjMyIi8+CiAgICA8L2NsaXBQYXRoPgogICAgPGNsaXBQYXRoIGlkPSJ4aUJvYXJkQ2xpcCI+CiAgICAgIDxyZWN0IHg9IjE2MiIgeT0iMTYyIiB3aWR0aD0iNzAwIiBoZWlnaHQ9IjcwMCIgcng9IjE1MCIvPgogICAgPC9jbGlwUGF0aD4KICA8L2RlZnM+CgogIDxnIGNsaXAtcGF0aD0idXJsKCN4aVNxdWlyY2xlKSI+CiAgICA8cmVjdCB4PSI0MCIgeT0iNDAiIHdpZHRoPSI5NDQiIGhlaWdodD0iOTQ0IiBmaWxsPSJ1cmwoI3hpQmcpIi8+CiAgICA8cmVjdCB4PSI0MCIgeT0iNDAiIHdpZHRoPSI5NDQiIGhlaWdodD0iOTQ0IiBmaWxsPSJ1cmwoI3hpR2xvdykiLz4KCiAgICA8ZyB0cmFuc2Zvcm09InJvdGF0ZSgtNCA1MTIgNTEyKSIgZmlsdGVyPSJ1cmwoI3hpQm9hcmRTaGFkb3cpIj4KICAgICAgPHJlY3QgeD0iMTYyIiB5PSIxNjIiIHdpZHRoPSI3MDAiIGhlaWdodD0iNzAwIiByeD0iMTUwIiBmaWxsPSJ1cmwoI3hpV29vZCkiLz4KICAgICAgPGcgY2xpcC1wYXRoPSJ1cmwoI3hpQm9hcmRDbGlwKSI+CiAgICAgICAgPGcgc3Ryb2tlPSIjNkI0QTI0IiBzdHJva2Utb3BhY2l0eT0iMC4yMiIgc3Ryb2tlLXdpZHRoPSI1Ij4KICAgICAgICAgIDxwYXRoIGQ9Ik0yNDggMjQ0SDc3Nk0yNDggMzMySDc3Nk0yNDggNDIwSDc3Nk0yNDggNTA4SDc3Nk0yNDggNTk2SDc3Nk0yNDggNjg0SDc3Nk0yNDggNzcySDc3NiIvPgogICAgICAgICAgPHBhdGggZD0iTTI0NCAyNDhWNzc2TTMzMiAyNDhWNzc2TTQyMCAyNDhWNzc2TTUwOCAyNDhWNzc2TTU5NiAyNDhWNzc2TTY4NCAyNDhWNzc2TTc3MiAyNDhWNzc2Ii8+CiAgICAgICAgPC9nPgogICAgICAgIDxnIGZpbGw9IiM1QjNDMTgiIG9wYWNpdHk9IjAuNTUiPgogICAgICAgICAgPGNpcmNsZSBjeD0iMzMyIiBjeT0iMzMyIiByPSIxMCIvPgogICAgICAgICAgPGNpcmNsZSBjeD0iNjkyIiBjeT0iMzMyIiByPSIxMCIvPgogICAgICAgICAgPGNpcmNsZSBjeD0iNTEyIiBjeT0iNTEyIiByPSIxMCIvPgogICAgICAgICAgPGNpcmNsZSBjeD0iMzMyIiBjeT0iNjkyIiByPSIxMCIvPgogICAgICAgICAgPGNpcmNsZSBjeD0iNjkyIiBjeT0iNjkyIiByPSIxMCIvPgogICAgICAgIDwvZz4KICAgICAgPC9nPgogICAgICA8cmVjdCB4PSIxNjIiIHk9IjE2MiIgd2lkdGg9IjcwMCIgaGVpZ2h0PSI3MDAiIHJ4PSIxNTAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLW9wYWNpdHk9IjAuMzYiIHN0cm9rZS13aWR0aD0iMyIvPgogICAgPC9nPgoKCiAgICA8cGF0aCBkPSJNMzg4IDM5MEMzODggMzEwIDQ1MCAyNzAgNTMwIDI3MEM2MTggMjcwIDY3NSAzMjQgNjc1IDQwN0M2NzUgNDc4IDYzNCA1MTUgNTc1IDU1NUM1MzggNTgwIDUyNiA2MDkgNTI2IDY0NCIKICAgICAgICAgIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzFFMjg0NiIgc3Ryb2tlLXdpZHRoPSI4OCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgICA8Y2lyY2xlIGN4PSI1MjYiIGN5PSI3NDQiIHI9IjU2IiBmaWxsPSJ1cmwoI3hpU3RvbmUpIi8+CiAgICA8Y2lyY2xlIGN4PSI1MjYiIGN5PSI3NDQiIHI9IjU2IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS1vcGFjaXR5PSIwLjU1IiBzdHJva2Utd2lkdGg9IjUiLz4KICAgIDxlbGxpcHNlIGN4PSI1MDciIGN5PSI3MjQiIHJ4PSIxOSIgcnk9IjEzIiBmaWxsPSIjZmZmZmZmIiBvcGFjaXR5PSIwLjMiIHRyYW5zZm9ybT0icm90YXRlKC0yOCA1MDcgNzI0KSIvPgoKICAgIDxyZWN0IHg9IjQwIiB5PSI0MCIgd2lkdGg9Ijk0NCIgaGVpZ2h0PSI5NDQiIHJ4PSIyMzIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLW9wYWNpdHk9IjAuMTgiIHN0cm9rZS13aWR0aD0iMyIvPgogIDwvZz4KPC9zdmc+">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="casino.css">
@@ -286,11 +276,11 @@
       </div>
 
       <footer class="sidebar-foot">
-        <button class="appearance-row" id="appearanceButton" type="button" aria-label="外观设置" title="外观设置">
+        <button class="appearance-row" id="appearanceButton" type="button" aria-label="设置与备份" title="设置与备份">
           <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
             <circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/>
           </svg>
-          <span>外观</span><small id="appearanceValue">跟随系统</small>
+          <span>设置</span><small id="appearanceValue">跟随系统</small>
         </button>
         <button class="sound-row" id="soundToggle" type="button" aria-pressed="true">
           <span class="sound-label">
@@ -311,7 +301,7 @@
           <span class="shortcut-keys"><kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>H</kbd></span>
           快速收起
         </p>
-        <p class="version">闲趣 for Desktop · 1.25.0</p>
+        <p class="version">闲趣 for Desktop · 1.28.0</p>
       </footer>
     </aside>
 
@@ -851,8 +841,14 @@
                   <button type="button" data-mode="eight" class="is-active" aria-pressed="true">中八</button>
                   <button type="button" data-mode="nine" aria-pressed="false">九球</button>
                   <button type="button" data-mode="snooker" aria-pressed="false">斯诺克</button>
+                  <button type="button" data-mode="practice" aria-pressed="false">练习</button>
                 </div>
                 <div class="pool-top-actions">
+                  <div class="segmented pool-difficulty" id="poolDrills" role="group" aria-label="单杆练习" hidden>
+                    <button type="button" data-drill="0">直线</button>
+                    <button type="button" data-drill="1">薄切</button>
+                    <button type="button" data-drill="2">长台</button>
+                  </div>
                   <div class="segmented pool-difficulty" id="poolDifficulty" role="group" aria-label="AI 难度">
                     <button type="button" data-level="easy" aria-pressed="false">轻松</button>
                     <button type="button" data-level="normal" class="is-active" aria-pressed="true">标准</button>
@@ -862,6 +858,11 @@
                 </div>
               </div>
 
+              <div id="practiceBar" hidden>
+                <strong id="practiceInfo">单杆练习</strong>
+                <span id="practiceStats"></span>
+                <button type="button" class="secondary-button" id="poolReplay" hidden>回放上一杆</button>
+              </div>
               <div class="pool-scoreboard">
                 <div class="pool-player is-active" id="poolHuman">
                   <span class="pool-avatar" aria-hidden="true"></span>
@@ -1049,9 +1050,52 @@
     </footer>
   </div>
 
+  <dialog class="xq-sheet" id="confirmLeave" aria-labelledby="leaveTitle">
+    <form method="dialog">
+      <h3 id="leaveTitle">放弃本局？</h3><p></p>
+      <div class="sheet-actions">
+        <button type="submit" class="primary-button" value="stay" autofocus>继续打牌</button>
+        <button type="submit" class="secondary-button danger" value="leave">放弃本局</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="xq-sheet" id="turnRetry" aria-labelledby="retryTitle">
+    <form method="dialog">
+      <h3 id="retryTitle">对局已暂停</h3><p></p>
+      <div class="sheet-actions">
+        <button type="submit" class="primary-button" value="retry">重试</button>
+        <button type="submit" class="secondary-button" value="pause">稍后继续</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="xq-sheet" id="roundReview" aria-labelledby="reviewTitle">
+    <form method="dialog">
+      <h3 id="reviewTitle">21 点复盘</h3><p></p>
+      <div class="review-lines"></div>
+      <button class="primary-button" type="submit">完成</button>
+    </form>
+  </dialog>
+  <dialog class="xq-sheet" id="otherWindow" aria-labelledby="windowTitle">
+    <h3 id="windowTitle">闲趣已在另一个窗口打开</h3>
+    <p>请使用原窗口。关闭原窗口后，可在这里重新打开。</p>
+    <button type="button" class="primary-button">重新打开</button>
+  </dialog>
+  <dialog class="xq-sheet" id="backupSheet" aria-labelledby="backupTitle">
+    <header><h3 id="backupTitle">本机备份</h3><button type="button" id="backupClose">完成</button></header>
+    <div id="backupPreview">
+      <section><b>当前存档</b><span id="backupCurrent"></span></section>
+      <section><b id="backupTime">尚无备份</b><span id="backupSaved"></span></section>
+    </div>
+    <label class="pref-toggle">同时备份 TXT 书架<input type="checkbox" role="switch" id="backupBooks"></label>
+    <p id="backupHint" role="status"></p>
+    <div class="sheet-actions">
+      <button class="primary-button" id="backupSave" type="button">创建备份</button>
+      <button class="secondary-button" id="backupRestore" type="button">补回缺失项</button>
+    </div>
+  </dialog>
   <dialog class="appearance-sheet" id="appearanceSheet" aria-labelledby="appearanceTitle">
     <form method="dialog">
-      <header><h3 id="appearanceTitle">外观</h3><button type="submit">完成</button></header>
+      <header><h3 id="appearanceTitle">设置</h3><button type="submit">完成</button></header>
       <div class="appearance-choices" role="group" aria-label="色彩模式">
         <button type="button" data-scheme-choice="light"><i></i>浅色</button>
         <button type="button" data-scheme-choice="dark"><i></i>深色</button>
@@ -1059,7 +1103,7 @@
       </div>
       <label class="pref-toggle">精简侧栏<input type="checkbox" role="switch" id="compactOption"></label>
       <label class="pref-toggle">减弱动态效果<input type="checkbox" role="switch" id="motionOption"></label>
-      <p>外观仅保存在本机。阅读页面可单独选择纸张、纯白或夜间模式。</p>
+      <button type="button" id="backupOpen">本机备份 <span aria-hidden="true">›</span></button>
     </form>
   </dialog>
   <div class="modal-backdrop" id="helpModal" hidden>
