@@ -1249,3 +1249,259 @@
   .sb-table .sb-result { padding: 8px 11px; margin-top: 8px; }
   .sb-table .sb-message { margin-top: 5px; font-size: 11px; }
 }
+
+/* 牌桌大厅 */
+.casino-hero .chip-wallet { position: relative; }
+.wallet-emblem { position: absolute; right: 9%; top: 51%; width: 21%; aspect-ratio: 1; transform: translateY(-60%) rotate(-10deg); pointer-events: none; }
+.wallet-emblem i, .tc-vs i {
+  position: absolute;
+  display: block;
+  inset: 0;
+  border: 2px solid #ffe7a8;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#fff0b7 0 13deg,#e09931 14deg 45deg);
+  box-shadow: 0 4px 0 #aa5f1b, 0 6px 0 #783c13, 1px 10px 14px #06161254;
+}
+.wallet-emblem i:first-child { transform: translate(-25%,28%) scale(.8); }
+.wallet-emblem i:nth-child(2) { transform: translate(32%,11%) scale(.84); }
+.wallet-emblem i::before,.tc-vs i::before {
+  content: "♠";
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff6ca;
+  text-shadow: 0 2px 1px #94511880;
+  font: clamp(21px,3.1vw,50px)/1 Georgia,serif;
+  background: linear-gradient(135deg,#ffde78,#d57b18);
+  box-shadow: inset 0 0 0 2px #a4551399, inset 0 0 0 4px #ffedac;
+}
+.casino-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(10px,1.2vw,17px); }
+.casino-grid .casino-card {
+  --art-color: #51bc9a;
+  min-height: clamp(120px,19.8vh,216px);
+  padding: clamp(16px,2vw,30px);
+  border-radius: 24px;
+  background: radial-gradient(ellipse at 98% 10%,color-mix(in srgb,var(--art-color) 29%,transparent),transparent 80%), var(--card-bg);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
+}
+.casino-grid [data-casino=doudizhu] { --art-color: #f7ac56; }
+.casino-grid [data-casino=blackjack] { --art-color: #709fee; }
+.casino-grid [data-casino=threecard] { --art-color: #bb85ec; }
+.casino-grid [data-casino=sicbo] { --art-color: #ff7569; }
+.casino-grid .event-card { --art-color: #efc34b; }
+.casino-grid .casino-card .casino-card-body { gap: 4px; }
+.casino-grid .casino-card strong { color: var(--text); font-size: clamp(17px,1.75vw,25px); }
+.casino-grid .casino-card small { color: var(--text-2); font-size: clamp(11px,1.01vw,14px); }
+.table-art { display: block; width: 100%; filter: drop-shadow(0 7px 4px #17274528); }
+.casino-grid .table-art {
+  position: absolute;
+  width: 46%;
+  max-height: 91%;
+  right: 5%;
+  top: 50%;
+  transform: translateY(-50%);
+  transition: transform .24s ease;
+}
+.casino-grid .casino-card:hover .table-art { transform: translateY(-54%) rotate(4deg) scale(1.06); }
+.casino-grid .casino-card:hover { border-color: var(--art-color); }
+.casino-grid .casino-card::after { display: none; }
+.casino-start .casino-start-icon { width: 74px; height: auto; background: none; box-shadow: none; }
+.casino-start .casino-start-note { margin-top: 0; }
+.casino-start .bet-options { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 9px; }
+.casino-start .bet-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+  padding: 7px 5px;
+  min-height: 44px;
+  border: 1px solid var(--separator);
+  font-variant-numeric: tabular-nums;
+}
+.bet-chip[data-bet]::before {
+  --ring: #167d83;
+  content: "";
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side,var(--ring) 46%,#ffffffed 49% 55%,var(--ring) 60% 67%,transparent 71%),
+    repeating-conic-gradient(var(--ring) 0 40deg,#fff 41deg 60deg);
+  box-shadow: 0 1px 0 var(--ring), 0 1px 3px #101b2440;
+}
+.bet-chip[data-bet]:nth-child(5n+2)::before { --ring: #c84546; }
+.bet-chip[data-bet]:nth-child(5n+3)::before { --ring: #3c69b1; }
+.bet-chip[data-bet]:nth-child(5n+4)::before { --ring: #8752ac; }
+.bet-chip[data-bet]:nth-child(5n+5)::before { --ring: #202937; }
+.bet-chip[data-bet].is-active::before { --ring: #e9a92e; }
+.casino-start .bet-chip-allin { grid-column: 1 / -1; min-height: 36px; }
+.casino-start .bet-chip-allin.is-active { background: #865019; }
+.casino-game-bar { display: grid; grid-template-columns: 1fr auto 1fr; }
+.casino-game-bar .casino-back { justify-self: start; }
+.casino-game-bar .casino-mini-wallet { justify-self: end; min-width: 0; }
+.casino-game-bar .casino-mini-wallet b { margin-left: 4px; }
+[data-view=casino] .stage-header :is(.header-badge,#headerBadge) { display: none; }
+
+/* 游戏桌的布纹、压边和不同的桌布颜色 */
+.casino-game-view :is(.bj-felt,.tc-felt,.sb-felt,.ddz-table,.ddz-bid,.mj-table) {
+  --center: #197963;
+  --edge: #08392f;
+  isolation: isolate;
+  position: relative;
+  background:
+    repeating-linear-gradient(33deg, #ffffff03 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(-33deg, #001d2410 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 35%,var(--center),var(--edge) 94%);
+  border: 3px solid #372d26;
+  box-shadow: inset 0 0 0 1px #d7b373, inset 0 0 0 5px #152421ab, inset 0 2px 25px 4px #03121466,
+              0 2px 0 #201e1b, 0 14px 26px -18px #081e2aa1;
+  border-radius: 25px;
+}
+.casino-game-view .tc-table .tc-felt { --center: #386585; --edge: #102947; }
+.casino-game-view :is(.ddz-table,.ddz-bid) { --center: #25647b; --edge: #102d46; }
+.casino-game-view .sb-table .sb-felt { --center: #35626f; --edge: #142f3d; }
+.casino-game-view :is(.bj-felt,.tc-felt) { justify-content: space-evenly; min-height: clamp(380px,62vh,640px); padding: 22px; }
+.bj-felt::before { border-color: #f1d0884a; }
+.bj-arc {
+  width: 74%; text-align: center; height: 30px;
+  border-bottom: 1px solid #efcd8759;
+  border-radius: 0 0 50% 50%;
+  box-shadow: 0 4px 0 -3px #e9ce805c;
+  font: 16px/1.3 Georgia,serif; color: #f9dea6b5;
+}
+.bj-side .bj-side-label,.tc-seat .tc-seat-name,.tc-player .tc-seat-name { font-size: 14px; font-weight: 600; color: #f5eee1; }
+.bj-side .bj-side-label b { color: #ffdf94; font-size: 16px; }
+.bj-hands .bj-hand { padding: 9px 17px; border-radius: 19px; }
+.bj-hand:only-child { background: none; border-color: transparent; padding-block: 0; }
+.bj-hand-note { font-weight: 600; }
+.bj-hand-note::before { content: ""; display: inline-block; width: 11px; height: 11px; background: #f7cd6a; border: 2px dashed #fdf1cf; border-radius: 50%; vertical-align: -2px; margin-right: 5px; }
+.bj-message:empty,.tc-message:empty,.tc-seat small:empty,.sb-message:empty,.ddz-bid-status:not(:has(b)):has(span:empty) { display: none; }
+.bj-felt .bj-message,.tc-felt .tc-message { font-size: 13px; color: #fff6d4; align-self: center; }
+.tc-felt .tc-ai-row { padding-inline: 4%; }
+.tc-ai-row .tc-seat { gap: 12px; }
+.tc-ai-row .tc-seat.is-turn .tc-seat-name { color: #ffdc80; }
+.tc-ai-row .tc-seat.is-folded { opacity: .55; }
+.tc-felt .pcard-row .pcard + .pcard { margin-left: calc(var(--card-w) * -.32); }
+.tc-felt .pcard-row .pcard:first-child { transform: rotate(-10deg) translateY(4%); }
+.tc-felt .pcard-row .pcard:last-child { transform: rotate(10deg) translateY(4%); }
+.tc-felt .tc-player { gap: 12px; border: none; }
+.tc-felt .tc-vs { display: flex; gap: 8px; align-items: center; padding: 8px 16px; color: #ffefcb; font-size: 14px; background: #071c2f70; }
+.tc-vs i { position: relative; width: 19px; height: 19px; border-width: 1px; box-shadow: 0 2px #78420c; }
+.tc-vs i::before { content: ""; }
+.tc-felt .tc-vs b { font-size: 17px; }
+.tc-felt .tc-seat small { color: #f7efe3; }
+.casino-actionbar .casino-loan-button { margin-left: 3px; }
+.casino-game-view :is(.ddz-table,.ddz-bid,.mj-table) { padding: clamp(16px,2vw,26px); min-height: min(64vh,620px); }
+.casino-game-view .ddz-bid { justify-content: center; gap: 24px; text-align: center; }
+.ddz-bid .ddz-bid-status { justify-content: center; color: #fff; font-size: 13px; background: none; border: none; }
+.ddz-table .ddz-center { flex: 1; min-height: 102px; }
+.ddz-center .ddz-last>span,.ddz-center .ddz-last.is-empty,.ddz-center .ddz-bottom-cards { color: #dfecf0; font-size: 12px; }
+.ddz-table .ddz-player-area { border-top: none; gap: 0; }
+.ddz-player-area .ddz-seat { align-self: center; background: none; border: none; padding: 3px 12px; }
+.ddz-player-area .ddz-avatar { display: none; }
+.ddz-player-area .ddz-seat-copy { flex-direction: row; align-items: baseline; gap: 9px; }
+.ddz-table .ddz-seat.is-current .ddz-seat-copy strong { color: #ffe5a6; }
+.ddz-seat .ddz-seat-copy small, .mj-seat .mj-seat-copy small { font-size: 11px; color: #dcece7; }
+.ddz-table .ddz-avatar, .mj-table .mj-avatar { color: #3a2e0a; background: linear-gradient(135deg,#ffefbd,#deb568); box-shadow: inset 0 0 0 2px #fff4; }
+.ddz-table .ddz-seat.right .ddz-avatar,.mj-table .mj-seat-2 .mj-avatar { background: linear-gradient(135deg,#e3eeff,#9ec7fa); }
+.mj-table .mj-seat-3 .mj-avatar { background: linear-gradient(135deg,#ffe4d8,#f4a597); }
+.mj-table .mj-middle { flex: 1; }
+.mj-table .mj-wall { border-radius: 50%; background: #001e214d; box-shadow: inset 0 0 0 3px #09514d; border-color: #efdbaf75; }
+.mj-table .mj-wall span,.mj-table .mj-wall small { font-size: 10px; color: #faefd1; }
+.mj-table .mj-river { max-height: none; padding: 9px; gap: 5px; border: none; align-content: center; justify-content: center; }
+.mj-table .mj-player { gap: 10px; }
+.mj-table .mj-player-head { justify-content: center; }
+.mj-table .mj-player .mj-seat { background: transparent; border: 0; padding: 0; }
+.mj-player-head .mj-seat-copy { flex-direction: row; align-items: baseline; gap: 8px; }
+.mj-table .mj-player .mj-avatar { display: none; }
+.mj-table .mj-actionbar, .ddz-bid .ddz-actionbar, .ddz-table .ddz-actionbar {
+  background: #000d1d45; min-height: 50px; padding: 8px 12px; margin-top: 5px;
+}
+:is(.ddz-bid,.ddz-table,.mj-table) :is(.casino-thinking,.mj-turn-hint,.casino-bet-note) { color: #e1f3fa; font-size: 12px; }
+:is(.mj-actionbar,.ddz-actionbar) .secondary-button { background: #ffffff21; color: #fff; min-height: 34px; font-size: 13px; }
+.sb-triple-cell b { display: flex; align-items: center; gap: 6px; justify-content: center; }
+.sb-table .sb-die.is-mini-die {
+  width: 21px; height: 21px; padding: 3px; gap: 0;
+  border-radius: 5px; transform: none; box-shadow: 0 2px 0 #af9c71; flex: none;
+}
+.sb-table .sb-die.is-mini-die i { width: 3.7px; height: 3.7px; }
+.sb-die.is-mini-die:is([aria-label="1点"],[aria-label="4点"]) i.is-on { background: #e43940; box-shadow: none; }
+.sb-table .sb-tray .sb-die.is-empty { display: grid; place-items: center; grid-template-columns: 1fr; grid-template-rows: 1fr; }
+.sb-table .sb-tray .sb-die.is-empty > i.is-on { width: 42%; height: 42%; border-radius: 50%; background: #d64240; }
+.sb-table .sb-triple-cell { padding: 8px 2px; }
+@media (max-height: 710px), (max-width: 1030px) {
+  .casino-grid .casino-card { min-height: clamp(110px,19vh,134px); padding: 13px; border-radius: 19px; }
+  .casino-grid .table-art { right: 3%; }
+  .casino-start .bet-chip { min-height: 34px; padding: 5px; font-size: 12px; }
+  .casino-start .bet-options { gap: 6px; }
+  .casino-game-view :is(.bj-felt,.tc-felt) { padding: 17px; min-height: min(56vh,394px); gap: 7px; }
+  .bj-hands .bj-hand { padding: 4px 6px; }
+  .bj-hand:only-child { padding-block: 0; }
+  .bj-arc { height: 19px; font-size: 11px; }
+  .bj-side .bj-side-label,.tc-seat .tc-seat-name,.tc-player .tc-seat-name { font-size: 12px; }
+  .casino-game-view .tc-felt .pcard { --card-w: 66px; }
+  .casino-game-view .tc-ai-row .pcard { --card-w: 43px; }
+  .casino-game-view :is(.ddz-table,.mj-table) { padding: 15px; gap: 6px; }
+  .tc-felt .tc-ai-row { padding-inline: 1%; }
+  .sb-table .sb-triple-cell { padding-block: 5px; }
+  .sb-table .sb-die.is-mini-die { width: 17px; height: 17px; }
+  .sb-table .sb-die.is-mini-die i { width: 2.7px; height: 2.7px; }
+  .mj-table .mj-middle { min-height: 74px; padding-block: 0; }
+  .mj-table .mj-player { gap: 4px; }
+  .mj-river .mj-tile.is-small { width: 23px; height: 32px; }
+  .mj-table .mj-ai-rack i { width: 7px; }
+}
+@media (max-width: 830px) {
+  .casino-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .wallet-emblem { display: none; }
+}
+
+
+/* 叠牌的花色放在可见边缘，按钮点击区与每张牌一致。 */
+:is(.ddz-bid-hand,.ddz-hand) > :not(:last-child) .pcard::after {
+  content: attr(data-suit);
+  position: absolute;
+  bottom: 7%;
+  left: 4%;
+  font: normal calc(var(--card-w) * .44)/1 Georgia, serif;
+  opacity: .19;
+}
+.ddz-bid-hand .ddz-slot .pcard .pcard-corner.is-top { font-size: clamp(19px,2.9vh,26px); }
+.ddz-hand .ddz-card-button .pcard .pcard-corner.is-top { font-size: clamp(16px,2.2vh,21px); }
+.ddz-bottom-cards .pcard.is-mini .pcard-corner.is-top b { font-size: 15px; }
+.ddz-bottom-cards .pcard.is-mini .pcard-corner.is-top em { position: static; align-self: center; font-size: 15px; }
+.ddz-bottom-cards .pcard.is-mini.is-wild .pcard-corner.is-top b { font-size: 12px; }
+.casino-game-view .sb-table { gap: 12px; display: flex; flex-direction: column; }
+.sb-table .sb-tray .sb-die.is-empty {
+  background: #031e2c3d;
+  box-shadow: inset 0 0 0 1.5px #f7deb095, inset 0 0 0 5px #ffffff12;
+}
+.sb-table .sb-tray .sb-die.is-empty i {
+  display: block;
+  width: 40%;
+  height: 40%;
+  border: 1.5px solid #f6d599;
+  background: #f6d59933;
+  border-radius: 18%;
+  transform: rotate(45deg);
+  box-shadow: 0 0 0 4px #f6d59924;
+}
+.sb-table .sb-triple-cell b { font-size: 12px; }
+.sb-table .sb-message:empty { display: none; }
+.casino-game-view .sb-felt { padding: 20px 23px; }
+.sb-table .sb-triple-cell, .sb-table .sb-area { border-color: #c2e9ef55; }
+.sb-table :is(.sb-triple-cell,.sb-area).is-bet { border-color: #ffcf72; background-color: #ffd17628; }
+.casino-game-view .mj-table .mj-turn-hint { color: #fff3d4; }
+@media (max-height: 710px) {
+  .casino-game-view .sb-felt { padding: 13px 16px; }
+  .casino-game-view .sb-table { gap: 8px; }
+  .casino-game-view .sb-tray-total b { font-size: 20px; }
+  .casino-game-view .sb-table .sb-area { min-height: 53px; padding: 5px 8px; }
+  .casino-game-view .sb-triples-head { margin: 7px 0 4px; }
+  .casino-game-view .sb-die.is-mini-die { padding: 2px; }
+  .casino-game-view .sb-triple-cell b { gap: 4px; }
+}

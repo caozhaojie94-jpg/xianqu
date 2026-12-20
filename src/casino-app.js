@@ -35,42 +35,37 @@
     mahjong: {
       title: '麻将',
       kicker: 'MAHJONG · 推倒胡',
-      icon: '東',
       tone: 'jade',
-      desc: '四人推倒胡，可吃、碰、杠、胡。',
-      note: '休闲推倒胡，带基础番型。'
+      desc: '四人推倒胡',
+      note: '推倒胡 · 可吃、碰、杠、胡'
     },
     doudizhu: {
       title: '斗地主',
       kicker: 'DOU DIZHU · 三人局',
-      icon: '斗',
       tone: 'coral',
-      desc: '叫分抢地主，和两个 AI 打完一副。',
-      note: 'AI 农民会配合让牌。'
+      desc: '三人叫分',
+      note: '三人叫分 · 炸弹翻倍'
     },
     blackjack: {
       title: '21 点',
       kicker: 'BLACKJACK · 21',
-      icon: '21',
       tone: 'ink',
-      desc: '同点可分至四手，庄家亮 A 可投保。',
-      note: '软 17 要牌；黑杰克 6:5；9–11 可加倍。'
+      desc: '分牌与保险',
+      note: '庄家软 17 要牌 · 黑杰克 6:5 · 首两张 9–11 可加倍'
     },
     threecard: {
       title: '炸金花',
       kicker: 'ZHA JIN HUA · 三张牌',
-      icon: '炸',
       tone: 'gold',
-      desc: '四人局，闷跟或看牌比大小。',
-      note: '特殊235只吃豹子。'
+      desc: '四人比牌',
+      note: '四人桌 · 特殊 235 只吃豹子'
     },
     sicbo: {
       title: '骰宝',
       kicker: 'SIC BO · 三颗骰子',
-      icon: '骰',
       tone: 'coral',
-      desc: '猜大小、单双，押点数或豹子。',
-      note: '任意豹子 1赔24；指定豹子 1赔150。'
+      desc: '17 个下注区',
+      note: '任意豹子 1 赔 24 · 指定豹子 1 赔 150'
     }
   };
 
@@ -429,6 +424,60 @@
     (focusTarget || chipModal.querySelector(`[data-chip-tab="${activeTab}"]`)).focus({ preventScroll: true });
   }
 
+  // 入口插画只用内联矢量图，离线可用，颜色和暗牌信息无关。
+  function tableArt(key) {
+    const suit = {
+      diamond: 'M0-15L11 0L0 15L-11 0Z',
+      heart: 'M0 12C-5 7-17-1-12-8Q-6-15 0-7Q6-15 12-8C17-1 5 7 0 12Z',
+      spade: 'M0-14C-4-9-17-2-12 6Q-7 13-1 5L-5 14H5L1 5Q7 13 12 6C17-2 4-9 0-14Z'
+    };
+    const card = (x, y, angle, rank, symbol) => `<g transform="translate(${x} ${y}) rotate(${angle})">
+      <rect x="-23" y="-31" width="46" height="64" rx="6" fill="#a89374"/>
+      <rect x="-23" y="-34" width="46" height="64" rx="6" fill="#fffaf0" stroke="#eee1c2"/>
+      <g fill="${symbol === suit.spade ? '#172e4c' : '#e63949'}">
+        <text x="-18.5" y="-18" font-family="Georgia,serif" font-size="16" font-weight="bold">${rank}</text>
+        <path d="${symbol}" transform="translate(1 1)"/>
+        <path d="${symbol}" transform="translate(15 21) rotate(180) scale(.34)"/>
+      </g>
+    </g>`;
+    const tile = (x, y, angle, ink, glyph) => `<g transform="translate(${x} ${y}) rotate(${angle})">
+      <rect x="-22" y="-21" width="44" height="59" rx="7" fill="#007060"/>
+      <rect x="-22" y="-26" width="44" height="59" rx="7" fill="#29b297"/>
+      <rect x="-22" y="-30" width="44" height="59" rx="7" fill="#cfb88e"/>
+      <rect x="-22" y="-34" width="44" height="58" rx="7" fill="#fff9e5" stroke="#fff"/>
+      <text x="0" y="7" text-anchor="middle" font-size="34" fill="${ink}" font-weight="bold" font-family="KaiTi,serif">${glyph}</text>
+    </g>`;
+    const die = (x, y, a, red) => `<g transform="translate(${x} ${y}) rotate(${a})">
+      <rect x="-25" y="-19" width="50" height="50" rx="12" fill="${red ? '#a92739' : '#dbb88c'}"/>
+      <rect x="-25" y="-26" width="50" height="50" rx="12" fill="${red ? '#ff5258' : '#fff6df'}"/>
+      <path d="M-22-13Q-21-23-12-23H13" fill="none" stroke="#fffc" stroke-width="2"/>
+      <g fill="${red ? '#fff9ea' : '#ea3f48'}">
+        <circle cx="-11" cy="-12" r="4.8"/><circle cx="11" cy="-12" r="4.8"/>
+        <circle cx="-11" cy="10" r="4.8"/><circle cx="11" cy="10" r="4.8"/>
+        ${red ? '<circle cy="-1" r="4.8"/>' : ''}
+      </g>
+    </g>`;
+    const art = {
+      mahjong: () => tile(44, 48, -19, '#087a52', '發') + tile(80, 54, 11, '#c13230', '中'),
+      blackjack: () => card(43, 45, -17, 'A', suit.spade) + card(80, 54, 13, 'K', suit.heart),
+      threecard: () => card(33, 56, -23, '7', suit.heart) + card(60, 47, 0, '7', suit.spade) + card(88, 56, 23, '7', suit.diamond),
+      sicbo: () => die(43, 42, -18, false) + die(83, 59, 16, true),
+      doudizhu: () => card(41, 53, -18, '2', suit.heart) + card(79, 55, 16, '2', suit.spade) +
+        '<path d="M32 10L51 19L61 4L72 19L91 10L82 36H40Z" fill="#ffc34a" stroke="#ffed9a" stroke-width="2"/><path d="M39 31H83L82 37H40Z" fill="#df8722"/><path d="M61 14L66 21L61 28L56 21Z" fill="#be342d"/>',
+      events: () => `<g transform="translate(2 0) rotate(9 60 50)">
+        <path fill="none" stroke="#ffca51" stroke-width="7" d="M36 22H16Q15 54 47 54M82 22H103Q103 54 71 54"/>
+        <path d="M29 13H90Q89 52 67 58H53Q31 52 29 13M54 57L49 75H70L66 57" fill="#ffbc39"/>
+        <path d="M84 15Q79 48 53 56Q86 60 90 15M51 62L67 58L68 67Z" fill="#d77919"/>
+        <path d="M38 25Q38 35 44 41M29 14H90" fill="none" stroke="#ffef9b" stroke-width="6" stroke-linecap="round"/>
+        <path d="M60 21L65 30L75 32L67 39L69 49L60 44L51 49L53 39L45 32L55 30Z" fill="#fff5bb"/>
+        <rect x="37" y="73" width="46" height="7" rx="3" fill="#ffcd4b"/>
+        <rect x="31" y="80" width="58" height="10" rx="4" fill="#293352"/>
+        <rect x="46" y="82" width="28" height="6" rx="1" fill="#ffe293"/>
+      </g>`
+    };
+    return `<svg class="table-art" viewBox="0 0 124 100" aria-hidden="true">${art[key]()}</svg>`;
+  }
+
   function cardHtml(card, hidden, extraClass) {
     if (!card || hidden) {
       return `<span class="pcard back ${extraClass || ''}" aria-label="暗牌">
@@ -436,11 +485,11 @@
       </span>`;
     }
     const red = card.red ? ' is-red' : '';
-    const label = card.label === '10' ? '10' : card.label;
+    const label = card.label;
     const corner = `<span class="pcard-corner is-top"><b>${escapeHtml(label)}</b><em>${escapeHtml(
       card.suitSymbol || ''
     )}</em></span>`;
-    return `<span class="pcard${red} ${extraClass || ''}" aria-label="${escapeHtml(
+    return `<span class="pcard${red}${card.value >= 16 ? ' is-wild' : ''} ${extraClass || ''}" data-suit="${escapeHtml(card.suitSymbol || '')}" aria-label="${escapeHtml(
       label + ' ' + (card.suitSymbol || '')
     )}">
       ${corner}
@@ -451,76 +500,92 @@
     </span>`;
   }
 
+  function courtFigure(value) {
+    const hat = {
+      11: '<path d="M12 16Q10 4 25 7Q41 3 47 11L39 17Z" fill="#304974"/><path d="M12 15L41 11L43 16L13 20Z" fill="#e0a646"/>',
+      12: '<path d="M13 6L23 11L30 2L37 11L47 6L43 18H17Z" fill="#daa348" stroke="#604921"/><circle cx="30" cy="11" r="3" fill="#cb3543"/>',
+      13: '<path d="M11 4L22 10L29 1L36 10L47 4L42 17H16Z" fill="#edbb5b" stroke="#62431c"/><path d="M16 14H43" stroke="#af273d" stroke-width="3"/>'
+    }[value];
+    const half = `<path fill="currentColor" d="M0 55V42L20 33H37L60 44V55Z"/>
+      <path fill="#d5a242" d="M5 40L12 36L45 55H33ZM39 33L47 37L20 55H9Z"/>
+      <path d="M13 17Q9 31 14 39L28 34L37 43L46 35L42 15Z" fill="#243752"/>
+      <path d="M22 16H39V23L43 28H39Q39 37 30 37L22 30Z" fill="#f6d5a0" stroke="#683e2e" stroke-width="1.25"/>
+      <path d="M32 22H38M34 23V25M34 31H39" stroke="#402630" stroke-width="1.6"/>
+      <path d="M20 20L17 28L19 34M15 22L13 29" fill="none" stroke="#e7ae4e" stroke-width="1.6"/>
+      ${value === 13 ? '<path d="M23 25L31 32L39 34L36 43L25 37Z" fill="#283c58"/>' : ''}
+      ${hat}
+      <path fill="#d4a348" d="M50 17L55 23L50 29L45 23Z"/>
+      <path d="M50 28V48M0 54H60" stroke="#e8b146" stroke-width="2"/>`;
+    return `<span class="pcard-center is-court"><svg viewBox="0 0 60 110" aria-hidden="true">${half}<g transform="rotate(180 30 55)">${half}</g></svg></span>`;
+  }
+
   function cardCenter(card) {
-    if (!card) return '';
-    if (card.value >= 16) {
-      return `<span class="pcard-center is-joker">${escapeHtml(card.label)}</span>`;
-    }
-    if (card.value >= 11 && card.value <= 13) {
-      return `<span class="pcard-center is-court"><b>${escapeHtml(card.label)}</b><em>${escapeHtml(
-        card.suitSymbol
-      )}</em></span>`;
-    }
+    if (card.value >= 16) return '<span class="pcard-center is-joker">★</span>';
+    if (card.value >= 11 && card.value <= 13) return courtFigure(card.value);
     if (card.value === 14) {
       return `<span class="pcard-center is-ace">${escapeHtml(card.suitSymbol)}</span>`;
     }
-    const layouts = {
-      2: [[1, 2], [5, 2]],
-      3: [[1, 2], [3, 2], [5, 2]],
-      4: [[1, 1], [1, 3], [5, 1], [5, 3]],
-      5: [[1, 1], [1, 3], [3, 2], [5, 1], [5, 3]],
-      6: [[1, 1], [1, 3], [3, 1], [3, 3], [5, 1], [5, 3]],
-      7: [[1, 1], [1, 3], [2, 2], [3, 1], [3, 3], [5, 1], [5, 3]],
-      8: [[1, 1], [1, 3], [2, 2], [3, 1], [3, 3], [4, 2], [5, 1], [5, 3]],
-      9: [[1, 1], [1, 2], [1, 3], [3, 1], [3, 2], [3, 3], [5, 1], [5, 2], [5, 3]],
-      10: [[1, 1], [1, 3], [2, 2], [3, 1], [3, 3], [4, 2], [5, 1], [5, 3], [2, 1], [4, 3]]
-    };
-    const positions = layouts[card.value] || [];
-    return `<span class="pcard-center pcard-pips">${positions
-      .map(
-        (position) =>
-          `<i style="grid-row:${position[0]};grid-column:${position[1]}">${escapeHtml(
-            card.suitSymbol
-          )}</i>`
-      )
-      .join('')}</span>`;
+    // 斗地主中的 2 使用排序值 15，牌面仍需绘制两个花色。
+    const count = card.value === 15 ? 2 : card.value;
+    const positions = [];
+    if (count < 4) {
+      positions.push([50, 9], [50, 91]);
+    } else {
+      const rows = count < 6 ? [9, 91] : count < 9 ? [9, 50, 91] : [9, 36, 64, 91];
+      for (const y of rows) positions.push([20, y], [80, y]);
+    }
+    if ([3, 5, 9].includes(count)) positions.push([50, 50]);
+    if (count === 7 || count === 8) positions.push([50, 29]);
+    if (count === 8) positions.push([50, 71]);
+    if (count === 10) positions.push([50, 22], [50, 78]);
+    return `<span class="pcard-center pcard-pips">${positions.map(([x, y]) =>
+      `<i style="left:${x}%;top:${y}%;rotate:${y > 50 ? 180 : 0}deg">${escapeHtml(card.suitSymbol)}</i>`
+    ).join('')}</span>`;
   }
 
-  function mjPipLayout(kind) {
-    if (kind === 1) return [[2, 2]];
-    if (kind === 2) return [[1, 2], [3, 2]];
-    if (kind === 3) return [[1, 1], [2, 2], [3, 3]];
-    if (kind === 4) return [[1, 1], [1, 3], [3, 1], [3, 3]];
-    if (kind === 5) return [[1, 1], [1, 3], [2, 2], [3, 1], [3, 3]];
-    if (kind === 6) return [[1, 1], [1, 3], [2, 1], [2, 3], [3, 1], [3, 3]];
-    if (kind === 7) return [[1, 1], [1, 2], [1, 3], [2, 1], [2, 3], [3, 1], [3, 3]];
-    if (kind === 8) return [[1, 1], [1, 3], [2, 1], [2, 3], [3, 1], [3, 3], [2, 2], [3, 2]];
-    return [[1, 1], [1, 2], [1, 3], [2, 1], [2, 2], [2, 3], [3, 1], [3, 2], [3, 3]];
+  function suitTile(suit, count) {
+    const isDot = suit === '筒';
+    const red = '#cb3140', green = '#08856a', blue = '#1655a0';
+    let face;
+    if (count === 1 && !isDot) {
+      // 一索的翠鸟
+      face = `<path d="M10 30Q18 25 15 13Q22 4 29 14L34 16L27 18Q22 30 17 31L7 46L11 31Z" fill="${green}"/>
+        <path d="M7 35Q10 19 21 20L15 30L4 40Z" fill="${blue}"/>
+        <path d="M13 13Q18 3 26 9L27 12Z" fill="${red}"/>
+        <circle cx="24" cy="14" r="1.7" fill="#fff"/><path d="M18 31L22 36L18 38" fill="none" stroke="${red}" stroke-width="2.4"/>`;
+    } else if (count === 1) {
+      face = `<circle cx="18" cy="25" r="14" fill="none" stroke="${blue}" stroke-width="3"/>
+        <circle cx="18" cy="25" r="9.5" fill="none" stroke="${green}" stroke-width="5" stroke-dasharray="2 1.6"/>
+        <circle cx="18" cy="25" r="5.5" fill="${red}"/><circle cx="18" cy="25" r="2.5" fill="#fff4d6"/>`;
+    } else {
+      const groups = {
+        2: [[18, 13], [18, 37]],
+        3: [[8, 10], [18, 25], [28, 40]],
+        4: [[8, 12], [28, 12], [8, 38], [28, 38]],
+        5: [[8, 10], [28, 10], [18, 25], [8, 40], [28, 40]],
+        6: [[8, 9], [28, 9], [8, 25], [28, 25], [8, 41], [28, 41]],
+        7: [[6, 6], [18, 12], [30, 18], [9, 29], [27, 29], [9, 43], [27, 43]],
+        8: [[9, 6], [27, 6], [9, 18.5], [27, 18.5], [9, 31.5], [27, 31.5], [9, 44], [27, 44]],
+        9: [9, 25, 41].flatMap(y => [6, 18, 30].map(x => [x, y]))
+      };
+      const size = count < 4 ? 7.4 : count < 7 ? 6.6 : 5.4;
+      face = groups[count].map(([x, y], i) => {
+        const accent = count === 5 && i === 2 || count === 7 && i < 3 || count === 9 && i >= 6;
+        const ink = accent ? red : isDot ? [blue, green, red][count === 9 ? Math.floor(i / 3) : i % 2] : i % 3 === 2 ? blue : green;
+        return isDot
+          ? `<circle cx="${x}" cy="${y}" r="${size}" fill="${ink}"/><circle cx="${x}" cy="${y}" r="${size * 0.51}" stroke="#fff7df" stroke-width="1.7" fill="none"/>`
+          : `<g transform="translate(${x} ${y}) scale(${size / 6})" fill="${ink}"><rect x="-2.8" y="-5.6" width="5.6" height="11.2" rx="2"/><rect x="-4.5" y="-1" width="9" height="2" rx="1"/><path stroke="#fff9" d="M-1-4V-1M-1 1V4"/></g>`;
+      }).join('');
+    }
+    return `<svg viewBox="0 0 36 50" aria-hidden="true">${face}</svg>`;
   }
 
   function mjFaceHtml(tile) {
     if (tile.suit === '万') {
-      const numerals = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
+      const numerals = '一二三四五六七八九';
       return `<span class="mj-wan"><b>${numerals[tile.num - 1]}</b><em>萬</em></span>`;
     }
-    if (tile.suit === '筒') {
-      const pips = mjPipLayout(tile.num)
-        .map(
-          (position) =>
-            `<i class="mj-pip" style="grid-row:${position[0]};grid-column:${position[1]}"></i>`
-        )
-        .join('');
-      return `<span class="mj-pips">${pips}</span>`;
-    }
-    if (tile.suit === '条') {
-      const pips = mjPipLayout(tile.num)
-        .map(
-          (position) =>
-            `<i class="mj-bamboo" style="grid-row:${position[0]};grid-column:${position[1]}"></i>`
-        )
-        .join('');
-      return `<span class="mj-bamboos">${pips}</span>`;
-    }
+    if (tile.suit === '筒' || tile.suit === '条') return suitTile(tile.suit, tile.num);
     if (tile.suit === '风') {
       return `<span class="mj-honor is-wind">${escapeHtml(tile.label)}</span>`;
     }
@@ -547,11 +612,10 @@
     ]
       .filter(Boolean)
       .join(' ');
-    return `<button class="${className}" type="button" data-tile-id="${escapeHtml(
-      tile.id
-    )}" aria-label="${escapeHtml(tile.label)}"><span class="mj-tile-face">${mjFaceHtml(
-      tile
-    )}</span></button>`;
+    const face = `<span class="mj-tile-face">${mjFaceHtml(tile)}</span>`;
+    if (opts.small) return `<span class="${className}" role="img" aria-label="${escapeHtml(tile.label)}">${face}</span>`;
+    return `<button class="${className}" type="button" data-tile-id="${escapeHtml(tile.id)}"
+      aria-label="${escapeHtml(tile.label)}">${face}</button>`;
   }
 
   function rowCards(cards, options) {
@@ -630,7 +694,7 @@
               !allInBet && value === currentBet ? 'is-active' : ''
             }" type="button" data-bet="${value}" ${
               chips() < value || value > maxBet || value < tier.minBet ? 'disabled' : ''
-            }>${value}</button>`
+            }>${money(value)}</button>`
         )
         .join('')}
       <button class="bet-chip bet-chip-allin ${
@@ -639,10 +703,10 @@
         chips() > maxBet ? `梭哈 ${money(maxBet)}` : '梭哈'
       }</button>
     </div>
-    <p class="bet-allin-note">${tier.name} · 最低 ${money(tier.minBet)} · 桌限 ${money(maxBet)}；梭哈仅押桌限内，超出余额留在钱包。</p>`;
+    <p class="bet-allin-note">底注 ${money(tier.minBet)} – ${money(maxBet)} · 梭哈以桌限为准</p>`;
   }
 
-  function startPanel(gameKey, extraNote, extraHtml) {
+  function startPanel(gameKey) {
     const meta = GAME_META[gameKey];
     ensureTier();
     const tier = tierConfig(currentTier);
@@ -651,16 +715,14 @@
     const minBet = tier.minBet || 50;
     const canStart = chips() >= currentBet && currentBet >= minBet && currentBet <= maxBet;
     return `<section class="casino-start">
-      <div class="casino-start-icon tone-${meta.tone}">${meta.icon}</div>
+      <div class="casino-start-icon">${tableArt(gameKey)}</div>
       <div class="casino-start-copy">
         <h3>选择底注</h3>
-        <p>${meta.desc}</p>
         <p class="casino-start-note">${meta.note}</p>
-        ${extraHtml || ''}
       </div>
       <div class="casino-start-actions">
         ${events.session ? '' : tierTabsHtml()}
-        <div class="bet-label">本局底注 <b>${currentBet}</b> 筹码 · 余额 <span data-chip-balance>${money(chips())}</span></div>
+        <div class="bet-label">本局底注 <b>${money(currentBet)}</b></div>
         ${betButtons(gameKey)}
         <div class="casino-entry-row">
         <button class="primary-button casino-start-button" type="button" data-action="${gameKey}-start" ${
@@ -668,14 +730,9 @@
         }>开始牌局</button>
         ${events.session ? '' : '<button class="secondary-button casino-start-loan" type="button" data-action="loan">借贷</button>'}
         </div>
-        <p class="casino-start-hint">${
-          events.session ? '使用独立筹码，净赢一局即可过关。'
-            : chips() < minBet
-              ? `最少需要 ${money(minBet)} 筹码，当前 ${money(chips())}。可以先回牌桌领取补给。`
-            : chips() < currentBet || currentBet < minBet || currentBet > maxBet
-              ? `本桌底注范围 ${money(minBet)}–${money(maxBet)}。`
-              : '开局后可还款，新增借款须等本局结束。'
-        }</p>
+        ${canStart ? '' : `<p class="casino-start-hint" role="status">${
+          chips() < minBet ? `余额不足，最低需要 ${money(minBet)}` : '请选择余额范围内的底注'
+        }</p>`}
       </div>
     </section>`;
   }
@@ -723,12 +780,8 @@
       .map((key) => {
         const meta = GAME_META[key];
         return `<button class="casino-card tone-${meta.tone}" type="button" data-casino="${key}">
-          <span class="casino-card-icon" aria-hidden="true">${meta.icon}</span>
-          <span class="casino-card-body">
-            <strong>${meta.title}</strong>
-            <small>${meta.desc}</small>
-          </span>
-          <span class="casino-card-arrow">↗</span>
+          ${tableArt(key)}
+          <span class="casino-card-body"><strong>${meta.title}</strong><small>${meta.desc}</small></span>
         </button>`;
       })
       .join('');
@@ -736,6 +789,7 @@
     root.innerHTML = `<div class="casino-lobby">
       <section class="casino-hero">
         <div class="chip-wallet">
+          <span class="wallet-emblem" aria-hidden="true"><i></i><i></i><i></i></span>
           <span class="chip-wallet-label">我的筹码</span>
           <b class="chip-wallet-value" data-chip-balance>${money(chips())}</b>
           <div class="chip-wallet-debt">
@@ -766,20 +820,14 @@
       </section>
       <div class="casino-section-head">
         <h3>游戏与赛事</h3>
-        <span class="casino-fair-note">每日补给 2,000 · 低于 500 可领救济</span>
       </div>
       <div class="casino-grid">${cards}
-        <button class="casino-card event-card" type="button" data-action="events">
-          <span class="casino-card-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
-              <path d="M8 5h16c0 11-3 16-8 16S8 16 8 5ZM8 8H4q0 9 7 9m13-9h4q0 9-7 9M16 21v5m-5 1h10"/>
-            </svg>
-          </span>
+        <button class="casino-card event-card" type="button" data-action="events" aria-label="挑战与闲趣杯">
+          ${tableArt('events')}
           <span class="casino-card-body">
-            <strong>挑战与闲趣杯</strong>
-            <small>${events.data.cup ? `继续第 ${events.data.cup.stage + 1} 关` : '每日挑战 · 月度目标 · 徽章'}</small>
+            <strong>闲趣杯</strong>
+            <small>${events.data.cup ? `继续第 ${events.data.cup.stage + 1} 关` : '每日挑战与徽章'}</small>
           </span>
-          <span class="casino-card-arrow">↗</span>
         </button>
       </div>
     </div>`;
@@ -926,16 +974,16 @@
       const active = !over && state.activeHand === index;
       const net = hand.payout - hand.stake;
       const label = over ? `${labels[hand.result]} ${net > 0 ? '+' : ''}${money(net)}`
-        : hand.total > 21 ? '爆牌' : hand.done ? '已停牌' : active ? '当前手牌' : '待操作';
+        : hand.total > 21 ? '爆牌' : hand.done ? '已停牌' : '';
       return `<div class="bj-side bj-hand ${active ? 'is-active' : ''}" ${active ? 'aria-current="true"' : ''}>
-        <span class="bj-side-label">第 ${index + 1} 手 · <b>${hand.total} 点</b></span>
+        <span class="bj-side-label">${state.hands.length > 1 ? `第 ${index + 1} 手` : '你'} <b>${hand.total} 点</b></span>
         ${rowCards(hand.cards, { className: state.hands.length > 1 || hand.cards.length > 5 ? 'is-compact' : '' })}
-        <span class="bj-hand-note">注 ${money(hand.stake)} · ${label}</span>
+        <span class="bj-hand-note">${money(hand.stake)}${label ? ' · ' + label : ''}</span>
       </div>`;
     }).join('');
-    let status = over ? state.message : `第 ${state.activeHand + 1} 手 · 要牌或停牌，首两张 9–11 点可加倍`;
-    if (insurance) status = '庄家明牌为 A，是否投保？最多半注，庄家黑杰克时 1 赔 2';
-    if (state.insurance) status += ` · 保险 ${money(state.insurance)}，${state.insurancePayout ? '赔付 ' + money(state.insurancePayout) : '未中'}`;
+    let status = over ? state.message : '';
+    if (insurance) status = '保险上限为半注 · 庄家黑杰克赔 2 倍';
+    if (state.insurance) status += `${status ? ' · ' : ''}保险 ${money(state.insurance)}，${state.insurancePayout ? '赔付 ' + money(state.insurancePayout) : '未中'}`;
 
     root.innerHTML = shell(
       '21 点',
@@ -946,6 +994,7 @@
             <span class="bj-side-label">庄家 <b>${state.dealerTotal}</b></span>
             <div class="pcard-row">${dealerCards.join('')}</div>
           </div>
+          <div class="bj-arc" aria-hidden="true"><span>♠　♥　♣　♦</span></div>
           <div class="bj-hands">${hands}</div>
           <div role="status" class="bj-message ${over ? 'is-result' : ''}">${escapeHtml(status)}</div>
         </div>
@@ -964,7 +1013,7 @@
                  <button class="secondary-button" type="button" data-action="bj-split" ${state.canSplit ? '' : 'disabled'}>分牌</button>`
               : roundButtons('bj-again')
           }
-          <span class="casino-bet-note">总投入 ${money(state.stake)} · 余额 <b data-chip-balance>${money(chips())}</b></span>
+          ${state.hands.length > 1 || state.insurance ? `<span class="casino-bet-note">总投入 ${money(state.stake)}</span>` : ''}
           ${accountButton()}
         </div>
       </section>`
@@ -1010,10 +1059,10 @@
     const compareCost = state.compareCost;
     const aiCards = state.players
       .slice(1)
-      .map((player) => {
+      .map((player, index) => {
         const visible = showdown && !player.folded;
-        const label = player.folded ? '已弃牌' : visible ? player.hand.name : '暗牌';
-        return `<div class="tc-seat">
+        const label = player.folded ? '已弃牌' : visible ? player.hand.name : '';
+        return `<div class="tc-seat${player.folded ? ' is-folded' : ''}${!showdown && state.current === index + 1 ? ' is-turn' : ''}">
           <span class="tc-seat-name">${escapeHtml(player.name)} · ${player.style}</span>
           <div class="pcard-row is-compact">${player.cards
             .map((card) => cardHtml(card, !visible))
@@ -1022,16 +1071,7 @@
         </div>`;
       })
       .join('');
-    let status = state.message;
-    if (state.phase === 'betting') {
-      if (state.current === 0) {
-        status = state.humanSeen
-          ? `第 ${state.round} 手 · 已看牌 · 跟注 ${callCost} · 加倍 ${raiseCost}`
-          : `第 ${state.round} 手 · 你正在闷牌 · 闷跟只要 ${callCost}`;
-      } else {
-        status = `第 ${state.round} 手 · ${state.players[state.current].name}思考中…`;
-      }
-    }
+    const status = showdown ? state.message : '';
     const compareButton = isTurn && state.canCompare ? state.players.map((item, index) =>
       index && !item.folded ? `<button class="secondary-button" type="button" data-action="tc-compare" data-target="${index}"
         ${chips() < compareCost ? 'disabled' : ''}>比${item.name} ${money(compareCost)}</button>` : ''
@@ -1042,7 +1082,7 @@
       `<section class="tc-table">
         <div class="tc-felt">
           <div class="tc-ai-row">${aiCards}</div>
-          <div class="tc-vs">底池 <b>${state.pot}</b></div>
+          <div class="tc-vs">第 ${state.round} 轮 <i aria-hidden="true"></i> 底池 <b>${money(state.pot)}</b></div>
           <div class="tc-player">
             <span class="tc-seat-name">你 · ${
               player.folded ? '已弃牌' : humanReveal ? player.hand.name : '闷牌中'
@@ -1072,9 +1112,7 @@
                   state.players[state.current] ? state.players[state.current].name : '其他玩家'
                 )}思考中…</span>`
           }
-          <span class="casino-bet-note">已投入 ${state.humanPaid} · 余额 <b data-chip-balance>${money(
-            chips()
-          )}</b></span>
+          <span class="casino-bet-note">已投入 ${money(state.humanPaid)}</span>
           ${accountButton()}
         </div>
       </section>`
@@ -1129,7 +1167,7 @@
 
   function sicboDieHtml(value, extraClass) {
     if (!value) {
-      return `<span class="sb-die is-empty ${extraClass || ''}"><i>?</i></span>`;
+      return `<span class="sb-die is-empty ${extraClass || ''}" aria-label="未开骰"><i></i></span>`;
     }
     const on = SICBO_PIPS[value] || [];
     let cells = '';
@@ -1170,20 +1208,17 @@
         return `<button class="sb-triple-cell ${amount ? 'is-bet' : ''}" type="button" data-action="sicbo-place" data-bet="${type}" ${
           canBet ? '' : 'disabled'
         }>
-          <b>${n}${group === 'face' ? ' 点' : ' 豹'}</b>
+          <b>${sicboDieHtml(n, 'is-mini-die')}${n}${group === 'face' ? ' 点' : ' 豹'}</b>
           <small>${amount ? '已押 ' + money(amount) : group === 'face' ? '1赔1–3' : '1赔150'}</small>
         </button>`;
       })
       .join('');
     const result = phase === 'over'
       ? `<div class="sb-result ${state.result}">
-          <span>${state.triple ? '豹子 · 大小单双通吃' : (state.total >= 11 ? '大' : '小') + (state.total % 2 ? '单' : '双')} · 总点数 <b>${state.total}</b></span>
+          <span>${state.triple ? '豹子' : (state.total >= 11 ? '大' : '小') + (state.total % 2 ? '单' : '双')}</span>
           <strong>${state.net >= 0 ? '+' : '-'}${money(Math.abs(state.net))} 筹码</strong>
         </div>`
-      : `<div class="sb-result is-waiting">
-          <span>${rolling ? '骰盅摇晃中…' : '选好下注区域，再摇骰子'}</span>
-          <strong>${state.stake ? '本局已下注 ' + money(state.stake) : '大小 1 赔 1 · 任意豹子 1 赔 24'}</strong>
-        </div>`;
+      : '';
     const actions = phase === 'over'
       ? roundButtons('sicbo-again')
       : `<button class="primary-button" type="button" data-action="sicbo-roll" ${
@@ -1200,31 +1235,29 @@
           <div class="sb-tray">
             <div class="sb-dice">${dice.map((value) => sicboDieHtml(value, dieClass)).join('')}</div>
             <div class="sb-tray-total">
-              <span>${phase === 'over' ? '开骰结果' : rolling ? '摇骰中' : '等待下注'}</span>
-              <b>${phase === 'over' ? state.total + ' 点' : rolling ? '…' : '3 颗骰子'}</b>
-              <small>总限额 ${money(limits.maxTotal)} · 豹子吃大小和单双</small>
+              <span>${phase === 'over' ? '开骰结果' : rolling ? '摇骰中' : '本局下注'}</span>
+              <b>${phase === 'over' ? state.total + ' 点' : money(state.stake)}</b>
+              <small>总限额 ${money(limits.maxTotal)} · 豹子通吃大小和单双</small>
             </div>
           </div>
           <div class="sb-areas">
             ${area('small', '小', '4–10 点', '1赔1', 'is-small')}
             ${area('big', '大', '11–17 点', '1赔1', 'is-big')}
-            ${area('odd', '单', '总点数为奇数', '1赔1', 'is-small')}
-            ${area('even', '双', '总点数为偶数', '1赔1', 'is-big')}
+            ${area('odd', '单', '奇数', '1赔1', 'is-small')}
+            ${area('even', '双', '偶数', '1赔1', 'is-big')}
             ${area('triple', '任意豹子', '限 ' + money(limits.maxAnyTriple), '1赔24', 'is-triple')}
           </div>
-          <div class="sb-triples-head"><span>点数</span><small>出现几次赔几倍 · 每区限 ${money(limits.maxFace)}</small></div>
+          <div class="sb-triples-head"><span>点数</span><small>按出现次数赔付 · 每区限 ${money(limits.maxFace)}</small></div>
           <div class="sb-triples">${cells('face')}</div>
-          <div class="sb-triples-head"><span>指定豹子</span><small>三颗都是指定点数 · 每区限 ${money(limits.maxSpecificTriple)}</small></div>
+          <div class="sb-triples-head"><span>指定豹子</span><small>每区限 ${money(limits.maxSpecificTriple)}</small></div>
           <div class="sb-triples">${cells('triple')}</div>
           ${result}
-          <div class="sb-message">${escapeHtml(state.message)}</div>
+          <div class="sb-message">${phase === 'over' ? escapeHtml(state.message.split('；').slice(1).join('；')) : ''}</div>
         </div>
         <div class="casino-actionbar">
           ${actions}
           ${accountButton()}
-          <span class="casino-bet-note">本局下注 ${money(state.stake)} · 每注 ${money(state.bet)} · 余额 <b data-chip-balance>${money(
-            chips()
-          )}</b></span>
+          <span class="casino-bet-note">每注 ${money(state.bet)}</span>
         </div>
       </section>`
     );
@@ -1270,7 +1303,7 @@
 
   function ddzCard(card, selectable, selected) {
     const html = cardHtml(card, false, `ddz-card ${selected ? 'is-selected' : ''}`);
-    if (!selectable) return html;
+    if (!selectable) return `<span class="ddz-slot">${html}</span>`;
     return `<button class="ddz-card-button" type="button" data-card-id="${escapeHtml(
       card.id
     )}" aria-pressed="${selected ? 'true' : 'false'}">${html}</button>`;
@@ -1304,14 +1337,15 @@
         '斗地主',
         GAME_META.doudizhu.kicker,
         `<section class="ddz-bid">
-          <div class="ddz-bid-head"><span class="casino-kicker">AUCTION · CALL THE LANDLORD</span><h3>叫地主</h3><p>按顺序叫 1 / 2 / 3 分，最高分成为地主；三家都不叫则重新发牌。</p></div>
+          <div class="ddz-bid-head"><h3>叫地主</h3></div>
           <div class="ddz-bid-hand">${hand}</div>
           <div class="ddz-bid-status">
-            <span>当前最高 <b>${state.highestBid} 分</b></span>
-            <span>${bidLog || '还没有人叫分'}</span>
+            ${state.highestBid ? `<span>最高 <b>${state.highestBid} 分</b></span>` : ''}
+            <span>${bidLog}</span>
           </div>
-          <div class="casino-actionbar">${actions}<button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button></div>
-          <p class="casino-bet-note">底注 ${state.stake} · 你当前 ${state.hands[0].length} 张牌 · 倍率 ${state.multiplier}</p>
+          <div class="casino-actionbar ddz-actionbar">${actions}${accountButton()}
+            <span class="casino-bet-note">底注 ${money(state.stake)}</span>
+          </div>
         </section>`
       );
       updateChips();
@@ -1322,7 +1356,7 @@
     const last = state.lastPlay;
     const lastCards = last
       ? `<div class="ddz-last"><span>${escapeHtml(state.players[last.player])} · ${last.pattern.label}</span><div class="pcard-row is-compact">${last.cards
-          .map((card) => cardHtml(card))
+          .map((card) => `<span class="ddz-slot">${cardHtml(card)}</span>`)
           .join('')}</div></div>`
       : '<div class="ddz-last is-empty">等待领出</div>';
 
@@ -1338,7 +1372,7 @@
             ).join('')}</span>`;
       return `<div class="ddz-seat ${position} ${isCurrent ? 'is-current' : ''}">
         <span class="ddz-avatar">${index === 0 ? '你' : index === 1 ? '岚' : '满'}</span>
-        <span class="ddz-seat-copy"><strong>${state.players[index]}${isLandlord ? ' · 地主' : ''}</strong><small>${state.handCounts[index]} 张${isCurrent ? ' · 出牌中' : ''}</small></span>
+        <span class="ddz-seat-copy"><strong>${state.players[index]}${isLandlord ? ' · 地主' : index === 0 ? ' · 农民' : ''}</strong><small>${state.handCounts[index]} 张${isCurrent ? ' · 出牌中' : ''}</small></span>
         ${backs}
       </div>`;
     };
@@ -1362,7 +1396,7 @@
         }>不出</button>
         <button class="secondary-button" type="button" data-action="ddz-hint">提示</button>`;
     } else {
-      actionBar = `<span class="casino-thinking">阿岚 / 小满思考中…</span>`;
+      actionBar = `<span class="casino-thinking">${escapeHtml(state.players[state.current])}思考中…</span>`;
     }
 
     root.innerHTML = shell(
@@ -1371,14 +1405,10 @@
       `<section class="ddz-table">
         <div class="ddz-top-row">${seat(1, 'left')}${seat(2, 'right')}</div>
         <div class="ddz-center">
-          <div class="ddz-center-label">${last ? '上一手' : '新一轮'}</div>
           ${lastCards}
           <div class="ddz-bottom-cards"><span>底牌</span>${state.bottom
             .map((card) => cardHtml(card, false, 'is-mini'))
             .join('')}</div>
-          <div class="ddz-landlord-note">${
-            state.landlord === null ? '' : state.landlord === 0 ? '你是地主' : '你是农民'
-          }</div>
         </div>
         <div class="ddz-player-area">
           ${seat(0, 'bottom')}
@@ -1386,7 +1416,7 @@
         </div>
         <div class="casino-actionbar ddz-actionbar">${actionBar}
           <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
-          <span class="casino-bet-note">底注 ${state.stake} · ${state.multiplier} 倍 · 余额 <b data-chip-balance>${money(chips())}</b></span>
+          <span class="casino-bet-note">底注 ${money(state.stake)} · ${state.multiplier} 倍</span>
         </div>
       </section>`
     );
@@ -1442,7 +1472,7 @@
   /* ------------------------------------------------------------------ */
 
   function mjSeat(index, position) {
-    const isLandlord = index === 0;
+    const isDealer = index === 0;
     const meldCount = mj.melds[index] ? mj.melds[index].length : 0;
     const rack =
       index === 0
@@ -1455,8 +1485,8 @@
       <span class="mj-avatar">${index === 0 ? '你' : ['', '岚', '满', '周'][index]}</span>
       <span class="mj-seat-copy">
         <strong>${escapeHtml(mj.players[index])}</strong>
-        <small>${index === 0 ? '本家' : 'AI'} · ${mj.hands[index].length} 张${meldCount ? ` · ${meldCount} 副露` : ''}${
-          isLandlord ? ' · 庄' : ''
+        <small>${mj.hands[index].length} 张${meldCount ? ` · ${meldCount} 副露` : ''}${
+          isDealer ? ' · 庄' : ''
         }</small>
             ${rack}
       </span>
@@ -1516,7 +1546,7 @@
           )}</button>`;
         })
         .join('');
-      actions = `<span class="mj-turn-hint">轮到你 · 点一张手牌打出</span>${kongButtons}`;
+      actions = `<span class="mj-turn-hint">请选择出牌</span>${kongButtons}`;
     } else {
       actions = `<span class="casino-thinking">${escapeHtml(mj.players[state.current])}摸牌 / 出牌中…</span>`;
     }
@@ -1528,7 +1558,7 @@
         <div class="mj-top">${aiSeats}</div>
         <div class="mj-middle">
           <div class="mj-wall"><span>牌墙</span><b>${state.wallCount}</b><small>张</small></div>
-          <div class="mj-river">${river || '<span class="mj-river-empty">牌河还没有牌</span>'}</div>
+          <div class="mj-river">${river}</div>
         </div>
         <div class="mj-player">
           <div class="mj-player-head">${mjSeat(0, 'mj-seat-0')}<div class="mj-melds">${melds}</div></div>
@@ -1536,9 +1566,8 @@
         </div>
         <div class="mj-actionbar">${actions}
           <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
-          <span class="casino-bet-note">底注 ${state.stake} · 余额 <b data-chip-balance>${money(chips())}</b></span>
+          <span class="casino-bet-note">底注 ${money(state.stake)}</span>
         </div>
-        <p class="mj-note">休闲推倒胡 · 可吃、碰、杠、胡</p>
       </section>`
     );
     updateChips();

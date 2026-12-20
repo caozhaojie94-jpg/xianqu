@@ -4,17 +4,17 @@
 
 ## 1. 当前状态
 
-- 当前版本 **v1.24.0**
-- [最新发布](https://github.com/caozhaojie94-jpg/xianqu/releases/tag/v1.24.0)
+- 当前版本 **v1.25.0**
+- [最新发布](https://github.com/caozhaojie94-jpg/xianqu/releases/tag/v1.25.0)
 - 仓库：https://github.com/caozhaojie94-jpg/xianqu
 - 本地项目目录：
   `C:\Users\60177\Documents\deepseek-harness\default-workspace\leisure-games`
 - 已安装桌面程序：
-  `C:\Users\60177\Desktop\闲趣 v1.24.0\闲趣.exe`
+  `C:\Users\60177\Desktop\闲趣 v1.25.0\闲趣.exe`
 - 桌面快捷方式：`C:\Users\60177\Desktop\闲趣.lnk`
 - 最新桌面压缩包：`leisure-games\闲趣桌面版-Windows.zip`
 
-v1.24.0 合并交付原 v1.22 至 v1.24 的三个阶段。各阶段独立提交，统一发布一个版本。
+v1.25.0 改进牌桌、3D 台球、五子棋与各页信息层次，未改动 `src/core.js` 和 `src/casino-core.js`。之前的 v1.24.0 已交付 v1.22 至 v1.24 的三个阶段。
 
 - 已完成 21 点多手和保险、局中借款限制、骰宝 17 区、四人炸金花、高额桌 AI、每日挑战、月度徽章和可续赛的三关闲趣杯。
 - 默认入口为「今天」，保留旧页面的哈希链接。参考 iOS 更新了侧栏、各游戏、牌桌、账户、称号、外观和阅读界面。
@@ -87,8 +87,9 @@ foreach ($file in Get-ChildItem -Path '.\src\*.js','.\src\tests\*.js','.\build-w
 - `node --check` 检查修改过的 JS。
 - 用 Node 配合假 `window.localStorage` 直接测试 `casino-core.js` 的借贷、还本、层级和桌限。
 - 可用 Edge 无头模式 + CDP 测试界面；测试浏览器使用独立用户数据目录，不要覆盖真实桌面数据。
-- 无需 npm 安装。v1.24.0 已通过 15 组 Node 测试，包括骰宝全部 216 种开骰与 17 个区域、跨月徽章、重复通关与存储失败。
+- 无需 npm 安装。v1.25.0 已通过 15 组 Node 测试，包括骰宝全部 216 种开骰与 17 个区域、跨月徽章、重复通关与存储失败。
 - 本次使用隔离 Edge 在 1240×810、900×600 检查各入口、明暗外观、键盘弹窗、书架导入与重载，并在牌局中验证保险、四手、信用或称号独立解锁、三关逐关重载和 WebGL 3D。使用模拟存档，不读取玩家数据。
+- v1.25.0 另测了五张牌桌在两种窗口下的布局和操作、20 张手牌首尾选择及出牌、五子棋人机落子与悔棋、中八蓄力击球、九球与斯诺克切换和禁用 WebGL 的 2D 回退。
 
 ## 4. 当前关键规则
 
@@ -172,6 +173,7 @@ foreach ($file in Get-ChildItem -Path '.\src\*.js','.\src\tests\*.js','.\build-w
    - `Xianqu.exe`
    - `SHA256SUMS.txt`
    - `notes.md`
+   - `Xianqu-Home.png`、`Xianqu-Dark.png`、`Xianqu-Lobby.png`、`Xianqu-Pool.png`，从隔离测试存档截图。
 6. 使用 GitHub CLI 创建 Release：
    `C:\Program Files\GitHub CLI\gh.exe release create ...`
    GitHub 令牌从本机 `git credential fill` 获取，不要写入文件。
@@ -211,6 +213,12 @@ foreach ($file in Get-ChildItem -Path '.\src\*.js','.\src\tests\*.js','.\build-w
 - 杯赛不能借款、不能领每日补给、不能提现；关闭后可继续；
 - `TableEvents` 用本地日期按每月第几天轮换每日挑战，按日去重，同月完成 5 天只给徽章。杯赛依次为 21 点、骰宝、四人炸金花，每关净赢一局晋级，余额不足 50 出局。报名写入失败会回滚扣费，比赛中写入失败会提示玩家。
 - 版本更新后优先回归三关的中途重载、自动还款一次性和首次奖励幂等性。保持桌面虚拟域名 `xianqu.local` 与数据目录不变。
+
+### v1.25 界面与台球
+
+- 牌面、牌背和大厅插图由 `src/casino-app.js` 生成，样式在 `casino-v2.css` 和 `casino-v3.css`。暗牌不向 DOM 写入实际点数。检查多手、叫地主与出牌时，优先确认 900×600 下的边牌可操作。
+- 台球的 3D 台呢、库边、球体旋转、球杆、摄像机与瞄准投影在 `src/pool3d.js`。球心投影要与鼠标反投影使用同一高度。渲染只读取物理状态，切换模式时重置纹理朝向。`src/app.js` 保留 2D 绘制和输入。
+- 首页与牌桌大厅图形均为内联矢量图。五子棋缓存木纹与棋盘网格，尺寸变化时重绘。常驻说明已精简，帮助和重要结算提示需继续保留。
 
 ## 8. 交接后如何继续
 

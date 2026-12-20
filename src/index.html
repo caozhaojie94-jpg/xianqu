@@ -25,7 +25,7 @@
     // v1.13.0 起保留已有筹码、负债、流水、战绩和阅读数据；不再清空。
     (function () {
       try {
-        window.localStorage.setItem('xianqu.data.version', '1.24.0');
+        window.localStorage.setItem('xianqu.data.version', '1.25.0');
       } catch (error) {
         /* 隐私模式或本地文件限制下静默跳过 */
       }
@@ -311,7 +311,7 @@
           <span class="shortcut-keys"><kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>H</kbd></span>
           快速收起
         </p>
-        <p class="version">闲趣 for Desktop · 1.24.0</p>
+        <p class="version">闲趣 for Desktop · 1.25.0</p>
       </footer>
     </aside>
 
@@ -323,9 +323,9 @@
           </svg>
         </button>
         <div class="stage-title" id="stageTitle">
-          <span class="eyebrow" id="eyebrow">NUMBER GUESSING</span>
-          <h2 id="pageTitle">猜数字</h2>
-          <p id="pageSubtitle">1 到 300 之间，藏着一个只属于本局的小秘密。</p>
+
+          <h2 id="pageTitle">今天</h2>
+          <p id="pageSubtitle"></p>
         </div>
         <div class="header-actions">
           <button class="rank-pill" id="rankCard" type="button" title="查看玩家称号与挑战进度">
@@ -342,13 +342,6 @@
             <span>筹码</span>
             <b id="chipBalance">10,000</b>
           </button>
-          <span class="meta-pill" id="headerBadge">
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M6 4h8v3.2a4 4 0 01-8 0V4z" stroke="currentColor" stroke-width="1.4"/>
-              <path d="M6 5.4H4.2v1.3A2.8 2.8 0 007 9.5M14 5.4h1.8v1.3a2.8 2.8 0 01-2.8 2.8M10 11.2V15M7.4 16.2h5.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-            </svg>
-            <span id="headerBadgeText">等待首次挑战</span>
-          </span>
           <button class="icon-button hide-button" id="hideButton" type="button" data-desktop-only aria-label="快速收起" title="快速收起 (Ctrl+Shift+H)">
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path d="M10 3.8v8.1M6.7 8.7L10 12l3.3-3.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -369,9 +362,8 @@
         <section class="view home-view" id="homeView" aria-labelledby="pageTitle" hidden>
           <div class="home-spotlight">
             <div class="spotlight-copy">
-              <span class="spotlight-category">本机赛事</span>
               <h3>闲趣杯</h3>
-              <p id="cupSummary">21 点、骰宝、炸金花，连闯三关。</p>
+              <p id="cupSummary">21 点 · 骰宝 · 炸金花</p>
               <button type="button" class="spotlight-button" id="homeCup">查看挑战
                 <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg>
               </button>
@@ -453,7 +445,7 @@
             </svg>
           </div>
           <div class="home-heading">
-            <h3>我的游戏与阅读</h3>
+            <h3>游戏与阅读</h3>
             <div class="segmented segmented-two" id="homeFilter" role="group" aria-label="首页筛选">
               <button type="button" data-filter="all" class="is-active" aria-pressed="true">全部</button>
               <button type="button" data-filter="recent" aria-pressed="false">最近打开</button>
@@ -488,15 +480,15 @@
                   <span class="orb-hint">1 – 300</span>
                 </div>
 
-                <div class="feedback" id="feedback" role="status" aria-live="polite">
+                <div class="feedback" id="feedback" role="status" aria-live="polite" hidden>
                   <span class="feedback-icon" id="feedbackIcon" aria-hidden="true">
                     <svg viewBox="0 0 22 22" fill="none">
                       <path d="M11 4.2v13.6M4.2 11h13.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
                     </svg>
                   </span>
                   <span class="feedback-copy">
-                    <strong id="feedbackTitle">输入一个数字</strong>
-                    <span id="feedbackText">看看你能不能一次猜中。</span>
+                    <strong id="feedbackTitle"></strong>
+                    <span id="feedbackText"></span>
                   </span>
                 </div>
 
@@ -560,7 +552,6 @@
 
                 <div class="history-heading">
                   <h3>猜测记录</h3>
-                  <span class="history-count" id="historyCount">0</span>
                 </div>
                 <div class="history-list" id="historyList" aria-live="polite">
                   <div class="empty-state" id="historyEmpty">
@@ -570,23 +561,11 @@
                         <path d="M8 9.5h8M8 13h5"/>
                       </svg>
                     </span>
-                    <p>还没有猜测<br><span>第一个数字，会是什么？</span></p>
+                    <p>暂无记录</p>
                   </div>
                 </div>
               </section>
 
-              <section class="card tip-card">
-                <span class="tip-icon" aria-hidden="true">
-                  <svg viewBox="0 0 20 20" fill="none">
-                    <path d="M7.1 12.2a4.4 4.4 0 114.9.1c-.9.7-1.3 1.3-1.3 2.2H9.4c0-.9-.4-1.5-1.3-2.2a5.6 5.6 0 00-1-.1z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
-                    <path d="M8.8 16.6h2.4M10 2.2v.9M3.8 5.1l.7.7M16.2 5.1l-.7.7M2.4 11.5h1M16.6 11.5h1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                  </svg>
-                </span>
-                <div>
-                  <strong>二分法小提示</strong>
-                  <p>每次猜剩余范围的中间数，最多 9 次就能猜中。</p>
-                </div>
-              </section>
             </aside>
           </div>
         </section>
@@ -619,10 +598,6 @@
                 </div>
               </div>
 
-              <div class="board-foot">
-                <span class="board-tip"><span class="mini-stone black"></span>你执黑先行</span>
-                <span class="board-tip muted">横 · 竖 · 斜，先连五子者胜</span>
-              </div>
             </section>
 
             <aside class="gomoku-side">
@@ -669,7 +644,6 @@
                   <h3>本局</h3>
                   <span class="result-badge" id="resultBadge">进行中</span>
                 </div>
-                <p class="match-status" id="matchStatus">轮到你落子，执黑先行。</p>
 
                 <div class="match-stats">
                   <div class="match-stat">
@@ -699,7 +673,7 @@
                     悔棋
                   </button>
                 </div>
-                <p class="control-hint">切换难度会立即开始一局新棋。</p>
+                <p class="control-hint">切换难度将重新开局</p>
               </section>
             </aside>
           </div>
@@ -722,7 +696,6 @@
               </div>
               <div class="board-foot">
                 <span class="board-tip"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 或 WASD 移动</span>
-                <span class="board-tip muted">合并相同数字</span>
               </div>
             </section>
 
@@ -732,7 +705,6 @@
                   <h3>本局</h3>
                   <span class="result-badge" id="tilesStateBadge">进行中</span>
                 </div>
-                <p class="match-status" id="tilesHint">把相同数字合并，朝 2048 前进。</p>
                 <div class="big-score">
                   <b id="tilesScore">0</b>
                   <small>当前得分</small>
@@ -749,19 +721,6 @@
                 </div>
                 <div class="action-stack">
                   <button class="primary-button full-button" id="tilesNew" type="button">新一局</button>
-                </div>
-                <p class="control-hint">键盘方向键或 W A S D 都能操作。</p>
-              </section>
-              <section class="card tip-card">
-                <span class="tip-icon" aria-hidden="true">
-                  <svg viewBox="0 0 20 20" fill="none">
-                    <path d="M7.1 12.2a4.4 4.4 0 114.9.1c-.9.7-1.3 1.3-1.3 2.2H9.4c0-.9-.4-1.5-1.3-2.2a5.6 5.6 0 00-1-.1z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
-                    <path d="M8.8 16.6h2.4M10 2.2v.9M3.8 5.1l.7.7M16.2 5.1l-.7.7M2.4 11.5h1M16.6 11.5h1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                  </svg>
-                </span>
-                <div>
-                  <strong>占住一个角落</strong>
-                  <p>把最大的数字固定在一个角落，少做上下交替的滑动。</p>
                 </div>
               </section>
             </aside>
@@ -785,7 +744,7 @@
               </div>
               <div class="board-foot">
                 <span class="board-tip">左键翻开</span>
-                <span class="board-tip muted">右键插旗 · 数字上再点一次可展开</span>
+                <span class="board-tip muted">右键插旗 · 点击数字展开</span>
               </div>
             </section>
 
@@ -819,19 +778,6 @@
                 </div>
                 <div class="action-stack">
                   <button class="primary-button full-button" id="minesNew" type="button">新一局</button>
-                </div>
-                <p class="control-hint">第一次点击一定安全。</p>
-              </section>
-              <section class="card tip-card">
-                <span class="tip-icon" aria-hidden="true">
-                  <svg viewBox="0 0 20 20" fill="none">
-                    <path d="M7.1 12.2a4.4 4.4 0 114.9.1c-.9.7-1.3 1.3-1.3 2.2H9.4c0-.9-.4-1.5-1.3-2.2a5.6 5.6 0 00-1-.1z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
-                    <path d="M8.8 16.6h2.4M10 2.2v.9M3.8 5.1l.7.7M16.2 5.1l-.7.7M2.4 11.5h1M16.6 11.5h1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                  </svg>
-                </span>
-                <div>
-                  <strong>先找空白区</strong>
-                  <p>数字表示周围八格的地雷数，把旗子插在确定的位置。</p>
                 </div>
               </section>
             </aside>
@@ -891,19 +837,6 @@
                 <div class="action-stack">
                   <button class="primary-button full-button" id="puzzleNew" type="button">重新打乱</button>
                 </div>
-                <p class="control-hint">把数字按 1、2、3… 排好，右下角留空。</p>
-              </section>
-              <section class="card tip-card">
-                <span class="tip-icon" aria-hidden="true">
-                  <svg viewBox="0 0 20 20" fill="none">
-                    <path d="M7.1 12.2a4.4 4.4 0 114.9.1c-.9.7-1.3 1.3-1.3 2.2H9.4c0-.9-.4-1.5-1.3-2.2a5.6 5.6 0 00-1-.1z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
-                    <path d="M8.8 16.6h2.4M10 2.2v.9M3.8 5.1l.7.7M16.2 5.1l-.7.7M2.4 11.5h1M16.6 11.5h1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                  </svg>
-                </span>
-                <div>
-                  <strong>一行一行来</strong>
-                  <p>先完成第一行，再逐行向下，最后处理右下角的小区域。</p>
-                </div>
               </section>
             </aside>
           </div>
@@ -961,7 +894,7 @@
               </div>
 
               <div class="pool-controls">
-                <span class="pool-status" id="poolStatus">轮到你开球</span>
+                <span class="pool-status" id="poolStatus" role="status">轮到你开球</span>
                 <div class="pool-power">
                   <span>力度</span>
                   <input id="poolPower" type="range" min="18" max="300" value="55" aria-label="击球力度">
@@ -985,7 +918,6 @@
                 <div class="reader-shelf-title">
                   <span class="eyebrow">LOCAL LIBRARY</span>
                   <h3>我的书架</h3>
-                  <p>导入本机 TXT，给自己留一段安静的阅读时间。</p>
                 </div>
                 <button class="primary-button reader-import-button" id="readerImportButton" type="button">
                   <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -1006,18 +938,17 @@
                       <path d="M24 12.2v25M14.5 17.5c2.1-.2 4 .2 5.4 1M14.5 22.5c2.1-.2 4 .2 5.4 1M33.5 17.5c-2.1-.2-4 .2-5.4 1M33.5 22.5c-2.1-.2-4 .2-5.4 1"/>
                     </svg>
                   </span>
-                  <h4>书架还是空的</h4>
-                  <p>导入一个 TXT 文档，支持 UTF-8、GBK 等常见中文编码。</p>
+                  <h4>拖入 TXT 开始阅读</h4>
+
                   <button class="secondary-button" id="readerEmptyImport" type="button">选择 TXT 文件</button>
                 </div>
               </div>
-              <p class="reader-drop-hint">也可以直接把 TXT 文件拖进这个区域</p>
             </section>
 
             <aside class="reader-side">
               <section class="card reader-info-card">
                 <div class="card-heading">
-                  <h3>本机书架</h3>
+                  <h3>藏书</h3>
                   <span class="mini-label">LOCAL</span>
                 </div>
                 <div class="reader-metric">
@@ -1028,19 +959,7 @@
                   <span>最近阅读</span>
                   <strong id="readerLastBook">—</strong>
                 </div>
-                <p class="reader-note">文件只保存在本机应用数据里，不会上传到任何服务器。</p>
-              </section>
-              <section class="card tip-card">
-                <span class="tip-icon" aria-hidden="true">
-                  <svg viewBox="0 0 20 20" fill="none">
-                    <path d="M7.1 12.2a4.4 4.4 0 114.9.1c-.9.7-1.3 1.3-1.3 2.2H9.4c0-.9-.4-1.5-1.3-2.2a5.6 5.6 0 00-1-.1z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
-                    <path d="M8.8 16.6h2.4M10 2.2v.9M3.8 5.1l.7.7M16.2 5.1l-.7.7M2.4 11.5h1M16.6 11.5h1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                  </svg>
-                </span>
-                <div>
-                  <strong>阅读小提示</strong>
-                  <p>支持 UTF-8、UTF-16、GBK / GB18030；如果出现乱码，可以在阅读器里换编码重新打开。</p>
-                </div>
+                <p class="reader-note">书籍与进度仅存于本机</p>
               </section>
             </aside>
           </div>

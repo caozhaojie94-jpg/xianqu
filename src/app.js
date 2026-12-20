@@ -435,11 +435,8 @@
   const guessView = $('#guessView');
   const gomokuView = $('#gomokuView');
   const stageTitle = $('#stageTitle');
-  const eyebrow = $('#eyebrow');
   const pageTitle = $('#pageTitle');
   const pageSubtitle = $('#pageSubtitle');
-  const headerBadge = $('#headerBadge');
-  const headerBadgeText = $('#headerBadgeText');
 
   const guessForm = $('#guessForm');
   const guessInput = $('#guessInput');
@@ -458,7 +455,6 @@
   const attemptStat = $('#attemptStat');
   const bestStat = $('#bestStat');
   const historyList = $('#historyList');
-  const historyCount = $('#historyCount');
   const winOverlay = $('#winOverlay');
   const winNumber = $('#winNumber');
   const winSummary = $('#winSummary');
@@ -498,7 +494,6 @@
   const difficultyControl = $('#difficultyControl');
   const difficultyHint = $('#difficultyHint');
   const resultBadge = $('#resultBadge');
-  const matchStatus = $('#matchStatus');
   const moveStat = $('#moveStat');
   const winStat = $('#winStat');
   const undoButton = $('#undoGomoku');
@@ -518,7 +513,6 @@
   const tilesScoreBadge = $('#tilesScoreBadge');
   const tilesResult = $('#tilesResult');
   const tilesStateBadge = $('#tilesStateBadge');
-  const tilesHint = $('#tilesHint');
   const tilesScoreEl = $('#tilesScore');
   const tilesBestEl = $('#tilesBest');
   const tilesMovesEl = $('#tilesMoves');
@@ -642,15 +636,24 @@
   }
 
   const library = {
-    guess: '缩小范围，找出 1 到 300 中的答案',
-    gomoku: '15 路棋盘，四档难度',
-    tiles: '滑动数字，合成更大的方块',
-    mines: '三种尺寸，首格安全',
-    puzzle: '从 3 × 3 到 6 × 6',
-    pool: '中八、九球与斯诺克',
-    casino: '五张牌桌与闲趣杯',
-    reader: '导入 TXT，离线阅读'
+    guess: '猜数字', gomoku: '五子棋', tiles: '2048', mines: '扫雷',
+    puzzle: '数字华容道', pool: '台球', casino: '牌桌', reader: '小说阅读'
   };
+
+  // 首页图标比侧栏更大，细节随尺寸缩放。
+  function libraryArt(key) {
+    const icons = {
+      guess: '<circle cx="40" cy="42" r="26" fill="#0d5cbf"/><circle cx="40" cy="38" r="26" fill="#ffffff"/><text x="40" y="53" font-size="42" fill="#146de0">?</text>',
+      gomoku: '<rect x="8" y="8" width="64" height="64" rx="15" fill="#f8d49b"/><path stroke="#996a31" stroke-width="1.4" d="M25 10V70M40 10V70M55 10V70M10 25H70M10 40H70M10 55H70"/><g fill="#18202b"><circle cx="25" cy="25" r="10"/><circle cx="55" cy="55" r="10"/></g><g fill="#fffdfa"><circle cx="55" cy="25" r="10"/><circle cx="25" cy="55" r="10"/></g><circle cx="40" cy="40" r="10" fill="#293340"/><circle cx="36" cy="36" r="2.6" fill="#ffffff8a"/>',
+      tiles: '<g transform="rotate(-15 34 30)"><rect x="13" y="13" width="37" height="39" rx="9" fill="#fff0b6"/><text x="31" y="40" fill="#bc6c1a" font-size="25">2</text></g><g transform="rotate(9 52 51)"><rect x="31" y="31" width="39" height="40" rx="10" fill="#c65d13"/><rect x="31" y="27" width="39" height="40" rx="10" fill="#ffe4a2"/><text x="50" y="56" fill="#bc5816" font-size="26">4</text></g>',
+      mines: '<path d="M40 12V68M12 40H68M20 20L60 60M20 60L60 20" stroke="#fff1ec" stroke-linecap="round" stroke-width="5"/><circle cx="40" cy="40" r="21" fill="#fff9ef"/><circle cx="34" cy="34" r="6" fill="#ec5259"/>',
+      puzzle: '<path d="M15 23Q15 15 23 15H56Q65 15 65 23V56Q65 65 56 65H23Q15 65 15 56Z" stroke="#e8fffd" stroke-width="3" fill="#08666355"/><g fill="#fff"><rect x="20" y="20" width="18" height="18" rx="5"/><rect x="42" y="20" width="18" height="18" rx="5"/><rect x="20" y="42" width="18" height="18" rx="5"/></g>',
+      pool: '<circle cx="42" cy="48" r="26" fill="#06262f55"/><circle cx="40" cy="39" r="26" fill="#121e27"/><path d="M19 36Q21 18 41 17" fill="none" stroke="#fff7" stroke-width="4" stroke-linecap="round"/><circle cx="40" cy="39" r="14.5" fill="#fffaf0"/><text x="40" y="48" font-size="25" fill="#151e2a">8</text>',
+      casino: '<g transform="rotate(-17 34 38)"><rect x="13" y="15" width="35" height="48" rx="5" fill="#203252"/><path d="M19 21H42V57H19Z" stroke="#ffe587" stroke-width="2" fill="none"/></g><g transform="rotate(13 50 40)"><rect x="31" y="16" width="36" height="50" rx="5" fill="#fff9e8"/><path d="M49 53C44 48 32 39 38 33Q44 28 49 34Q55 28 60 33C66 40 54 48 49 53Z" fill="#e5364b"/></g>',
+      reader: '<path d="M12 21Q25 14 39 23V63Q25 54 12 60ZM42 23Q54 14 68 21V60Q55 54 42 63Z" fill="#fff9e6"/><path d="M56 19V40L60 36L64 40V19Z" fill="#e34137"/><path d="M19 29Q25 27 33 31M19 37Q25 35 33 39M19 45Q25 43 33 47" stroke="#f6ae54" stroke-width="2" fill="none"/>'
+    };
+    return `<svg viewBox="0 0 80 80" aria-hidden="true" text-anchor="middle" font-weight="bold" font-family="Arial, sans-serif">${icons[key]}</svg>`;
+  }
   let recent = readJsonStorage(STORAGE.recent, []);
   recent = Array.isArray(recent) ? [...new Set(recent.filter(key => Object.hasOwn(library, key)))] : [];
   let recentOnly = false;
@@ -666,23 +669,22 @@
       reader: readerBooks.length ? `书架中有 ${readerBooks.length} 本书` : ''
     };
     keys.forEach(key => {
-      const nav = $(`.nav-item[data-game="${key}"]`);
       const item = document.createElement('button');
       item.type = 'button';
       item.className = 'library-item';
       item.dataset.launch = key;
-      const copy = $('.nav-copy', nav).cloneNode(true);
-      $('small', copy).textContent = details[key] || library[key];
-      item.append($('.nav-icon', nav).cloneNode(true), copy, $('.nav-chevron', nav).cloneNode(true));
+      item.innerHTML = `<span class="nav-icon nav-icon-${key}" aria-hidden="true">${libraryArt(key)}</span>
+        <span class="nav-copy"><strong>${library[key]}</strong><small></small></span>`;
+      $('small', item).textContent = details[key] || '';
       list.append(item);
     });
     if (!keys.length) {
-      list.innerHTML = '<div class="library-empty">还没有打开记录。选一款游戏或导入一本书，就会出现在这里。</div>';
+      list.innerHTML = '<div class="library-empty">暂无最近记录</div>';
     }
     const status = window.LeisureCasino.eventStatus();
     $('#cupSummary').textContent = status.cup
       ? `第 ${status.cup.stage + 1} 关 · 杯赛筹码 ${status.cup.balance.toLocaleString('zh-CN')}`
-      : '21 点、骰宝、炸金花，连闯三关。';
+      : '21 点 · 骰宝 · 炸金花';
   }
 
   function bindAppearance() {
@@ -735,92 +737,10 @@
     apply();
   }
 
-  function updateHeaderBadge() {
-    if (activeGame === 'home') {
-      headerBadgeText.textContent = '11 款游戏 · 本机书架';
-      return;
-    }
-    if (activeGame === 'guess') {
-      headerBadgeText.textContent = bestScore === null ? '等待首次挑战' : `最佳 ${bestScore} 次`;
-    } else if (activeGame === 'gomoku') {
-      headerBadgeText.textContent = `今日 ${winRecord.count} 胜`;
-    } else if (activeGame === 'tiles') {
-      headerBadgeText.textContent = tilesBestScore > 0 ? `最佳 ${tilesBestScore} 分` : '等待首次挑战';
-    } else if (activeGame === 'mines') {
-      const best = minesBest[minesLevel];
-      headerBadgeText.textContent = best ? `最佳 ${formatClock(best)}` : '等待首次挑战';
-    } else if (activeGame === 'puzzle') {
-      const best = puzzleBest[puzzleSize];
-      headerBadgeText.textContent = best ? `最佳 ${best} 步` : '等待首次挑战';
-    } else if (activeGame === 'reader') {
-      headerBadgeText.textContent = readerBooks.length ? `本机 ${readerBooks.length} 本` : '本机书架';
-    } else if (activeGame === 'pool') {
-      headerBadgeText.textContent = '单机 AI 对战';
-    } else if (activeGame === 'casino') {
-      headerBadgeText.textContent = '五张单机牌桌';
-    }
-  }
 
   function setActiveGame(nextGame, options) {
     const settings = options || {};
-    const meta = {
-      home: {
-        eyebrow: '',
-        title: '今天',
-        subtitle: new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }),
-        documentTitle: '闲趣 · 今天'
-      },
-      guess: {
-        eyebrow: 'NUMBER GUESSING',
-        title: '猜数字',
-        subtitle: '在 1 到 300 之间，用尽量少的次数猜中答案',
-        documentTitle: '闲趣 · 猜数字'
-      },
-      gomoku: {
-        eyebrow: 'GOMOKU · FIVE IN A ROW',
-        title: '五子棋',
-        subtitle: '你执黑先行，率先连成五子获胜',
-        documentTitle: '闲趣 · 五子棋'
-      },
-      tiles: {
-        eyebrow: '2048 · SLIDE & MERGE',
-        title: '2048',
-        subtitle: '用方向键或 WASD 移动，合并相同数字',
-        documentTitle: '闲趣 · 2048'
-      },
-      mines: {
-        eyebrow: 'MINESWEEPER',
-        title: '扫雷',
-        subtitle: '左键翻开，右键插旗，首格安全',
-        documentTitle: '闲趣 · 扫雷'
-      },
-      puzzle: {
-        eyebrow: 'SLIDING PUZZLE',
-        title: '数字华容道',
-        subtitle: '点击空格旁的数字，按顺序排列方块',
-        documentTitle: '闲趣 · 数字华容道'
-      },
-      pool: {
-        eyebrow: 'BILLIARDS · SOLO',
-        title: '台球',
-        subtitle: '移动瞄准，按住左键蓄力，松开击球',
-        documentTitle: '闲趣 · 台球'
-      },
-      casino: {
-        eyebrow: 'THE CARD ROOM',
-        title: '牌桌',
-        subtitle: '本机虚拟筹码 · 无充值或提现',
-        documentTitle: '闲趣 · 牌桌'
-      },
-      reader: {
-        eyebrow: 'LOCAL READER',
-        title: '小说阅读',
-        subtitle: '本地书架 · 自动记录阅读位置',
-        documentTitle: '闲趣 · 小说阅读'
-      }
-    }[nextGame];
-
-    if (!meta) return;
+    if (nextGame !== 'home' && !Object.hasOwn(library, nextGame)) return;
     const previousGame = activeGame;
     activeGame = nextGame;
     document.documentElement.dataset.view = nextGame;
@@ -878,10 +798,11 @@
       }
     }
 
-    eyebrow.textContent = meta.eyebrow;
-    pageTitle.textContent = meta.title;
-    pageSubtitle.textContent = meta.subtitle;
-    document.title = meta.documentTitle;
+    pageTitle.textContent = nextGame === 'home' ? '今天' : library[nextGame];
+    pageSubtitle.textContent = nextGame === 'home'
+      ? new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })
+      : nextGame === 'pool' ? '按住蓄力，松开击球' : '';
+    document.title = `闲趣 · ${pageTitle.textContent}`;
     try {
       window.history.replaceState(null, '', `#${nextGame}`);
     } catch (error) {
@@ -892,7 +813,6 @@
     void stageTitle.offsetWidth;
     stageTitle.classList.add('is-switching');
 
-    updateHeaderBadge();
 
     if (nextGame === 'gomoku') {
       window.requestAnimationFrame(() => {
@@ -947,7 +867,7 @@
           <path d="M8 9.5h8M8 13h5"/>
         </svg>
       </span>
-      <p>还没有猜测<br><span>第一个数字，会是什么？</span></p>
+      <p>暂无记录</p>
     </div>`;
 
   function setGuessStatus(text, finished) {
@@ -967,6 +887,7 @@
   }
 
   function showFeedback(type, title, text) {
+    feedback.hidden = type === 'neutral';
     feedback.className = `feedback is-${type}`;
     feedbackIcon.innerHTML = FEEDBACK_ICONS[type] || FEEDBACK_ICONS.neutral;
     feedbackTitle.textContent = title;
@@ -1008,8 +929,6 @@
     } else {
       roundNumber.textContent = String(attempts + 1);
     }
-    historyCount.textContent = String(attempts);
-    updateHeaderBadge();
   }
 
   function renderHistory() {
@@ -1055,7 +974,7 @@
     confettiLayer.innerHTML = '';
     recordPill.classList.remove('is-hidden');
     setOrb(null, null);
-    showFeedback('neutral', '输入一个数字', '看看你能不能一次猜中。');
+    showFeedback('neutral', '', '');
     setGuessStatus('游戏进行中', false);
     updateRangeUI();
     updateGuessStats();
@@ -1096,7 +1015,7 @@
     updateRangeUI();
 
     if (result.status === 'high') {
-      showFeedback('high', '太大了', `秘密数字比 ${value} 小，往小一点猜。`);
+      showFeedback('high', '太大了', `答案小于 ${value}`);
       setGuessStatus('范围缩小中', false);
       Sound.high();
       guessInput.value = '';
@@ -1105,7 +1024,7 @@
     }
 
     if (result.status === 'low') {
-      showFeedback('low', '太小了', `秘密数字比 ${value} 大，往大一点猜。`);
+      showFeedback('low', '太小了', `答案大于 ${value}`);
       setGuessStatus('范围缩小中', false);
       Sound.low();
       guessInput.value = '';
@@ -1252,9 +1171,10 @@
 
   function drawBoardTexture(size) {
     const background = ctx.createLinearGradient(0, 0, size, size);
-    background.addColorStop(0, '#f3e7d3');
-    background.addColorStop(0.48, '#eddcc2');
-    background.addColorStop(1, '#e2cba9');
+    background.addColorStop(0, '#f3c580');
+    background.addColorStop(0.42, '#edb969');
+    background.addColorStop(0.72, '#edbe77');
+    background.addColorStop(1, '#d59a55');
     ctx.fillStyle = background;
     ctx.fillRect(0, 0, size, size);
 
@@ -1266,23 +1186,21 @@
       size * 0.16,
       size * 0.85
     );
-    glow.addColorStop(0, 'rgba(255,255,255,.5)');
+    glow.addColorStop(0, 'rgba(255,247,213,.40)');
     glow.addColorStop(0.55, 'rgba(255,255,255,.12)');
     glow.addColorStop(1, 'rgba(123,78,32,0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, size, size);
 
     ctx.save();
-    for (let index = 0; index < 17; index += 1) {
-      const base = (index / 17) * size + Math.sin(index * 2.1) * 4;
+    for (let index = -4; index < 180; index += 1) {
+      const base = index * size / 176;
+      const arc = Math.sin(index * 0.23) * 3 + Math.sin(index * 0.07) * 6;
       ctx.beginPath();
-      for (let x = -10; x <= size + 10; x += 16) {
-        const y = base + Math.sin(x * 0.024 + index * 1.7) * 2.1;
-        if (x === -10) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.strokeStyle = `rgba(112, 74, 33, ${0.018 + (index % 3) * 0.006})`;
-      ctx.lineWidth = 0.7;
+      ctx.moveTo(0, base);
+      ctx.bezierCurveTo(size * .38, base + arc, size * .72, base - arc, size, base + Math.cos(index * 0.16) * 6);
+      ctx.strokeStyle = index % 3 === 0 ? 'rgba(255,252,224,.12)' : 'rgba(117,64,23,.075)';
+      ctx.lineWidth = 0.5 + Math.abs(Math.sin(index * 3.1)) * 0.9;
       ctx.stroke();
     }
     ctx.restore();
@@ -1309,7 +1227,7 @@
       const position = margin + cell * index;
       const isEdge = index === 0 || index === Core.SIZE - 1;
       ctx.beginPath();
-      ctx.strokeStyle = isEdge ? 'rgba(77, 51, 22, .46)' : 'rgba(82, 57, 28, .34)';
+      ctx.strokeStyle = isEdge ? 'rgba(63, 39, 13, .75)' : 'rgba(69, 42, 18, .56)';
       ctx.lineWidth = isEdge ? Math.max(1, size * 0.0019) : Math.max(0.72, size * 0.0011);
       ctx.moveTo(margin, position);
       ctx.lineTo(end, position);
@@ -1444,13 +1362,21 @@
     ctx.restore();
   }
 
+  const boardSurface = document.createElement('canvas');
   function drawBoard(now) {
     const { size, cell } = geometry;
     if (!size) return;
 
-    ctx.clearRect(0, 0, size, size);
-    drawBoardTexture(size);
-    drawGrid();
+    // 木纹和网格只在棋盘尺寸改变时重绘。
+    if (boardSurface.width !== ctx.canvas.width || boardSurface.height !== ctx.canvas.height || boardSurface.logicalSize !== size) {
+      drawBoardTexture(size);
+      drawGrid();
+      boardSurface.width = ctx.canvas.width;
+      boardSurface.height = ctx.canvas.height;
+      boardSurface.logicalSize = size;
+      boardSurface.getContext('2d').drawImage(ctx.canvas, 0, 0);
+    }
+    ctx.drawImage(boardSurface, 0, 0, size, size);
 
     const canPreview =
       gomoku.status === 'playing' && gomoku.turn === Core.BLACK && gomoku.hover;
@@ -1596,14 +1522,6 @@
     if (status === 'lost') resultBadge.classList.add('is-loss');
     if (status === 'draw') resultBadge.classList.add('is-draw');
 
-    const statusText = {
-      playing: '轮到你落子，执黑先行。',
-      thinking: '小白正在观察棋路，思考下一步。',
-      won: '你连成五子，拿下了这一局。',
-      lost: '小白连成五子，这局它赢了。',
-      draw: '棋盘已满，双方势均力敌。'
-    }[status];
-    matchStatus.textContent = statusText;
 
     moveStat.textContent = String(gomoku.moves.length);
     winStat.textContent = String(winRecord.count);
@@ -1620,7 +1538,6 @@
     difficultyHint.textContent = LEVEL_LABELS[gomoku.difficulty];
 
     if (!finished) boardBanner.hidden = true;
-    updateHeaderBadge();
   }
 
   function recordGomokuWin() {
@@ -1927,19 +1844,15 @@
       tilesStatus.textContent = '本局结束';
       tilesStateBadge.textContent = '本局结束';
       tilesStateBadge.className = 'result-badge is-loss';
-      tilesHint.textContent = '棋盘已经满了，再来一局吧。';
     } else if (tilesGame.won && !tilesWinAcknowledged) {
       tilesStatus.textContent = '2048 达成';
       tilesStateBadge.textContent = '已达成';
       tilesStateBadge.className = 'result-badge is-win';
-      tilesHint.textContent = '已经拼出 2048，可以继续挑战更高分。';
     } else {
       tilesStatus.textContent = '继续挑战';
       tilesStateBadge.textContent = '进行中';
       tilesStateBadge.className = 'result-badge';
-      tilesHint.textContent = '把相同数字合并，朝 2048 前进。';
     }
-    updateHeaderBadge();
   }
 
   function bumpTilesScore() {
@@ -2120,7 +2033,6 @@
       button.classList.toggle('is-active', isActive);
       button.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
-    updateHeaderBadge();
   }
 
   function startMinesClock() {
@@ -2304,7 +2216,6 @@
       button.classList.toggle('is-active', isActive);
       button.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
-    updateHeaderBadge();
   }
 
   function startPuzzleClock() {
@@ -2746,7 +2657,6 @@
       readerBooksEl.innerHTML = '';
       readerBooksEl.hidden = true;
       readerEmpty.hidden = false;
-      updateHeaderBadge();
       return;
     }
 
@@ -2772,7 +2682,6 @@
           </article>`;
       })
       .join('');
-    updateHeaderBadge();
   }
 
   function updateReaderPanelState() {
@@ -3308,7 +3217,6 @@
       poolResultShown = false;
       hideMiniResult(poolResult);
     }
-    updateHeaderBadge();
   }
 
   function showPoolResult() {
@@ -4291,7 +4199,7 @@
       },
       {
         title: '根据提示缩小范围',
-        text: '提示「太大」或「太小」后，当前可能范围会自动更新，帮助你下一次更接近答案。'
+        text: '根据提示缩小范围，每次猜中间的数，最多 9 次就能猜中。'
       },
       {
         title: '猜中并刷新纪录',
@@ -4526,7 +4434,7 @@
 
     guessInput.addEventListener('input', () => {
       if (feedback.classList.contains('is-error')) {
-        showFeedback('neutral', '输入一个数字', '看看你能不能一次猜中。');
+        showFeedback('neutral', '', '');
       }
     });
 

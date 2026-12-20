@@ -2,15 +2,15 @@
 
 闲趣把十一种单机游戏和本地 TXT 阅读器放进一个 Windows 程序。解压后双击即可运行，游戏、书籍和进度都留在本机。
 
-**[下载 v1.24.0 Windows 版](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.24.0/Xianqu-Desktop-v1.24.0-Windows.zip)** · [更新记录](CHANGELOG.md) · [深色外观预览](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.24.0/Xianqu-Dark.png)
+**[下载 v1.25.0 Windows 版](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.25.0/Xianqu-Desktop-v1.25.0-Windows.zip)** · [更新记录](CHANGELOG.md) · [深色外观预览](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.25.0/Xianqu-Dark.png)
 
 项目地址：<https://github.com/caozhaojie94-jpg/xianqu>
 
-![闲趣 v1.24.0 的今天首页](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.24.0/Xianqu-Home.png)
+![闲趣 v1.25.0 的今天首页](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.25.0/Xianqu-Home.png)
 
 ## 从「今天」开始
 
-首页展示闲趣杯进度，切换「全部」与「最近打开」就能找到上次玩的游戏或书架。新版参考 iOS 的侧栏、分段控件和分组列表。点击左上角可折叠侧栏，在「外观」里可以选择浅色、深色、跟随系统或减少动态效果。
+首页展示闲趣杯进度和八个图标入口，切换到「最近打开」就能找到上次玩的游戏或书架。参考 iOS 的侧栏、分段控件和分组列表，游戏中优先显示当前回合与操作，详细规则可从右上角的帮助查看。点击左上角可折叠侧栏，在「外观」里可以选择浅色、深色、跟随系统或减少动态效果。
 
 ## 挑战与闲趣杯
 
@@ -32,6 +32,10 @@
 | **小说阅读** | 导入本地 TXT，自动分章，书架、目录、进度与排版设置 |
 
 ## 牌桌与本机筹码
+
+![闲趣牌桌大厅](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.25.0/Xianqu-Lobby.png)
+
+v1.25.0 重绘了扑克牌、麻将和骰子。21 点分手时高亮当前手牌，斗地主在 900 像素宽的窗口也能选到全部 20 张牌。麻将牌河会标记最新打出的一张。
 
 五张牌桌均可离线游玩。高额桌和豪客桌的 AI 会调整决策，发牌和开骰概率保持一致。
 
@@ -79,18 +83,20 @@
 
 ## 单机台球
 
-台球只占一个入口，进入后切换三种模式，全部是单机人机对战：
+![中八开球视角](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.25.0/Xianqu-Pool.png)
+
+进入台球可在三种模式之间切换，均可与本机 AI 对战。
 
 - **中八**：1–7 全色、8 号黑球、9–15 花色；开球后确定分组，先清完自己的一组，最后打黑 8。
-- **九球**：10 球菱形摆球，必须先碰当前最小号球；合法打进 9 号球获胜。
+- **九球**的九颗目标球按菱形摆放，必须先碰当前最小号球，合法打进 9 号球获胜。
 - **斯诺克**：15 颗红球 + 6 颗彩球；红球 1 分，彩球 2–7 分；红球—彩球交替，彩球复位，红球清完后按黄、绿、棕、蓝、粉、黑顺序清彩。
 
 操作：
 
 - 移动鼠标瞄准，按住鼠标左键蓄力，松开击球；也可以拖动底部力度条后点击「击球」；
-- 按住时仍可移动鼠标微调方向，蓄力环和力度条会同步显示当前力度；
+- 按住时仍可移动鼠标微调方向。力度条显示当前力度，3D 球杆随蓄力向后拉。
 - 满蓄力可以连续翻库：空桌测试中八约 9 次，斯诺克约 8 次；
-- 球桌采用木框、库边、袋口深度、布料纹理和球体高光/投影的立体绘制；
+- 3D 球桌采用木纹边框、分段库边和六个独立袋口。球面号码与花色随球滚动，瞄准按球心高度计算。
 - 犯规后点击球桌放置母球，斯诺克只能在左侧 D 区内摆放；
 - 右上角切换 AI 难度：轻松 / 标准 / 挑战；
 - 采用休闲规则：不要求每杆碰库，不设自由球和 Miss 重摆。
@@ -117,14 +123,14 @@
 ## 下载与运行
 
 1. 打开 [Releases](https://github.com/caozhaojie94-jpg/xianqu/releases/latest)；
-2. 下载 `Xianqu-Desktop-v1.24.0-Windows.zip` 并完整解压到一个文件夹。
+2. 下载 `Xianqu-Desktop-v1.25.0-Windows.zip` 并完整解压到一个文件夹。
 3. 双击 `闲趣.exe`。
 
 直接下载：
 
-- [Xianqu-Desktop-v1.24.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.24.0/Xianqu-Desktop-v1.24.0-Windows.zip)
-- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.24.0/Xianqu.exe)
-- [SHA-256 校验值](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.24.0/SHA256SUMS.txt)
+- [Xianqu-Desktop-v1.25.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.25.0/Xianqu-Desktop-v1.25.0-Windows.zip)
+- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.25.0/Xianqu.exe)
+- [SHA-256 校验值](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.25.0/SHA256SUMS.txt)
 
 压缩包内只有两个文件：
 
