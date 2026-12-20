@@ -18,41 +18,22 @@
   const CREDIT_MODEL_VERSION = 2;
   const MAX_REASONABLE_MONEY = 1000000;
   const CREDIT_LEVELS = [
-    { id: 'normal', name: '普通', min: 0, principalLimit: 10000 },
-    { id: 'good', name: '良好', min: 10000, principalLimit: 20000 },
-    { id: 'great', name: '优秀', min: 20000, principalLimit: 40000 },
-    { id: 'black', name: '黑金', min: 40000, principalLimit: 60000 }
+    { id: 'normal', name: '普通', min: 0, principalLimit: 20000 },
+    { id: 'good', name: '良好', min: 5000, principalLimit: 50000 },
+    { id: 'great', name: '优秀', min: 25000, principalLimit: 100000 },
+    { id: 'black', name: '黑金', min: 75000, principalLimit: 200000 }
   ];
   const TABLE_TIERS = {
     normal: {
       id: 'normal',
       name: '普通桌',
       minBet: 50,
-      chips: [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000],
-      limits: {
-        blackjack: { maxBet: 20000, label: '21 点' },
-        threecard: { maxBet: 20000, maxStake: 20000, label: '炸金花' },
-        doudizhu: { maxBet: 5000, label: '斗地主' },
-        mahjong: { maxBet: 5000, label: '麻将' },
-        sicbo: {
-          maxBet: 20000,
-          maxTotal: 20000,
-          maxAnyTriple: 5000,
-          maxSpecificTriple: 2000,
-          label: '骰宝'
-        }
-      }
-    },
-    high: {
-      id: 'high',
-      name: '高额桌',
-      minBet: 500,
-      chips: [500, 1000, 2000, 5000, 10000, 20000, 50000],
+      chips: [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000],
       limits: {
         blackjack: { maxBet: 50000, label: '21 点' },
         threecard: { maxBet: 50000, maxStake: 50000, label: '炸金花' },
-        doudizhu: { maxBet: 20000, label: '斗地主' },
-        mahjong: { maxBet: 20000, label: '麻将' },
+        doudizhu: { maxBet: 10000, label: '斗地主' },
+        mahjong: { maxBet: 10000, label: '麻将' },
         sicbo: {
           maxBet: 50000,
           maxTotal: 50000,
@@ -62,21 +43,40 @@
         }
       }
     },
-    whale: {
-      id: 'whale',
-      name: '豪客桌',
-      minBet: 2000,
-      chips: [2000, 5000, 10000, 20000, 50000, 100000],
+    high: {
+      id: 'high',
+      name: '高额桌',
+      minBet: 200,
+      chips: [200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000],
       limits: {
         blackjack: { maxBet: 100000, label: '21 点' },
         threecard: { maxBet: 100000, maxStake: 100000, label: '炸金花' },
-        doudizhu: { maxBet: 50000, label: '斗地主' },
-        mahjong: { maxBet: 50000, label: '麻将' },
+        doudizhu: { maxBet: 30000, label: '斗地主' },
+        mahjong: { maxBet: 30000, label: '麻将' },
         sicbo: {
           maxBet: 100000,
           maxTotal: 100000,
           maxAnyTriple: 20000,
           maxSpecificTriple: 10000,
+          label: '骰宝'
+        }
+      }
+    },
+    whale: {
+      id: 'whale',
+      name: '豪客桌',
+      minBet: 1000,
+      chips: [1000, 2000, 5000, 10000, 20000, 50000, 100000, 250000],
+      limits: {
+        blackjack: { maxBet: 250000, label: '21 点' },
+        threecard: { maxBet: 250000, maxStake: 250000, label: '炸金花' },
+        doudizhu: { maxBet: 80000, label: '斗地主' },
+        mahjong: { maxBet: 80000, label: '麻将' },
+        sicbo: {
+          maxBet: 250000,
+          maxTotal: 250000,
+          maxAnyTriple: 50000,
+          maxSpecificTriple: 20000,
           label: '骰宝'
         }
       }
@@ -599,7 +599,7 @@
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.maxBet = Math.min(100000, Math.max(1, Math.floor(Number(opts.maxBet) || 20000)));
+      this.maxBet = Math.min(250000, Math.max(1, Math.floor(Number(opts.maxBet) || 50000)));
       this.bet = Math.min(this.maxBet, Math.max(1, Math.floor(opts.bet || 500)));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.deck = [];
@@ -807,7 +807,7 @@
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.maxStake = Math.min(100000, Math.max(1, Math.floor(Number(opts.maxStake) || 20000)));
+      this.maxStake = Math.min(250000, Math.max(1, Math.floor(Number(opts.maxStake) || 50000)));
       this.bet = Math.min(this.maxStake, Math.max(1, Math.floor(opts.bet || 500)));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.players = [];
@@ -1411,7 +1411,7 @@
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.maxBet = Math.min(50000, Math.max(1, Math.floor(Number(opts.maxBet) || 5000)));
+      this.maxBet = Math.min(80000, Math.max(1, Math.floor(Number(opts.maxBet) || 10000)));
       this.bet = Math.min(this.maxBet, Math.max(1, Math.floor(opts.bet || 500)));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.hands = [[], [], []];
@@ -1950,7 +1950,7 @@
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.maxBet = Math.min(50000, Math.max(1, Math.floor(Number(opts.maxBet) || 5000)));
+      this.maxBet = Math.min(80000, Math.max(1, Math.floor(Number(opts.maxBet) || 10000)));
       this.bet = Math.min(this.maxBet, Math.max(1, Math.floor(opts.bet || 500)));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.wall = [];

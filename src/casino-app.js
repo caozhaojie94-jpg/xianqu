@@ -299,11 +299,11 @@
     </div>`;
     let body = '';
     if (activeTab === 'loan') {
-      const loanValue = Math.max(0, Math.min(10000, maxFace));
+      const loanValue = Math.max(0, Math.min(20000, maxFace));
       body = `<div class="chip-modal-body">
         <div class="chip-bank-rule"><b>九出十三归</b><span>借 1,000 实际到账 900，负债增加 1,300。一笔借款全部还清后计入累计已还本金。</span></div>
         <div class="chip-loan-presets">
-          ${[1000, 5000, 10000, 50000]
+          ${[1000, 5000, 10000, 20000, 50000, 100000]
             .map(
               (value) =>
                 `<button type="button" data-loan-preset="${value}" ${
@@ -568,14 +568,14 @@
     const level = wallet.creditLevelInfo().id;
     const title = playerTitle();
     const titleIndex = title && Number.isFinite(title.index) ? title.index : 0;
-    if (tier === 'high') return level !== 'normal' && titleIndex >= 1;
-    if (tier === 'whale') return level === 'black' && titleIndex >= 5;
+    if (tier === 'high') return level !== 'normal' || titleIndex >= 1;
+    if (tier === 'whale') return level === 'great' || level === 'black' || titleIndex >= 5;
     return false;
   }
 
   function tierRequirement(tier) {
-    if (tier === 'high') return '信用良好 + 小试牛刀';
-    if (tier === 'whale') return '信用黑金 + 一代宗师';
+    if (tier === 'high') return '信用良好 或 小试牛刀';
+    if (tier === 'whale') return '信用优秀 或 一代宗师';
     return '';
   }
 
