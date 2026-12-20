@@ -16,7 +16,7 @@
     // v1.13.0 起保留已有筹码、负债、流水、战绩和阅读数据；不再清空。
     (function () {
       try {
-        window.localStorage.setItem('xianqu.data.version', '1.21.0');
+        window.localStorage.setItem('xianqu.data.version', '1.21.1');
       } catch (error) {
         /* 隐私模式或本地文件限制下静默跳过 */
       }
@@ -8620,7 +8620,7 @@ html.desktop-app .app-shell {
           <span class="shortcut-keys"><kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>H</kbd></span>
           快速收起
         </p>
-        <p class="version">闲趣 for Desktop · 1.21.0</p>
+        <p class="version">闲趣 for Desktop · 1.21.1</p>
       </footer>
     </aside>
 
@@ -11863,41 +11863,22 @@ html.desktop-app .app-shell {
   const CREDIT_MODEL_VERSION = 2;
   const MAX_REASONABLE_MONEY = 1000000;
   const CREDIT_LEVELS = [
-    { id: 'normal', name: '普通', min: 0, principalLimit: 10000 },
-    { id: 'good', name: '良好', min: 10000, principalLimit: 20000 },
-    { id: 'great', name: '优秀', min: 20000, principalLimit: 40000 },
-    { id: 'black', name: '黑金', min: 40000, principalLimit: 60000 }
+    { id: 'normal', name: '普通', min: 0, principalLimit: 20000 },
+    { id: 'good', name: '良好', min: 5000, principalLimit: 50000 },
+    { id: 'great', name: '优秀', min: 25000, principalLimit: 100000 },
+    { id: 'black', name: '黑金', min: 75000, principalLimit: 200000 }
   ];
   const TABLE_TIERS = {
     normal: {
       id: 'normal',
       name: '普通桌',
       minBet: 50,
-      chips: [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000],
-      limits: {
-        blackjack: { maxBet: 20000, label: '21 点' },
-        threecard: { maxBet: 20000, maxStake: 20000, label: '炸金花' },
-        doudizhu: { maxBet: 5000, label: '斗地主' },
-        mahjong: { maxBet: 5000, label: '麻将' },
-        sicbo: {
-          maxBet: 20000,
-          maxTotal: 20000,
-          maxAnyTriple: 5000,
-          maxSpecificTriple: 2000,
-          label: '骰宝'
-        }
-      }
-    },
-    high: {
-      id: 'high',
-      name: '高额桌',
-      minBet: 500,
-      chips: [500, 1000, 2000, 5000, 10000, 20000, 50000],
+      chips: [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000],
       limits: {
         blackjack: { maxBet: 50000, label: '21 点' },
         threecard: { maxBet: 50000, maxStake: 50000, label: '炸金花' },
-        doudizhu: { maxBet: 20000, label: '斗地主' },
-        mahjong: { maxBet: 20000, label: '麻将' },
+        doudizhu: { maxBet: 10000, label: '斗地主' },
+        mahjong: { maxBet: 10000, label: '麻将' },
         sicbo: {
           maxBet: 50000,
           maxTotal: 50000,
@@ -11907,21 +11888,40 @@ html.desktop-app .app-shell {
         }
       }
     },
-    whale: {
-      id: 'whale',
-      name: '豪客桌',
-      minBet: 2000,
-      chips: [2000, 5000, 10000, 20000, 50000, 100000],
+    high: {
+      id: 'high',
+      name: '高额桌',
+      minBet: 200,
+      chips: [200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000],
       limits: {
         blackjack: { maxBet: 100000, label: '21 点' },
         threecard: { maxBet: 100000, maxStake: 100000, label: '炸金花' },
-        doudizhu: { maxBet: 50000, label: '斗地主' },
-        mahjong: { maxBet: 50000, label: '麻将' },
+        doudizhu: { maxBet: 30000, label: '斗地主' },
+        mahjong: { maxBet: 30000, label: '麻将' },
         sicbo: {
           maxBet: 100000,
           maxTotal: 100000,
           maxAnyTriple: 20000,
           maxSpecificTriple: 10000,
+          label: '骰宝'
+        }
+      }
+    },
+    whale: {
+      id: 'whale',
+      name: '豪客桌',
+      minBet: 1000,
+      chips: [1000, 2000, 5000, 10000, 20000, 50000, 100000, 250000],
+      limits: {
+        blackjack: { maxBet: 250000, label: '21 点' },
+        threecard: { maxBet: 250000, maxStake: 250000, label: '炸金花' },
+        doudizhu: { maxBet: 80000, label: '斗地主' },
+        mahjong: { maxBet: 80000, label: '麻将' },
+        sicbo: {
+          maxBet: 250000,
+          maxTotal: 250000,
+          maxAnyTriple: 50000,
+          maxSpecificTriple: 20000,
           label: '骰宝'
         }
       }
@@ -12444,7 +12444,7 @@ html.desktop-app .app-shell {
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.maxBet = Math.min(100000, Math.max(1, Math.floor(Number(opts.maxBet) || 20000)));
+      this.maxBet = Math.min(250000, Math.max(1, Math.floor(Number(opts.maxBet) || 50000)));
       this.bet = Math.min(this.maxBet, Math.max(1, Math.floor(opts.bet || 500)));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.deck = [];
@@ -12652,7 +12652,7 @@ html.desktop-app .app-shell {
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.maxStake = Math.min(100000, Math.max(1, Math.floor(Number(opts.maxStake) || 20000)));
+      this.maxStake = Math.min(250000, Math.max(1, Math.floor(Number(opts.maxStake) || 50000)));
       this.bet = Math.min(this.maxStake, Math.max(1, Math.floor(opts.bet || 500)));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.players = [];
@@ -13256,7 +13256,7 @@ html.desktop-app .app-shell {
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.maxBet = Math.min(50000, Math.max(1, Math.floor(Number(opts.maxBet) || 5000)));
+      this.maxBet = Math.min(80000, Math.max(1, Math.floor(Number(opts.maxBet) || 10000)));
       this.bet = Math.min(this.maxBet, Math.max(1, Math.floor(opts.bet || 500)));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.hands = [[], [], []];
@@ -13795,7 +13795,7 @@ html.desktop-app .app-shell {
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
-      this.maxBet = Math.min(50000, Math.max(1, Math.floor(Number(opts.maxBet) || 5000)));
+      this.maxBet = Math.min(80000, Math.max(1, Math.floor(Number(opts.maxBet) || 10000)));
       this.bet = Math.min(this.maxBet, Math.max(1, Math.floor(opts.bet || 500)));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.wall = [];
@@ -14633,11 +14633,11 @@ html.desktop-app .app-shell {
     </div>`;
     let body = '';
     if (activeTab === 'loan') {
-      const loanValue = Math.max(0, Math.min(10000, maxFace));
+      const loanValue = Math.max(0, Math.min(20000, maxFace));
       body = `<div class="chip-modal-body">
         <div class="chip-bank-rule"><b>九出十三归</b><span>借 1,000 实际到账 900，负债增加 1,300。一笔借款全部还清后计入累计已还本金。</span></div>
         <div class="chip-loan-presets">
-          ${[1000, 5000, 10000, 50000]
+          ${[1000, 5000, 10000, 20000, 50000, 100000]
             .map(
               (value) =>
                 `<button type="button" data-loan-preset="${value}" ${
@@ -14902,14 +14902,14 @@ html.desktop-app .app-shell {
     const level = wallet.creditLevelInfo().id;
     const title = playerTitle();
     const titleIndex = title && Number.isFinite(title.index) ? title.index : 0;
-    if (tier === 'high') return level !== 'normal' && titleIndex >= 1;
-    if (tier === 'whale') return level === 'black' && titleIndex >= 5;
+    if (tier === 'high') return level !== 'normal' || titleIndex >= 1;
+    if (tier === 'whale') return level === 'great' || level === 'black' || titleIndex >= 5;
     return false;
   }
 
   function tierRequirement(tier) {
-    if (tier === 'high') return '信用良好 + 小试牛刀';
-    if (tier === 'whale') return '信用黑金 + 一代宗师';
+    if (tier === 'high') return '信用良好 或 小试牛刀';
+    if (tier === 'whale') return '信用优秀 或 一代宗师';
     return '';
   }
 
@@ -21105,7 +21105,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       },
       {
         title: '信用与桌型',
-        text: '九出十三归：借款本金 1,000 到账 900，负债增加 1,300。信用额度按可借本金分为普通 10,000、良好 20,000、优秀 40,000、黑金 60,000；每笔借款全部还清后，本金才计入累计已还本金。累计还本 10,000 / 20,000 / 40,000 升级良好 / 优秀 / 黑金，信用不降级。\n\n普通桌默认开放，最低 50；高额桌需要信用良好 + 小试牛刀，最低 500；豪客桌需要信用黑金 + 一代宗师，最低 2,000。高额桌和豪客桌的桌限更高，同样受当前余额和桌限约束。'
+        text: '九出十三归：借款本金 1,000 到账 900，负债增加 1,300。信用额度按可借本金分为普通 20,000、良好 50,000、优秀 100,000、黑金 200,000；每笔借款全部还清后，本金才计入累计已还本金。累计还本 5,000 / 25,000 / 75,000 升级良好 / 优秀 / 黑金，信用不降级。\n\n普通桌默认开放，最低 50；高额桌需要信用良好 或 小试牛刀，最低 200；豪客桌需要信用优秀 或 一代宗师，最低 1,000。普通桌 21 点 / 炸金花 / 骰宝桌限 50,000，斗地主 / 麻将 10,000；高额桌和豪客桌的桌限更高。'
       },
       {
         title: '自动还款',
