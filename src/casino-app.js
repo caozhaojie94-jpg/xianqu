@@ -26,7 +26,7 @@
   let sicboRolling = false;
   let ddzSelected = new Set();
   let lastFocus = null;
-  let roundTracker = { key: null, startBalance: 0, applied: true };
+  let trackedGame = null;
 
   const GAME_META = {
     mahjong: {
@@ -50,7 +50,7 @@
       kicker: 'BLACKJACK · 21',
       icon: '21',
       tone: 'ink',
-      desc: '要牌、停牌、加倍，和庄家比接近 21。',
+      desc: '同点可分至四手，庄家亮 A 可投保。',
       note: '软 17 要牌；黑杰克 6:5；9–11 可加倍。'
     },
     threecard: {
@@ -103,18 +103,11 @@
     return wallet ? wallet.balance : 0;
   }
 
-  function trackRoundStart(key, startBalance) {
-    roundTracker = { key, startBalance, applied: false };
-  }
-
-  function maybeAutoRepay(key, terminal) {
-    if (!terminal || roundTracker.key !== key || roundTracker.applied) return null;
-    roundTracker.applied = true;
-    const net = wallet.balance - roundTracker.startBalance;
-    if (net <= 0 || !wallet.autoRepay || wallet.debt <= 0) return null;
-    const result = wallet.autoRepayFromWinnings(net);
-    if (result.ok) toast(`自动还款 ${money(result.repaid)} · 净盈利的 10%`);
-    return result.ok ? result : null;
+  function onRoundFinished(game) {
+    if (game.phase !== 'over' || trackedGame !== game) return;
+    trackedGame = null;
+    if (game.autoRepaid) toast(`自动还款 ${money(game.autoRepaid)} · 净盈利的 10%`);
+    if (chipModal && !chipModal.hidden) renderChipModal(chipModal.dataset.tab);
   }
 
   function updateChips() {
@@ -298,7 +291,11 @@
       <button type="button" data-chip-tab="ledger" class="${activeTab === 'ledger' ? 'is-active' : ''}">流水</button>
     </div>`;
     let body = '';
-    if (activeTab === 'loan') {
+    if (activeTab === 'loan' && wallet.round) {
+      body = `<div class="chip-modal-body">
+        <div class="chip-bank-rule"><b>牌局进行中</b><span>结算或离桌后可新增借款。现在仍可还款、查看流水。</span></div>
+      </div>`;
+    } else if (activeTab === 'loan') {
       const loanValue = Math.max(0, Math.min(20000, maxFace));
       body = `<div class="chip-modal-body">
         <div class="chip-bank-rule"><b>九出十三归</b><span>借 1,000 实际到账 900，负债增加 1,300。一笔借款全部还清后计入累计已还本金。</span></div>
@@ -770,6 +767,8 @@
 
   function backToLobby() {
     clearTimer();
+    wallet.round = null;
+    trackedGame = null;
     activeGame = null;
     bj = null;
     tc = null;
@@ -784,10 +783,6 @@
     }
   }
 
-  function newGame(coreGame) {
-    return coreGame;
-  }
-
   /* ------------------------------------------------------------------ */
   /* 21 点                                                               */
   /* ------------------------------------------------------------------ */
@@ -799,12 +794,25 @@
       return;
     }
     const state = bj.state();
-    maybeAutoRepay('blackjack', state.phase === 'over');
+    onRoundFinished(bj);
     const dealerCards = state.dealer.map((card) => cardHtml(card, !card));
-    const playerCards = state.player.map((card) => cardHtml(card));
-    let status = '要牌、停牌，还是加倍？';
-    if (state.phase === 'over') status = state.message;
-    else if (state.playerTotal > 21) status = '爆牌了';
+    const over = state.phase === 'over';
+    const insurance = state.phase === 'insurance';
+    const labels = { blackjack: '黑杰克', win: '胜', lose: '负', push: '和' };
+    const hands = state.hands.map((hand, index) => {
+      const active = !over && state.activeHand === index;
+      const net = hand.payout - hand.stake;
+      const label = over ? `${labels[hand.result]} ${net > 0 ? '+' : ''}${money(net)}`
+        : hand.total > 21 ? '爆牌' : hand.done ? '已停牌' : active ? '当前手牌' : '待操作';
+      return `<div class="bj-side bj-hand ${active ? 'is-active' : ''}" ${active ? 'aria-current="true"' : ''}>
+        <span class="bj-side-label">第 ${index + 1} 手 · <b>${hand.total} 点</b></span>
+        ${rowCards(hand.cards, { className: state.hands.length > 1 || hand.cards.length > 5 ? 'is-compact' : '' })}
+        <span class="bj-hand-note">注 ${money(hand.stake)} · ${label}</span>
+      </div>`;
+    }).join('');
+    let status = over ? state.message : `第 ${state.activeHand + 1} 手 · 要牌或停牌，首两张 9–11 点可加倍`;
+    if (insurance) status = '庄家明牌为 A，是否投保？最多半注，庄家黑杰克时 1 赔 2';
+    if (state.insurance) status += ` · 保险 ${money(state.insurance)}，${state.insurancePayout ? '赔付 ' + money(state.insurancePayout) : '未中'}`;
 
     root.innerHTML = shell(
       '21 点',
@@ -815,25 +823,26 @@
             <span class="bj-side-label">庄家 <b>${state.dealerTotal}</b></span>
             <div class="pcard-row">${dealerCards.join('')}</div>
           </div>
-          <div class="bj-vs">♠</div>
-          <div class="bj-side is-player">
-            <span class="bj-side-label">你 <b>${state.playerTotal}</b></span>
-            <div class="pcard-row">${playerCards.join('')}</div>
-          </div>
-          <div class="bj-message ${state.phase === 'over' ? 'is-result' : ''}">${escapeHtml(status)}</div>
+          <div class="bj-hands">${hands}</div>
+          <div role="status" class="bj-message ${over ? 'is-result' : ''}">${escapeHtml(status)}</div>
         </div>
         <div class="casino-actionbar">
           ${
-            state.phase === 'player'
+            insurance
+              ? `<button class="primary-button" type="button" data-action="bj-decline">不投保</button>
+                 ${state.insuranceLimit ? `<label class="bj-insure">保险 <input id="bjPremium" type="number" min="1" max="${state.insuranceLimit}" step="1" value="${state.insuranceLimit}"></label>
+                 <button class="secondary-button" type="button" data-action="bj-insure">投保</button>` : '<span class="casino-thinking">无可用保险筹码</span>'}`
+              : state.phase === 'player'
               ? `<button class="primary-button" type="button" data-action="bj-hit">要牌</button>
                  <button class="secondary-button" type="button" data-action="bj-stand">停牌</button>
                  <button class="secondary-button" type="button" data-action="bj-double" ${
-                   state.player.length !== 2 || state.playerTotal < 9 || state.playerTotal > 11 || chips() < state.bet ? 'disabled' : ''
-                 }>加倍</button>`
+                   state.canDouble ? '' : 'disabled'
+                 }>加倍</button>
+                 <button class="secondary-button" type="button" data-action="bj-split" ${state.canSplit ? '' : 'disabled'}>分牌</button>`
               : `<button class="primary-button" type="button" data-action="bj-again">再来一局</button>
                  <button class="secondary-button" type="button" data-action="back">回牌桌</button>`
           }
-          <span class="casino-bet-note">本局底注 ${state.stake} · 余额 <b data-chip-balance>${money(chips())}</b></span>
+          <span class="casino-bet-note">总投入 ${money(state.stake)} · 余额 <b data-chip-balance>${money(chips())}</b></span>
           <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
         </div>
       </section>`
@@ -846,14 +855,14 @@
       bet: currentBet,
       maxBet: tableLimit('blackjack').maxBet
     });
-    const startBalance = wallet.balance;
     const result = bj.start();
     if (!result.ok) {
+      bj = null;
       toast(result.message);
       sound('error');
       return;
     }
-    trackRoundStart('blackjack', startBalance);
+    trackedGame = bj;
     sound('click');
     renderBlackjack();
   }
@@ -869,7 +878,7 @@
       return;
     }
     const state = tc.state();
-    maybeAutoRepay('threecard', state.phase === 'over');
+    onRoundFinished(tc);
     const showdown = state.phase === 'over';
     const player = state.players[0];
     const humanReveal = !player.folded && (showdown || state.humanSeen);
@@ -973,14 +982,14 @@
       bet: currentBet,
       maxStake: tableLimit('threecard').maxStake
     });
-    const startBalance = wallet.balance;
     const result = tc.start();
     if (!result.ok) {
+      tc = null;
       toast(result.message);
       sound('error');
       return;
     }
-    trackRoundStart('threecard', startBalance);
+    trackedGame = tc;
     sound('click');
     renderThreeCard();
     scheduleTcAi();
@@ -1018,7 +1027,7 @@
       return;
     }
     const state = sicbo.state();
-    maybeAutoRepay('sicbo', state.phase === 'over');
+    onRoundFinished(sicbo);
     const rolling = sicboRolling;
     const phase = state.phase;
     const canBet = phase === 'betting' && !rolling;
@@ -1105,9 +1114,8 @@
       bet: currentBet,
       limits: tableLimit('sicbo')
     });
-    const startBalance = wallet.balance;
     sicbo.start();
-    trackRoundStart('sicbo', startBalance);
+    trackedGame = sicbo;
     sicboRolling = false;
     sound('click');
     renderSicBo();
@@ -1153,7 +1161,7 @@
       return;
     }
     const state = ddz.state();
-    maybeAutoRepay('doudizhu', state.phase === 'over');
+    onRoundFinished(ddz);
     if (state.phase === 'bidding') {
       const hand = state.hands[0].map((card) => ddzCard(card, false, false)).join('');
       const isTurn = state.bidder === 0;
@@ -1268,14 +1276,14 @@
       bet: currentBet,
       maxBet: tableLimit('doudizhu').maxBet
     });
-    const startBalance = wallet.balance;
     const result = ddz.start();
     if (!result.ok) {
+      ddz = null;
       toast(result.message);
       sound('error');
       return;
     }
-    trackRoundStart('doudizhu', startBalance);
+    trackedGame = ddz;
     ddzSelected = new Set();
     sound('click');
     renderDdz();
@@ -1339,7 +1347,7 @@
       return;
     }
     const state = mj.state();
-    maybeAutoRepay('mahjong', state.phase === 'over');
+    onRoundFinished(mj);
     const playerTiles = state.hands[0].map((tile) => tileHtml(tile)).join('');
     const river = state.discards
       .slice(-28)
@@ -1418,14 +1426,14 @@
       bet: currentBet,
       maxBet: tableLimit('mahjong').maxBet
     });
-    const startBalance = wallet.balance;
     const result = mj.start();
     if (!result.ok) {
+      mj = null;
       toast(result.message);
       sound('error');
       return;
     }
-    trackRoundStart('mahjong', startBalance);
+    trackedGame = mj;
     sound('click');
     renderMahjong();
     scheduleMjAi();
@@ -1520,6 +1528,14 @@
         return openChipModal('ledger');
       }
       if (action === 'blackjack-start') return startBlackjack();
+      if (action === 'bj-insure' || action === 'bj-decline' || action === 'bj-split') {
+        const premium = root.querySelector('#bjPremium');
+        if (action === 'bj-insure' && (!premium?.value || !premium.reportValidity())) return;
+        const result = action === 'bj-split' ? bj.split() : bj.insure(action === 'bj-decline' ? 0 : premium.valueAsNumber);
+        if (!result.ok) return toast(result.message);
+        sound('click');
+        return renderBlackjack();
+      }
       if (action === 'bj-hit') {
         const result = bj.hit();
         if (!result.ok) return toast(result.message);
@@ -1564,9 +1580,8 @@
       if (action === 'sicbo-roll') return rollSicBo();
       if (action === 'sicbo-again') {
         if (!sicbo) return startSicBo();
-        const startBalance = wallet.balance;
         sicbo.start();
-        trackRoundStart('sicbo', startBalance);
+        trackedGame = sicbo;
         sicboRolling = false;
         sound('click');
         return renderSicBo();
@@ -1769,7 +1784,7 @@
       if (activeGame === 'mahjong') scheduleMjAi();
     },
     leave() {
-      clearTimer();
+      if (!sicboRolling) clearTimer();
     },
     getBalance() {
       return chips();
