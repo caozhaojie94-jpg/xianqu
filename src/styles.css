@@ -5489,3 +5489,22 @@ html.compact-nav { --pane: 83px; }
   .reader-empty p { font-size: 11px; }
   .reader-shelf-title h3 { font-size: 20px; }
 }
+
+/* 球房 · 控件给桌面留出空间，保持两个画布与鼠标区域对齐。 */
+.pool-card .pool-scoreboard { margin: 8px 0; gap: 10px; }
+.pool-card .pool-player { display: flex; padding: 5px 12px; gap: 9px; border: 0; }
+.pool-card .pool-player.is-active { background: color-mix(in srgb,#00ab82 11%,transparent); }
+.pool-card .pool-player-copy { flex: 1; flex-direction: row; gap: 10px; align-items: baseline; }
+.pool-card .pool-avatar {
+  width: 21px; height: 21px; border-radius: 50%; border: 0;
+  background: radial-gradient(circle at 32% 28%,#fff 2%,#96f6d9 7%,#19a587 29%,#006853 65%,#02382c 86%,#127869);
+  box-shadow: inset 0 -2px 2px #fff3, 0 2px 3px #06182140;
+}
+.pool-card .pool-avatar.ai { background: radial-gradient(circle at 32% 28%,#fff 2%,#ffebae 7%,#fbbb50 29%,#bf620d 65%,#77400b 86%,#d2873a); }
+.pool-card .pool-score { font-size: 20px; }
+.pool-card .pool-table-wrap.is-3d { padding: 0; }
+.pool-card .pool-table-wrap.is-3d #poolGuideCanvas { box-shadow: none; }
+.pool-card .pool-table-wrap.is-3d #pool3dCanvas { box-shadow: 0 8px 14px -10px #041a2bad; }
+.pool-power input { width: clamp(140px,18vw,280px); cursor: pointer; }
+.pool-controls .pool-shoot { min-width: 76px; }
+.pool-controls .pool-status { line-height: 1.45; }

@@ -931,7 +931,7 @@
 
               <div class="pool-scoreboard">
                 <div class="pool-player is-active" id="poolHuman">
-                  <span class="pool-avatar">你</span>
+                  <span class="pool-avatar" aria-hidden="true"></span>
                   <span class="pool-player-copy">
                     <strong>你</strong>
                     <small id="poolHumanDetail">准备开球</small>
@@ -940,7 +940,7 @@
                 </div>
                 <span class="pool-vs" aria-hidden="true">VS</span>
                 <div class="pool-player" id="poolAi">
-                  <span class="pool-avatar ai">AI</span>
+                  <span class="pool-avatar ai" aria-hidden="true"></span>
                   <span class="pool-player-copy">
                     <strong>小白</strong>
                     <small id="poolAiDetail">等待中</small>
@@ -950,7 +950,7 @@
               </div>
 
               <div class="pool-table-wrap" id="poolTableWrap">
-                <canvas id="poolCanvas" width="1000" height="520" aria-label="台球桌：移动鼠标瞄准，按住左键蓄力，松开击球" title="移动鼠标瞄准；按住左键蓄力，松开击球"></canvas>
+                <canvas id="poolCanvas" width="1000" height="520" aria-label="台球桌：移动鼠标瞄准，按住左键蓄力，松开击球"></canvas>
                 <canvas id="pool3dCanvas" aria-hidden="true"></canvas>
                 <canvas id="poolGuideCanvas" aria-hidden="true"></canvas>
                 <div class="thinking-chip pool-thinking" id="poolThinking" hidden>
@@ -969,7 +969,6 @@
                 </div>
                 <button class="primary-button pool-shoot" id="poolShoot" type="button">击球</button>
               </div>
-              <p class="pool-hint" id="poolHint">移动鼠标瞄准；按住鼠标左键蓄力，松开击球。犯规后点击球桌放置母球。</p>
             </section>
           </div>
         </section>

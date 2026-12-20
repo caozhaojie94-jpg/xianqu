@@ -5526,6 +5526,25 @@ html.compact-nav { --pane: 83px; }
   .reader-shelf-title h3 { font-size: 20px; }
 }
 
+/* 球房 · 控件给桌面留出空间，保持两个画布与鼠标区域对齐。 */
+.pool-card .pool-scoreboard { margin: 8px 0; gap: 10px; }
+.pool-card .pool-player { display: flex; padding: 5px 12px; gap: 9px; border: 0; }
+.pool-card .pool-player.is-active { background: color-mix(in srgb,#00ab82 11%,transparent); }
+.pool-card .pool-player-copy { flex: 1; flex-direction: row; gap: 10px; align-items: baseline; }
+.pool-card .pool-avatar {
+  width: 21px; height: 21px; border-radius: 50%; border: 0;
+  background: radial-gradient(circle at 32% 28%,#fff 2%,#96f6d9 7%,#19a587 29%,#006853 65%,#02382c 86%,#127869);
+  box-shadow: inset 0 -2px 2px #fff3, 0 2px 3px #06182140;
+}
+.pool-card .pool-avatar.ai { background: radial-gradient(circle at 32% 28%,#fff 2%,#ffebae 7%,#fbbb50 29%,#bf620d 65%,#77400b 86%,#d2873a); }
+.pool-card .pool-score { font-size: 20px; }
+.pool-card .pool-table-wrap.is-3d { padding: 0; }
+.pool-card .pool-table-wrap.is-3d #poolGuideCanvas { box-shadow: none; }
+.pool-card .pool-table-wrap.is-3d #pool3dCanvas { box-shadow: 0 8px 14px -10px #041a2bad; }
+.pool-power input { width: clamp(140px,18vw,280px); cursor: pointer; }
+.pool-controls .pool-shoot { min-width: 76px; }
+.pool-controls .pool-status { line-height: 1.45; }
+
   </style>
   <style>
 /* ==========================================================================
@@ -10178,7 +10197,7 @@ html.compact-nav { --pane: 83px; }
 
               <div class="pool-scoreboard">
                 <div class="pool-player is-active" id="poolHuman">
-                  <span class="pool-avatar">你</span>
+                  <span class="pool-avatar" aria-hidden="true"></span>
                   <span class="pool-player-copy">
                     <strong>你</strong>
                     <small id="poolHumanDetail">准备开球</small>
@@ -10187,7 +10206,7 @@ html.compact-nav { --pane: 83px; }
                 </div>
                 <span class="pool-vs" aria-hidden="true">VS</span>
                 <div class="pool-player" id="poolAi">
-                  <span class="pool-avatar ai">AI</span>
+                  <span class="pool-avatar ai" aria-hidden="true"></span>
                   <span class="pool-player-copy">
                     <strong>小白</strong>
                     <small id="poolAiDetail">等待中</small>
@@ -10197,7 +10216,7 @@ html.compact-nav { --pane: 83px; }
               </div>
 
               <div class="pool-table-wrap" id="poolTableWrap">
-                <canvas id="poolCanvas" width="1000" height="520" aria-label="台球桌：移动鼠标瞄准，按住左键蓄力，松开击球" title="移动鼠标瞄准；按住左键蓄力，松开击球"></canvas>
+                <canvas id="poolCanvas" width="1000" height="520" aria-label="台球桌：移动鼠标瞄准，按住左键蓄力，松开击球"></canvas>
                 <canvas id="pool3dCanvas" aria-hidden="true"></canvas>
                 <canvas id="poolGuideCanvas" aria-hidden="true"></canvas>
                 <div class="thinking-chip pool-thinking" id="poolThinking" hidden>
@@ -10216,7 +10235,6 @@ html.compact-nav { --pane: 83px; }
                 </div>
                 <button class="primary-button pool-shoot" id="poolShoot" type="button">击球</button>
               </div>
-              <p class="pool-hint" id="poolHint">移动鼠标瞄准；按住鼠标左键蓄力，松开击球。犯规后点击球桌放置母球。</p>
             </section>
           </div>
         </section>
@@ -17702,14 +17720,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.02;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     var scene = new THREE.Scene();
     scene.background = new THREE.Color(0x09110e);
     var camera = new THREE.PerspectiveCamera(36, TABLE_W / TABLE_D, 1, 6000);
-    camera.position.set(0, 690, 820);
-    camera.lookAt(0, -8, 12);
+    camera.userData.elevation = Math.PI / 3;
 
     var maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
     var width = 1000;
@@ -17729,11 +17746,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       c.height = 512;
       var g = c.getContext('2d');
       var base = g.createLinearGradient(0, 0, 1024, 0);
-      base.addColorStop(0, '#2b160b');
-      base.addColorStop(0.24, '#5b331c');
-      base.addColorStop(0.52, '#6e4327');
-      base.addColorStop(0.78, '#4a2815');
-      base.addColorStop(1, '#2a140a');
+      base.addColorStop(0, '#412014');
+      base.addColorStop(0.24, '#74442b');
+      base.addColorStop(0.52, '#935635');
+      base.addColorStop(0.78, '#653324');
+      base.addColorStop(1, '#47271b');
       g.fillStyle = base;
       g.fillRect(0, 0, 1024, 512);
       var seed = 7411;
@@ -17765,34 +17782,64 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(1.8, 1.3);
+      tex.repeat.set(1, 1);
       tex.anisotropy = maxAnisotropy;
       return tex;
     }
 
     function makeFeltTexture() {
-      var c = document.createElement('canvas');
-      c.width = 256;
+      // 一整张台呢，按球桌坐标烘焙灯下明暗、织纹和库边遮蔽。
+      const c = document.createElement('canvas');
+      c.width = 1536;
+      c.height = 768;
+      const g = c.getContext('2d');
+      const pixels = g.createImageData(c.width, c.height);
+      let seed = 1913;
+      for (let j = 0; j < c.height; ++j) {
+        const y = (j / c.height - 0.5) * TABLE_D;
+        const edgeY = Math.max(0, 216 - Math.abs(y));
+        const side = Math.exp(-edgeY / 7) * 0.38;
+        const row = 1 - 0.15 * (y / 216) ** 2;
+        for (let i = 0; i < c.width; ++i) {
+          const x = (i / c.width - 0.5) * TABLE_W;
+          const edgeX = Math.max(0, 456 - Math.abs(x));
+          const pool = row * (1.08 - 0.21 * (x / 456) ** 2);
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          const grain = (seed / 4294967296 - 0.5) * 19 + (((i + j) & 2) ? -2 : 2);
+          const light = pool * (1 - side) * (1 - 0.38 * Math.exp(-edgeX / 7));
+          const n = 4 * (j * c.width + i);
+          pixels.data[n] = 13 * light + grain * 0.42;
+          pixels.data[n + 1] = 113 * light + grain;
+          pixels.data[n + 2] = 100 * light + grain * 0.9;
+          pixels.data[n + 3] = 255;
+        }
+      }
+      g.putImageData(pixels, 0, 0);
+      const texture = new THREE.CanvasTexture(c);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = maxAnisotropy;
+      return texture;
+    }
+
+    function makeRoomTexture() {
+      // 细长的顶灯和下方绿色台呢在球面上形成反光。
+      const c = document.createElement('canvas');
+      c.width = 512;
       c.height = 256;
-      var g = c.getContext('2d');
-      g.fillStyle = '#0f6a51';
-      g.fillRect(0, 0, 256, 256);
-      var seed = 1913;
-      function rand() {
-        seed = (seed * 1664525 + 1013904223) >>> 0;
-        return seed / 4294967296;
-      }
-      for (var i = 0; i < 9000; i += 1) {
-        g.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.022)' : 'rgba(0,0,0,0.038)';
-        g.fillRect(rand() * 256, rand() * 256, 0.8 + rand() * 1.2, 0.8 + rand() * 1.2);
-      }
-      var tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(6, 3.2);
-      tex.anisotropy = maxAnisotropy;
-      return tex;
+      const g = c.getContext('2d');
+      g.fillStyle = '#263138';
+      g.fillRect(0, 0, c.width, 128);
+      g.fillStyle = '#0d443b';
+      g.fillRect(0, 128, c.width, 128);
+      g.fillStyle = '#fff7e2';
+      for (const x of [14, 142, 270, 398]) g.fillRect(x, 31, 96, 12);
+      g.fillStyle = '#e6f6ff';
+      g.fillRect(140, 69, 110, 7);
+      g.fillRect(272, 69, 110, 7);
+      const texture = new THREE.CanvasTexture(c);
+      texture.mapping = THREE.EquirectangularReflectionMapping;
+      texture.colorSpace = THREE.SRGBColorSpace;
+      return texture;
     }
 
     function makeSoftShadowTexture() {
@@ -17812,6 +17859,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     var woodTexture = makeWoodTexture();
     var feltTexture = makeFeltTexture();
     var softShadowTexture = makeSoftShadowTexture();
+    const room = makeRoomTexture();
 
     /* ------------------------------------------------------------------ */
     /* 材质                                                                */
@@ -17820,10 +17868,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     var woodMaterial = new THREE.MeshPhysicalMaterial({
       map: woodTexture,
       color: 0xffffff,
-      roughness: 0.34,
-      metalness: 0.05,
-      clearcoat: 0.55,
-      clearcoatRoughness: 0.24
+      roughness: 0.57,
+      metalness: 0.04,
+      clearcoat: 0.18,
+      clearcoatRoughness: 0.5
     });
     var woodEdgeMaterial = new THREE.MeshPhysicalMaterial({
       color: 0x2b170d,
@@ -17838,7 +17886,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       metalness: 0
     });
     var cushionMaterial = new THREE.MeshPhysicalMaterial({
-      color: 0x0b5e47,
+      color: 0x126757,
       roughness: 0.82,
       metalness: 0,
       clearcoat: 0.06,
@@ -17847,15 +17895,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       sheenColor: 0x3d9e7d
     });
     var pocketMaterial = new THREE.MeshPhysicalMaterial({
-      color: 0x030605,
+      color: 0x040404,
       roughness: 0.98,
       metalness: 0
-    });
-    var rimMaterial = new THREE.MeshPhysicalMaterial({
-      color: 0x24130b,
-      roughness: 0.32,
-      metalness: 0.35,
-      clearcoat: 0.4
     });
     var diamondMaterial = new THREE.MeshStandardMaterial({
       color: 0xe9dcc0,
@@ -17883,21 +17925,6 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       return shape;
     }
 
-    function roundedHole(w, h, r) {
-      var path = new THREE.Path();
-      var x = -w / 2;
-      var y = -h / 2;
-      path.moveTo(x + r, y);
-      path.lineTo(x + w - r, y);
-      path.quadraticCurveTo(x + w, y, x + w, y + r);
-      path.lineTo(x + w, y + h - r);
-      path.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-      path.lineTo(x + r, y + h);
-      path.quadraticCurveTo(x, y + h, x, y + h - r);
-      path.lineTo(x, y + r);
-      path.quadraticCurveTo(x, y, x + r, y);
-      return path;
-    }
 
     function extrudeFlat(shape, depth, bevel, material) {
       var geo = new THREE.ExtrudeGeometry(shape, {
@@ -17913,101 +17940,156 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       return mesh;
     }
 
-    var table = new THREE.Group();
-    scene.add(table);
+    function mapSurface(geometry) {
+      // ExtrudeGeometry 的默认 UV 是模型坐标，直接重复会把木纹缩到一个像素以下。
+      const { position, uv } = geometry.attributes;
+      for (let i = 0; i < position.count; i++) {
+        uv.setXY(i, position.getX(i) / TABLE_W + 0.5, 0.5 - position.getZ(i) / TABLE_D);
+      }
+      return geometry;
+    }
 
-    var floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(3600, 2800),
-      new THREE.MeshStandardMaterial({ color: 0x0a120f, roughness: 1, metalness: 0 })
+    function addSlab(parent, shape, bottom, depth, bevel, material) {
+      const piece = extrudeFlat(shape, depth, bevel, material);
+      mapSurface(piece.geometry);
+      piece.position.y = bottom;
+      piece.receiveShadow = true;
+      parent.add(piece);
+      return piece;
+    }
+
+    const table = new THREE.Group();
+    scene.add(table);
+    const trim = new THREE.MeshStandardMaterial({ color: 0xd8ad69, metalness: 0.46, roughness: 0.34 });
+    const leather = new THREE.MeshStandardMaterial({ color: 0x211d1c, roughness: 0.53 });
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(4800, 3600),
+      new THREE.MeshStandardMaterial({ color: 0x17232d, roughness: 1 })
     );
     floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -64;
+    floor.position.y = -85;
     floor.receiveShadow = true;
     scene.add(floor);
-
-    var base = extrudeFlat(roundedShape(1000, 520, 34), 60, 2.4, woodMaterial);
-    base.position.y = -66;
-    base.receiveShadow = true;
-    base.castShadow = true;
-    table.add(base);
-
-    var rail = extrudeFlat(roundedShape(1000, 520, 34), 24, 2.2, woodMaterial);
-    rail.geometry.holes = [];
-    var railShape = roundedShape(1000, 520, 34);
-    railShape.holes.push(roundedHole(924, 444, 18));
-    rail.geometry.dispose();
-    rail.geometry = new THREE.ExtrudeGeometry(railShape, {
-      depth: 24,
-      bevelEnabled: true,
-      bevelThickness: 2.2,
-      bevelSize: 2.2,
-      bevelSegments: 3,
-      curveSegments: 18
-    });
-    rail.geometry.rotateX(-Math.PI / 2);
-    rail.position.y = 0;
-    rail.castShadow = true;
-    rail.receiveShadow = true;
-    table.add(rail);
-
-    var cushionShape = roundedShape(938, 458, 19);
-    cushionShape.holes.push(roundedHole(912, 432, 8));
-    var cushion = extrudeFlat(cushionShape, 14, 1.3, cushionMaterial);
-    cushion.position.y = 0;
-    cushion.castShadow = true;
-    cushion.receiveShadow = true;
-    table.add(cushion);
-
-    var felt = new THREE.Mesh(new THREE.PlaneGeometry(912, 432), feltMaterial);
-    felt.rotation.x = -Math.PI / 2;
-    felt.position.y = 2.2;
-    felt.receiveShadow = true;
-    table.add(felt);
-
-    var pocketGroup = new THREE.Group();
-    table.add(pocketGroup);
-    var pocketPositions = [
-      [FELT.left, FELT.top],
-      [CENTER_X, FELT.top],
-      [FELT.right, FELT.top],
-      [FELT.left, FELT.bottom],
-      [CENTER_X, FELT.bottom],
-      [FELT.right, FELT.bottom]
+    const skirt = addSlab(table, roundedShape(987, 507, 31), -65, 53, 3, woodEdgeMaterial);
+    skirt.castShadow = true;
+    addSlab(table, roundedShape(991, 511, 33), -26, 2, 0.6, trim);
+    addSlab(table, roundedShape(997, 517, 35), -20, 9, 1, leather);
+    const railGroup = new THREE.Group();
+    table.add(railGroup);
+    const pocketPositions = [
+      [-456, -216], [0, -216], [456, -216],
+      [-456, 216], [0, 216], [456, 216]
     ];
-    pocketPositions.forEach(function (pos) {
-      var r = 24;
-      var disc = new THREE.Mesh(new THREE.CircleGeometry(r, 40), pocketMaterial);
-      disc.rotation.x = -Math.PI / 2;
-      disc.position.set(pos[0] - CENTER_X, 27.4, pos[1] - CENTER_Z);
-      disc.receiveShadow = true;
-      pocketGroup.add(disc);
-      var ring = new THREE.Mesh(new THREE.TorusGeometry(r + 1, 3.1, 10, 40), rimMaterial);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(pos[0] - CENTER_X, 27.8, pos[1] - CENTER_Z);
-      ring.castShadow = true;
-      pocketGroup.add(ring);
-    });
 
-    var diamondGeo = new THREE.CircleGeometry(3.8, 4);
-    function addDiamond(x, z) {
-      var d = new THREE.Mesh(diamondGeo, diamondMaterial);
+    function resetMeshes(group) {
+      for (const item of group.children) item.geometry.dispose();
+      group.clear();
+    }
+
+    function buildRails(radius) {
+      resetMeshes(railGroup);
+      // 台呢和木框的开孔与物理引擎袋心重合，两种袋径随模式切换。
+      const bed = roundedShape(968, 488, 22);
+      const frame = roundedShape(TABLE_W, TABLE_D, 35);
+      const opening = new THREE.Path();
+      const d = 14;
+      const depth = radius + 3;
+      const corner = Math.asin(d / depth);
+      const inset = Math.sqrt(depth * depth - d * d);
+      opening.moveTo(-456 + inset, 216 + d);
+      opening.lineTo(-inset, 216 + d);
+      opening.absarc(0, 216, depth, Math.PI - corner, corner, true);
+      opening.lineTo(456 - inset, 216 + d);
+      opening.absarc(456, 216, depth, Math.PI - corner, corner - Math.PI / 2, true);
+      opening.lineTo(456 + d, -216 + inset);
+      opening.absarc(456, -216, depth, Math.PI / 2 - corner, corner - Math.PI, true);
+      opening.lineTo(inset, -216 - d);
+      opening.absarc(0, -216, depth, -corner, corner - Math.PI, true);
+      opening.lineTo(-456 + inset, -216 - d);
+      opening.absarc(-456, -216, depth, -corner, corner - 1.5 * Math.PI, true);
+      opening.lineTo(-456 - d, 216 - inset);
+      opening.absarc(-456, 216, depth, 1.5 * Math.PI - corner, corner, true);
+      opening.closePath();
+      frame.holes.push(opening);
+      const rail = addSlab(railGroup, frame, -11, 27, 1.7, woodMaterial);
+      rail.castShadow = true;
+
+      for (const [x, z] of pocketPositions) {
+        const hole = new THREE.Path();
+        hole.absarc(x, -z, radius, 0, Math.PI * 2, true);
+        bed.holes.push(hole);
+        const liner = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 0.83, 12, 44), pocketMaterial);
+        liner.position.set(x, -6, z);
+        railGroup.add(liner);
+        const angle = Math.atan2(-z / 216, x / 456);
+        const half = x ? Math.PI * 0.7 : Math.PI * 0.48;
+        const lip = new THREE.Shape();
+        lip.absarc(x, -z, radius + 10, angle - half, angle + half, false);
+        lip.absarc(x, -z, radius + 0.6, angle + half, angle - half, true);
+        lip.closePath();
+        addSlab(railGroup, lip, 0, 17.8, 1.1, leather);
+        const pipe = new THREE.Mesh(new THREE.TorusGeometry(radius + 8, 0.75, 6, 40, half * 2), trim);
+        pipe.rotation.order = 'YXZ';
+        pipe.rotation.x = -Math.PI / 2;
+        pipe.rotation.y = angle - half;
+        pipe.position.set(x, 19.1, z);
+        railGroup.add(pipe);
+      }
+      const felt = new THREE.Mesh(mapSurface(new THREE.ShapeGeometry(bed, 32).rotateX(-Math.PI / 2)), feltMaterial);
+      felt.receiveShadow = true;
+      railGroup.add(felt);
+
+      function cushion(x, y, length, angle) {
+        const shape = new THREE.Shape();
+        const span = length / 2 - radius;
+        shape.moveTo(-span, 0);
+        shape.lineTo(span, 0);
+        shape.lineTo(span + 6, 15);
+        shape.lineTo(-span - 6, 15);
+        shape.closePath();
+        const mesh = addSlab(railGroup, shape, 1.7, 12.8, 1.55, cushionMaterial);
+        mesh.position.set(x, 1.7, y);
+        mesh.rotation.y = angle;
+        mesh.castShadow = true;
+      }
+      for (const side of [-1, 1]) {
+        cushion(side * 228, -216, 456, 0);
+        cushion(side * 228, 216, 456, Math.PI);
+        cushion(side * 456, 0, 432, -side * Math.PI / 2);
+      }
+    }
+
+    const veneer = new THREE.MeshStandardMaterial({ color: 0xc99556, roughness: 0.53, metalness: 0.28 });
+    function inlay(x, z, w, h) {
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(w, h), veneer);
+      strip.rotation.x = -Math.PI / 2;
+      strip.position.set(x, 17.81, z);
+      table.add(strip);
+    }
+    for (const side of [-1, 1]) {
+      for (const x of [-225, 225]) {
+        inlay(x, side * 236, 387, 1.2);
+        inlay(x, side * 253, 387, 1.2);
+      }
+      inlay(side * 477, 0, 1.2, 357);
+      inlay(side * 492, 0, 1.2, 357);
+    }
+    const diamondGeo = new THREE.CircleGeometry(3.6, 4);
+    function addDiamond(x, z, side) {
+      const d = new THREE.Mesh(diamondGeo, diamondMaterial);
       d.rotation.x = -Math.PI / 2;
-      d.rotation.z = Math.PI / 4;
-      d.position.set(x - CENTER_X, 26.7, z - CENTER_Z);
+      d.scale.set(side ? 0.83 : 1.42, side ? 1.42 : 0.83, 1);
+      d.position.set(x, 17.88, z);
       table.add(d);
     }
-    [0.18, 0.36, 0.64, 0.82].forEach(function (f) {
-      var x = FELT.left + (FELT.right - FELT.left) * f;
-      addDiamond(x, 21);
-      addDiamond(x, 499);
-      var y = FELT.top + (FELT.bottom - FELT.top) * f;
-      addDiamond(19, y);
-      addDiamond(981, y);
-    });
+    for (const side of [-1, 1]) {
+      for (const f of [-3, -2, -1, 1, 2, 3]) addDiamond(f * 114, side * 244, false);
+      for (const f of [-1, 0, 1]) addDiamond(side * 484, f * 108, true);
+    }
 
     var marks = new THREE.Group();
     table.add(marks);
-    var markMaterial = new THREE.LineBasicMaterial({
+    const markMaterial = new THREE.LineBasicMaterial({
       color: 0xffffff,
       transparent: true,
       opacity: 0.2,
@@ -18016,15 +18098,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     function line(points) {
       var geo = new THREE.BufferGeometry().setFromPoints(points);
       var mesh = new THREE.Line(geo, markMaterial);
-      mesh.position.y = 3.3;
+      mesh.position.y = 0.55;
       return mesh;
     }
     function updateMarks(mode) {
-      while (marks.children.length) {
-        var child = marks.children.pop();
-        if (child.geometry) child.geometry.dispose();
-      }
-      var cx = 0;
+      resetMeshes(marks);
       var top = 44 - CENTER_Z;
       var bottom = 476 - CENTER_Z;
       if (mode === 'snooker') {
@@ -18040,7 +18118,6 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         marks.add(line([new THREE.Vector3(hx, 0, top), new THREE.Vector3(hx, 0, bottom)]));
         var fx = 44 + (956 - 44) * 0.72 - CENTER_X;
         marks.add(line([new THREE.Vector3(fx, 0, 0), new THREE.Vector3(fx + 1, 0, 0)]));
-        cx = 0;
       }
     }
 
@@ -18048,10 +18125,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     /* 灯光                                                                */
     /* ------------------------------------------------------------------ */
 
-    scene.add(new THREE.HemisphereLight(0xd6e8df, 0x1a130d, 0.95));
+    scene.add(new THREE.HemisphereLight(0xdcefff, 0x38281b, 1.14));
 
-    var keyLight = new THREE.DirectionalLight(0xfff1d4, 2.7);
-    keyLight.position.set(-320, 760, 360);
+    var keyLight = new THREE.DirectionalLight(0xfff6e3, 2.35);
+    keyLight.position.set(-215, 840, -178);
     keyLight.target.position.set(0, 0, 0);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(2048, 2048);
@@ -18061,18 +18138,19 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     keyLight.shadow.camera.bottom = -520;
     keyLight.shadow.camera.near = 50;
     keyLight.shadow.camera.far = 2200;
-    keyLight.shadow.bias = -0.00025;
+    keyLight.shadow.bias = -0.00018;
+    keyLight.shadow.normalBias = 0.28;
     keyLight.shadow.radius = 4;
     scene.add(keyLight);
     scene.add(keyLight.target);
 
     var rimLight = new THREE.DirectionalLight(0x9ed9ff, 0.8);
-    rimLight.position.set(380, 560, -340);
+    rimLight.position.set(380, 560, 240);
     rimLight.target.position.set(0, 0, 0);
     scene.add(rimLight);
     scene.add(rimLight.target);
 
-    var warmPool = new THREE.PointLight(0xffd99c, 950, 1900, 2);
+    var warmPool = new THREE.PointLight(0xffdeb4, 45000, 1200, 2);
     warmPool.position.set(-180, 400, 80);
     scene.add(warmPool);
 
@@ -18083,8 +18161,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     var ballGroup = new THREE.Group();
     scene.add(ballGroup);
     var ballMap = new Map();
-    var markerGroup = new THREE.Group();
-    scene.add(markerGroup);
+
     var ghost = null;
     var ghostRadius = 0;
 
@@ -18102,14 +18179,14 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (ball.number != null) {
         [128, 384].forEach(function (x) {
           g.beginPath();
-          g.arc(x, 128, 54, 0, Math.PI * 2);
+          g.arc(x, 128, 46, 0, Math.PI * 2);
           g.fillStyle = '#fbf7ed';
           g.fill();
           g.strokeStyle = 'rgba(20,18,15,0.22)';
           g.lineWidth = 3;
           g.stroke();
           g.fillStyle = '#23211e';
-          g.font = '700 70px "SF Pro Display", "Segoe UI", Arial, sans-serif';
+          g.font = '800 66px Arial, sans-serif';
           g.textAlign = 'center';
           g.textBaseline = 'middle';
           g.fillText(String(ball.number), x, 132);
@@ -18166,6 +18243,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           clearcoatRoughness: 0.06
         });
       }
+      material.envMap = room;
+      material.envMapIntensity = 1.5;
       var mesh = new THREE.Mesh(geo, material);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -18174,7 +18253,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       var shadowMat = new THREE.MeshBasicMaterial({
         map: softShadowTexture,
         transparent: true,
-        opacity: 0.62,
+        opacity: 0.88,
         depthWrite: false,
         color: 0x000000
       });
@@ -18186,7 +18265,52 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       return { mesh: mesh, shadow: shadow, radius: r };
     }
 
-    function updateBalls(state, radius) {
+    // 木杆沿局部 -X 轴延伸，蓄力时整根杆沿瞄准方向后撤。
+    const cuePivot = new THREE.Group();
+    const cueStick = new THREE.Group();
+    cuePivot.add(cueStick);
+    scene.add(cuePivot);
+    const maple = new THREE.MeshPhysicalMaterial({ color: 0xe3b677, roughness: 0.37, clearcoat: 0.36 });
+    const ferrule = new THREE.MeshStandardMaterial({ color: 0xfff3cf, roughness: 0.42 });
+    const chalk = new THREE.MeshStandardMaterial({ color: 0x437bb2, roughness: 0.92 });
+    function cueSection(start, end, tipRadius, endRadius, material) {
+      const part = new THREE.Mesh(new THREE.CylinderGeometry(tipRadius, endRadius, end - start, 18), material);
+      part.rotation.z = -Math.PI / 2;
+      part.position.x = -(start + end) / 2;
+      part.castShadow = true;
+      cueStick.add(part);
+    }
+    cueSection(0, 2.6, 2.3, 2.65, chalk);
+    cueSection(2.6, 13, 2.65, 2.7, ferrule);
+    cueSection(13, 153, 2.7, 4.35, maple);
+    cueSection(153, 156, 4.36, 4.45, trim);
+    cueSection(156, 163, 4.45, 4.52, leather);
+    cueSection(163, 166, 4.52, 4.55, ferrule);
+    cueSection(166, 221, 4.55, 5.25, woodMaterial);
+    cueSection(221, 224, 5.25, 5.3, trim);
+    cueSection(224, 360, 5.3, 6.1, leather);
+
+    function updateCue(state, options) {
+      const ball = state.balls.find(b => b.id === 0 && b.active);
+      cuePivot.visible = Boolean(ball && state.phase === 'aiming' && Number.isFinite(options.angle));
+      if (!cuePivot.visible) return;
+      const back = options.ballRadius + 6 + 0.53 * options.pull;
+      // 贴库时抬高杆尾，让杆身越过库边。
+      const dx = Math.cos(options.angle);
+      const dz = Math.sin(options.angle);
+      const edge = Math.min(
+        Math.abs((ball.x - (dx > 0 ? FELT.left : FELT.right)) / dx),
+        Math.abs((ball.y - (dz > 0 ? FELT.top : FELT.bottom)) / dz)
+      );
+      const slope = Math.min(0.54, Math.max(0.05, (22 - options.ballRadius) / Math.max(edge, 1)));
+      cuePivot.position.set(ball.x - CENTER_X, options.ballRadius, ball.y - CENTER_Z);
+      cuePivot.rotation.y = -options.angle;
+      cueStick.position.set(-back, back * slope, 0);
+      cueStick.rotation.z = -Math.atan(slope);
+    }
+
+    const rollAxis = new THREE.Vector3();
+    function updateBalls(state, radius, reset) {
       var seen = new Set();
       state.balls.forEach(function (ball) {
         seen.add(ball.id);
@@ -18198,14 +18322,26 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           entry.signature = signature;
           ballMap.set(ball.id, entry);
         }
-        entry.mesh.visible = Boolean(ball.active);
-        entry.shadow.visible = Boolean(ball.active);
+        const mesh = entry.mesh;
+        const x = ball.x - CENTER_X;
+        const z = ball.y - CENTER_Z;
+        if (reset || !entry.placed || !mesh.visible) {
+          mesh.rotation.set(-camera.userData.elevation, 0, 0);
+        } else if (ball.active) {
+          const dx = x - mesh.position.x;
+          const dz = z - mesh.position.z;
+          const distance = Math.hypot(dx, dz);
+          if (distance > 0.0001) {
+            rollAxis.set(dz, 0, -dx).normalize();
+            mesh.rotateOnWorldAxis(rollAxis, distance / radius);
+          }
+        }
+        entry.placed = true;
+        mesh.visible = Boolean(ball.active);
+        entry.shadow.visible = mesh.visible;
         if (ball.active) {
-          entry.mesh.position.set(ball.x - CENTER_X, entry.radius, ball.y - CENTER_Z);
-          // Let the stripe/number face the camera; subtle roll follows travel.
-          entry.mesh.rotation.y = -0.25;
-          entry.mesh.rotation.x = ball.y * 0.004;
-          entry.shadow.position.set(ball.x - CENTER_X, 3.4, ball.y - CENTER_Z);
+          mesh.position.set(x, entry.radius, z);
+          entry.shadow.position.set(x + 0.9, 0.42, z + 0.5);
         }
       });
       ballMap.forEach(function (entry, id) {
@@ -18262,7 +18398,17 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
+      // 按可用区域取景。长焦透视保留桌身厚度，宽窗口适当降低视点。
+      const elevation = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(68 - (camera.aspect - 2) * 26, 48, 72));
+      const reach = 2180;
+      const nearScale = 1 - (262 * Math.cos(elevation) + 20 * Math.sin(elevation)) / reach;
+      const halfHeight = Math.max(508 / (camera.aspect * nearScale), 266 * Math.sin(elevation) + 41 * Math.cos(elevation));
+      camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(halfHeight * 1.033 / reach));
+      camera.userData.elevation = elevation;
+      camera.position.set(0, reach * Math.sin(elevation), reach * Math.cos(elevation) + 10);
+      camera.lookAt(0, 0, 10);
       camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
     }
 
     function update(state, options) {
@@ -18270,8 +18416,18 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (state.mode !== marks.userData.mode) {
         marks.userData.mode = state.mode;
         updateMarks(state.mode);
+        const snooker = state.mode === 'snooker';
+        feltMaterial.color.setHex(snooker ? 0xa6ff9a : 0xffffff);
+        cushionMaterial.color.setHex(snooker ? 0x12623e : 0x126757);
       }
-      updateBalls(state, opts.ballRadius || 11.5);
+      const pocket = opts.pocketRadius || 24;
+      if (railGroup.userData.radius !== pocket) {
+        railGroup.userData.radius = pocket;
+        buildRails(pocket);
+      }
+      aimPlane.constant = -(opts.ballRadius || 11.5);
+      updateBalls(state, opts.ballRadius || 11.5, opts.reset);
+      updateCue(state, opts);
       updateMarkers(state, opts);
     }
 
@@ -18918,11 +19074,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const poolPower = $('#poolPower');
   const poolPowerValue = $('#poolPowerValue');
   const poolShootButton = $('#poolShoot');
-  const poolHint = $('#poolHint');
   const poolCtx = poolCanvas.getContext('2d');
   const pool3dCanvas = $('#pool3dCanvas');
   const poolGuideCanvas = $('#poolGuideCanvas');
   let pool3d = null;
+  let poolRackChanged = true;
   let poolGuideCtx = null;
   let poolViewWidth = 1000;
   let poolViewHeight = 520;
@@ -21410,6 +21566,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       random: Math.random
     });
     poolAimAngle = poolDefaultAngle();
+    poolRackChanged = true;
     poolAiPreview = false;
     poolResultShown = false;
     hideMiniResult(poolResult);
@@ -21463,13 +21620,14 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const maxWidth = Math.max(320, rect.width - 2);
     const maxHeight = Math.max(170, rect.height - 2);
     const scale = Math.min(maxWidth / 1000, maxHeight / 520);
-    const width = Math.max(320, Math.floor(1000 * scale));
-    const height = Math.max(166, Math.floor(520 * scale));
+    const width = pool3d ? Math.floor(rect.width) : Math.max(320, Math.floor(1000 * scale));
+    const height = pool3d ? Math.floor(rect.height) : Math.max(166, Math.floor(520 * scale));
+    if (!width || !height) return;
     poolCanvas.style.width = `${width}px`;
     poolCanvas.style.height = `${height}px`;
     poolViewWidth = width;
     poolViewHeight = height;
-    poolViewDpr = Math.min(window.devicePixelRatio || 1, 2);
+    poolViewDpr = Math.min(Math.max(window.devicePixelRatio || 1, 1.25), 2);
     if (pool3d && poolGuideCtx) {
       pool3d.resize(width, height, poolViewDpr);
       poolGuideCanvas.width = Math.round(width * poolViewDpr);
@@ -21488,12 +21646,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (!poolActive || !poolGame) return;
       const dt = Math.min(0.05, Math.max(0, (now - poolLastTime) / 1000));
       poolLastTime = now;
-      if (poolGame.phase === 'rolling') {
+      const inMotion = poolGame.phase === 'rolling';
+      if (inMotion) {
         const event = poolGame.update(dt);
         if (event) handlePoolShotEvent(event);
       }
       if (poolCharging) updatePoolCharge(now);
-      drawPool();
+      if (inMotion || poolCharging) drawPool();
       poolAnimationFrame = window.requestAnimationFrame(step);
     };
     poolAnimationFrame = window.requestAnimationFrame(step);
@@ -21576,41 +21735,29 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     poolAi.classList.toggle('is-active', state.turn === 'ai' && state.phase !== 'over');
 
     if (state.mode === 'eight') {
-      const humanGroup = state.groups.human;
-      const aiGroup = state.groups.ai;
-      poolHumanDetail.textContent = humanGroup
-        ? `${poolGroupLabel(humanGroup)} · 剩余 ${state.remaining.human}`
-        : '开球后确定分组';
-      poolAiDetail.textContent = aiGroup
-        ? `${poolGroupLabel(aiGroup)} · 剩余 ${state.remaining.ai}`
-        : '小白等待分组';
-      poolHumanScore.textContent = String(state.remaining.human);
-      poolAiScore.textContent = String(state.remaining.ai);
+      poolHumanDetail.textContent = poolGroupLabel(state.groups.human);
+      poolAiDetail.textContent = poolGroupLabel(state.groups.ai);
+      poolHumanScore.textContent = state.groups.human ? String(state.remaining.human) : '';
+      poolAiScore.textContent = state.groups.ai ? String(state.remaining.ai) : '';
     } else if (state.mode === 'nine') {
-      const target = state.lowest == null ? '—' : `${state.lowest} 号`;
-      poolHumanDetail.textContent = `当前目标 ${target}`;
-      poolAiDetail.textContent = `当前目标 ${target}`;
-      poolHumanScore.textContent = state.lowest == null ? '—' : String(state.lowest);
-      poolAiScore.textContent = state.lowest == null ? '—' : String(state.lowest);
+      const target = state.lowest == null ? '—' : '目标 ' + state.lowest + ' 号球';
+      poolHumanDetail.textContent = isHumanTurn ? target : '';
+      poolAiDetail.textContent = isHumanTurn ? '' : target;
+      poolHumanScore.textContent = poolAiScore.textContent = '';
     } else {
-      const snooker = state.snooker;
-      const ballOnLabel =
-        snooker.ballOn == null
-          ? '本局结束'
-          : snooker.ballOn === 'red'
-            ? `红球 · 剩 ${snooker.redsRemaining}`
-            : snooker.ballOn === 'color'
-              ? '任意彩球'
-              : `${snooker.ballOn} 球`;
-      poolHumanDetail.textContent = `${ballOnLabel} · 单杆 ${snooker.currentBreak}`;
-      poolAiDetail.textContent = `${ballOnLabel} · 单杆 ${snooker.currentBreak}`;
-      poolHumanScore.textContent = String(snooker.scores[0]);
-      poolAiScore.textContent = String(snooker.scores[1]);
+      const { ballOn, currentBreak, scores } = state.snooker;
+      const label = ballOn === 'red' ? '红球' : ballOn === 'color' ? '彩球' : ballOn ? ballOn + '球' : '';
+      const detail = [label, currentBreak && '单杆 ' + currentBreak].filter(Boolean).join(' · ');
+      poolHumanDetail.textContent = isHumanTurn ? detail : '';
+      poolAiDetail.textContent = isHumanTurn ? '' : detail;
+      poolHumanScore.textContent = String(scores[0]);
+      poolAiScore.textContent = String(scores[1]);
     }
 
     let status = state.message;
     if (state.phase === 'ball-in-hand') {
-      status = state.turn === 'human' ? '犯规了：点击球桌放置母球' : '小白正在摆放母球…';
+      status = state.turn === 'ai' ? '小白摆球中…' :
+        state.mode === 'snooker' ? '在左侧 D 区放置母球' : '点击空位放置母球';
     } else if (state.phase === 'over') {
       status = state.message;
     }
@@ -21631,23 +21778,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       poolStatus.textContent = state.message;
     }
 
-    const hints = {
-      eight: '按住鼠标左键蓄力，松开击球；清完自己的一组球，最后打黑 8。',
-      nine: '按住鼠标左键蓄力，松开击球；每次必须先碰当前最小号球。',
-      snooker: '按住鼠标左键蓄力，松开击球；红球—彩球交替，彩球复位。'
-    };
-    poolHint.textContent = poolCharging
-      ? '松开左键击球；按住时仍可移动鼠标微调方向。'
-      : state.phase === 'ball-in-hand' && state.turn === 'human'
-        ? '点击球桌上的空位放置母球；斯诺克只能在左侧 D 区内摆放。'
-        : hints[state.mode];
 
     if (state.phase !== 'over') {
       poolResultShown = false;
       hideMiniResult(poolResult);
-    }
-    if (state.phase === 'aiming' && state.turn === 'human' && poolCanvas.classList.contains('is-waiting')) {
-      // A fresh turn should always be aimable even if the pointer is outside.
     }
     updateHeaderBadge();
   }
@@ -21893,6 +22027,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function drawPool() {
     if (!poolGame || poolView.hidden) return;
     const state = poolGame.getState();
+    if (pool3d) {
+      drawPoolScene(state);
+      return;
+    }
     const width = 1000;
     const height = 520;
     poolCtx.setTransform(2, 0, 0, 2, 0, 0);
@@ -22319,7 +22457,6 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       poolCtx.restore();
     }
 
-    if (pool3d) drawPoolScene(state);
   }
 
   function drawPoolScene(state) {
@@ -22334,8 +22471,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       : null;
     pool3d.update(state, {
       ballRadius: poolGame.ballRadius,
-      ghost: ghost
+      pocketRadius: poolGame.pocketRadius,
+      reset: poolRackChanged,
+      angle: state.turn === 'human' || poolAiPreview ? poolAimAngle : null,
+      pull: poolCharging ? poolChargePower : poolAiPreview ? 35 : 0,
+      ghost
     });
+    poolRackChanged = false;
     pool3d.render();
     drawPoolGuides(state);
   }
@@ -22370,18 +22512,18 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 
     if (state.turn === 'human' && state.phase === 'aiming') {
       const targets = poolGame.legalTargets();
-      ctx.save();
-      ctx.setLineDash([3 * scale, 4 * scale]);
-      ctx.lineWidth = 1.4 * scale;
-      ctx.strokeStyle = 'rgba(255,218,130,0.7)';
-      targets.forEach((ball) => {
-        const center = project(ball.x, ball.y, r);
+      if (targets.length === 1) {
+        const ball = targets[0];
+        const center = project(ball.x, ball.y);
         const radius = screenRadius(ball.x, ball.y);
+        ctx.save();
+        ctx.lineWidth = 1.3 * scale;
+        ctx.strokeStyle = 'rgba(255,224,148,0.78)';
         ctx.beginPath();
-        ctx.arc(center.x, center.y, radius + 3.5 * scale, 0, Math.PI * 2);
+        ctx.arc(center.x, center.y, radius + 3 * scale, 0, Math.PI * 2);
         ctx.stroke();
-      });
-      ctx.restore();
+        ctx.restore();
+      }
     }
 
     if (state.phase === 'aiming') {
@@ -22392,9 +22534,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         const end = poolRayEnd(cue.x, cue.y, poolAimAngle);
         const hit = poolAimHit(cue.x, cue.y, poolAimAngle);
         const target = hit || end;
-        const cuePoint = project(cue.x, cue.y, r * 0.92);
-        const targetPoint = project(target.x, target.y, r * 0.92);
-        line(cuePoint, targetPoint, human ? 'rgba(255,255,255,0.48)' : 'rgba(255,203,122,0.6)', 1.1, [5 * scale, 7 * scale]);
+        const cuePoint = project(cue.x + Math.cos(poolAimAngle) * (r + 2), cue.y + Math.sin(poolAimAngle) * (r + 2));
+        const targetPoint = project(target.x, target.y);
+        line(cuePoint, targetPoint, human ? 'rgba(255,255,255,0.58)' : 'rgba(255,203,122,0.6)', 1.15, [4 * scale, 6 * scale]);
         if (hit) {
           const hp = project(hit.x, hit.y, r);
           const radius = screenRadius(hit.x, hit.y);
@@ -22407,37 +22549,6 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           ctx.stroke();
         }
 
-        const power = Number(poolPower.value) || 55;
-        const back = r + 24 + power * 0.38;
-        const dirX = Math.cos(poolAimAngle);
-        const dirY = Math.sin(poolAimAngle);
-        const tipX = cue.x - dirX * back;
-        const tipY = cue.y - dirY * back;
-        const buttX = cue.x - dirX * (back + 188);
-        const buttY = cue.y - dirY * (back + 188);
-        const jointX = tipX + (buttX - tipX) * 0.62;
-        const jointY = tipY + (buttY - tipY) * 0.62;
-        const tip = project(tipX, tipY, r * 0.9);
-        const joint = project(jointX, jointY, r * 0.9);
-        const butt = project(buttX, buttY, r * 0.9);
-        ctx.save();
-        ctx.lineCap = 'round';
-        line({ x: butt.x + 3, y: butt.y + 4 }, { x: joint.x + 3, y: joint.y + 4 }, 'rgba(0,0,0,0.28)', 8, null);
-        line(butt, joint, '#3a2112', 7.2, null);
-        const gradient = ctx.createLinearGradient(tip.x, tip.y, joint.x, joint.y);
-        gradient.addColorStop(0, '#f0d7aa');
-        gradient.addColorStop(0.55, '#d2a675');
-        gradient.addColorStop(1, '#9b6b42');
-        ctx.strokeStyle = gradient;
-        ctx.lineWidth = 4.8 * scale;
-        ctx.beginPath();
-        ctx.moveTo(tip.x, tip.y);
-        ctx.lineTo(joint.x, joint.y);
-        ctx.stroke();
-        line(tip, joint, 'rgba(255,246,224,0.42)', 1, null);
-        line(tip, project(cue.x - dirX * (back - 6), cue.y - dirY * (back - 6), r * 0.9), '#d9d1bd', 3.4, null);
-        line(joint, butt, 'rgba(255,255,255,0.13)', 1, null);
-        ctx.restore();
 
         if (poolCharging) {
           const cp = project(cue.x, cue.y, r);
@@ -22541,7 +22652,6 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     poolShootButton.disabled = true;
     poolPower.disabled = true;
     poolStatus.textContent = '蓄力中 · 松开鼠标左键击球';
-    poolHint.textContent = '松开左键击球；按住时仍可移动鼠标微调方向。';
     poolCanvas.classList.add('is-charging');
     event.preventDefault();
     drawPool();
@@ -23101,7 +23211,6 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       poolMode = button.dataset.mode;
       writeStorage(STORAGE.poolMode, poolMode);
       resetPoolGame();
-      showToast(`已切换到${poolMode === 'eight' ? '中八' : poolMode === 'nine' ? '九球' : '斯诺克'}`);
     });
     poolDifficulty.addEventListener('click', (event) => {
       const button = event.target.closest('button[data-level]');
@@ -23146,7 +23255,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (poolGame.phase === 'aiming' && poolGame.turn === 'human' && poolGame.cueBall.active) {
         poolAimAngle = Math.atan2(point.y - poolGame.cueBall.y, point.x - poolGame.cueBall.x);
       }
-      drawPool();
+      if (poolGame.turn === 'human' && poolGame.phase !== 'rolling') drawPool();
     });
     poolCanvas.addEventListener('pointerup', releasePoolCharge);
     poolCanvas.addEventListener('pointercancel', () => {

@@ -599,11 +599,11 @@
   const poolPower = $('#poolPower');
   const poolPowerValue = $('#poolPowerValue');
   const poolShootButton = $('#poolShoot');
-  const poolHint = $('#poolHint');
   const poolCtx = poolCanvas.getContext('2d');
   const pool3dCanvas = $('#pool3dCanvas');
   const poolGuideCanvas = $('#poolGuideCanvas');
   let pool3d = null;
+  let poolRackChanged = true;
   let poolGuideCtx = null;
   let poolViewWidth = 1000;
   let poolViewHeight = 520;
@@ -3091,6 +3091,7 @@
       random: Math.random
     });
     poolAimAngle = poolDefaultAngle();
+    poolRackChanged = true;
     poolAiPreview = false;
     poolResultShown = false;
     hideMiniResult(poolResult);
@@ -3144,13 +3145,14 @@
     const maxWidth = Math.max(320, rect.width - 2);
     const maxHeight = Math.max(170, rect.height - 2);
     const scale = Math.min(maxWidth / 1000, maxHeight / 520);
-    const width = Math.max(320, Math.floor(1000 * scale));
-    const height = Math.max(166, Math.floor(520 * scale));
+    const width = pool3d ? Math.floor(rect.width) : Math.max(320, Math.floor(1000 * scale));
+    const height = pool3d ? Math.floor(rect.height) : Math.max(166, Math.floor(520 * scale));
+    if (!width || !height) return;
     poolCanvas.style.width = `${width}px`;
     poolCanvas.style.height = `${height}px`;
     poolViewWidth = width;
     poolViewHeight = height;
-    poolViewDpr = Math.min(window.devicePixelRatio || 1, 2);
+    poolViewDpr = Math.min(Math.max(window.devicePixelRatio || 1, 1.25), 2);
     if (pool3d && poolGuideCtx) {
       pool3d.resize(width, height, poolViewDpr);
       poolGuideCanvas.width = Math.round(width * poolViewDpr);
@@ -3169,12 +3171,13 @@
       if (!poolActive || !poolGame) return;
       const dt = Math.min(0.05, Math.max(0, (now - poolLastTime) / 1000));
       poolLastTime = now;
-      if (poolGame.phase === 'rolling') {
+      const inMotion = poolGame.phase === 'rolling';
+      if (inMotion) {
         const event = poolGame.update(dt);
         if (event) handlePoolShotEvent(event);
       }
       if (poolCharging) updatePoolCharge(now);
-      drawPool();
+      if (inMotion || poolCharging) drawPool();
       poolAnimationFrame = window.requestAnimationFrame(step);
     };
     poolAnimationFrame = window.requestAnimationFrame(step);
@@ -3257,41 +3260,29 @@
     poolAi.classList.toggle('is-active', state.turn === 'ai' && state.phase !== 'over');
 
     if (state.mode === 'eight') {
-      const humanGroup = state.groups.human;
-      const aiGroup = state.groups.ai;
-      poolHumanDetail.textContent = humanGroup
-        ? `${poolGroupLabel(humanGroup)} · 剩余 ${state.remaining.human}`
-        : '开球后确定分组';
-      poolAiDetail.textContent = aiGroup
-        ? `${poolGroupLabel(aiGroup)} · 剩余 ${state.remaining.ai}`
-        : '小白等待分组';
-      poolHumanScore.textContent = String(state.remaining.human);
-      poolAiScore.textContent = String(state.remaining.ai);
+      poolHumanDetail.textContent = poolGroupLabel(state.groups.human);
+      poolAiDetail.textContent = poolGroupLabel(state.groups.ai);
+      poolHumanScore.textContent = state.groups.human ? String(state.remaining.human) : '';
+      poolAiScore.textContent = state.groups.ai ? String(state.remaining.ai) : '';
     } else if (state.mode === 'nine') {
-      const target = state.lowest == null ? '—' : `${state.lowest} 号`;
-      poolHumanDetail.textContent = `当前目标 ${target}`;
-      poolAiDetail.textContent = `当前目标 ${target}`;
-      poolHumanScore.textContent = state.lowest == null ? '—' : String(state.lowest);
-      poolAiScore.textContent = state.lowest == null ? '—' : String(state.lowest);
+      const target = state.lowest == null ? '—' : '目标 ' + state.lowest + ' 号球';
+      poolHumanDetail.textContent = isHumanTurn ? target : '';
+      poolAiDetail.textContent = isHumanTurn ? '' : target;
+      poolHumanScore.textContent = poolAiScore.textContent = '';
     } else {
-      const snooker = state.snooker;
-      const ballOnLabel =
-        snooker.ballOn == null
-          ? '本局结束'
-          : snooker.ballOn === 'red'
-            ? `红球 · 剩 ${snooker.redsRemaining}`
-            : snooker.ballOn === 'color'
-              ? '任意彩球'
-              : `${snooker.ballOn} 球`;
-      poolHumanDetail.textContent = `${ballOnLabel} · 单杆 ${snooker.currentBreak}`;
-      poolAiDetail.textContent = `${ballOnLabel} · 单杆 ${snooker.currentBreak}`;
-      poolHumanScore.textContent = String(snooker.scores[0]);
-      poolAiScore.textContent = String(snooker.scores[1]);
+      const { ballOn, currentBreak, scores } = state.snooker;
+      const label = ballOn === 'red' ? '红球' : ballOn === 'color' ? '彩球' : ballOn ? ballOn + '球' : '';
+      const detail = [label, currentBreak && '单杆 ' + currentBreak].filter(Boolean).join(' · ');
+      poolHumanDetail.textContent = isHumanTurn ? detail : '';
+      poolAiDetail.textContent = isHumanTurn ? '' : detail;
+      poolHumanScore.textContent = String(scores[0]);
+      poolAiScore.textContent = String(scores[1]);
     }
 
     let status = state.message;
     if (state.phase === 'ball-in-hand') {
-      status = state.turn === 'human' ? '犯规了：点击球桌放置母球' : '小白正在摆放母球…';
+      status = state.turn === 'ai' ? '小白摆球中…' :
+        state.mode === 'snooker' ? '在左侧 D 区放置母球' : '点击空位放置母球';
     } else if (state.phase === 'over') {
       status = state.message;
     }
@@ -3312,23 +3303,10 @@
       poolStatus.textContent = state.message;
     }
 
-    const hints = {
-      eight: '按住鼠标左键蓄力，松开击球；清完自己的一组球，最后打黑 8。',
-      nine: '按住鼠标左键蓄力，松开击球；每次必须先碰当前最小号球。',
-      snooker: '按住鼠标左键蓄力，松开击球；红球—彩球交替，彩球复位。'
-    };
-    poolHint.textContent = poolCharging
-      ? '松开左键击球；按住时仍可移动鼠标微调方向。'
-      : state.phase === 'ball-in-hand' && state.turn === 'human'
-        ? '点击球桌上的空位放置母球；斯诺克只能在左侧 D 区内摆放。'
-        : hints[state.mode];
 
     if (state.phase !== 'over') {
       poolResultShown = false;
       hideMiniResult(poolResult);
-    }
-    if (state.phase === 'aiming' && state.turn === 'human' && poolCanvas.classList.contains('is-waiting')) {
-      // A fresh turn should always be aimable even if the pointer is outside.
     }
     updateHeaderBadge();
   }
@@ -3574,6 +3552,10 @@
   function drawPool() {
     if (!poolGame || poolView.hidden) return;
     const state = poolGame.getState();
+    if (pool3d) {
+      drawPoolScene(state);
+      return;
+    }
     const width = 1000;
     const height = 520;
     poolCtx.setTransform(2, 0, 0, 2, 0, 0);
@@ -4000,7 +3982,6 @@
       poolCtx.restore();
     }
 
-    if (pool3d) drawPoolScene(state);
   }
 
   function drawPoolScene(state) {
@@ -4015,8 +3996,13 @@
       : null;
     pool3d.update(state, {
       ballRadius: poolGame.ballRadius,
-      ghost: ghost
+      pocketRadius: poolGame.pocketRadius,
+      reset: poolRackChanged,
+      angle: state.turn === 'human' || poolAiPreview ? poolAimAngle : null,
+      pull: poolCharging ? poolChargePower : poolAiPreview ? 35 : 0,
+      ghost
     });
+    poolRackChanged = false;
     pool3d.render();
     drawPoolGuides(state);
   }
@@ -4051,18 +4037,18 @@
 
     if (state.turn === 'human' && state.phase === 'aiming') {
       const targets = poolGame.legalTargets();
-      ctx.save();
-      ctx.setLineDash([3 * scale, 4 * scale]);
-      ctx.lineWidth = 1.4 * scale;
-      ctx.strokeStyle = 'rgba(255,218,130,0.7)';
-      targets.forEach((ball) => {
-        const center = project(ball.x, ball.y, r);
+      if (targets.length === 1) {
+        const ball = targets[0];
+        const center = project(ball.x, ball.y);
         const radius = screenRadius(ball.x, ball.y);
+        ctx.save();
+        ctx.lineWidth = 1.3 * scale;
+        ctx.strokeStyle = 'rgba(255,224,148,0.78)';
         ctx.beginPath();
-        ctx.arc(center.x, center.y, radius + 3.5 * scale, 0, Math.PI * 2);
+        ctx.arc(center.x, center.y, radius + 3 * scale, 0, Math.PI * 2);
         ctx.stroke();
-      });
-      ctx.restore();
+        ctx.restore();
+      }
     }
 
     if (state.phase === 'aiming') {
@@ -4073,9 +4059,9 @@
         const end = poolRayEnd(cue.x, cue.y, poolAimAngle);
         const hit = poolAimHit(cue.x, cue.y, poolAimAngle);
         const target = hit || end;
-        const cuePoint = project(cue.x, cue.y, r * 0.92);
-        const targetPoint = project(target.x, target.y, r * 0.92);
-        line(cuePoint, targetPoint, human ? 'rgba(255,255,255,0.48)' : 'rgba(255,203,122,0.6)', 1.1, [5 * scale, 7 * scale]);
+        const cuePoint = project(cue.x + Math.cos(poolAimAngle) * (r + 2), cue.y + Math.sin(poolAimAngle) * (r + 2));
+        const targetPoint = project(target.x, target.y);
+        line(cuePoint, targetPoint, human ? 'rgba(255,255,255,0.58)' : 'rgba(255,203,122,0.6)', 1.15, [4 * scale, 6 * scale]);
         if (hit) {
           const hp = project(hit.x, hit.y, r);
           const radius = screenRadius(hit.x, hit.y);
@@ -4088,37 +4074,6 @@
           ctx.stroke();
         }
 
-        const power = Number(poolPower.value) || 55;
-        const back = r + 24 + power * 0.38;
-        const dirX = Math.cos(poolAimAngle);
-        const dirY = Math.sin(poolAimAngle);
-        const tipX = cue.x - dirX * back;
-        const tipY = cue.y - dirY * back;
-        const buttX = cue.x - dirX * (back + 188);
-        const buttY = cue.y - dirY * (back + 188);
-        const jointX = tipX + (buttX - tipX) * 0.62;
-        const jointY = tipY + (buttY - tipY) * 0.62;
-        const tip = project(tipX, tipY, r * 0.9);
-        const joint = project(jointX, jointY, r * 0.9);
-        const butt = project(buttX, buttY, r * 0.9);
-        ctx.save();
-        ctx.lineCap = 'round';
-        line({ x: butt.x + 3, y: butt.y + 4 }, { x: joint.x + 3, y: joint.y + 4 }, 'rgba(0,0,0,0.28)', 8, null);
-        line(butt, joint, '#3a2112', 7.2, null);
-        const gradient = ctx.createLinearGradient(tip.x, tip.y, joint.x, joint.y);
-        gradient.addColorStop(0, '#f0d7aa');
-        gradient.addColorStop(0.55, '#d2a675');
-        gradient.addColorStop(1, '#9b6b42');
-        ctx.strokeStyle = gradient;
-        ctx.lineWidth = 4.8 * scale;
-        ctx.beginPath();
-        ctx.moveTo(tip.x, tip.y);
-        ctx.lineTo(joint.x, joint.y);
-        ctx.stroke();
-        line(tip, joint, 'rgba(255,246,224,0.42)', 1, null);
-        line(tip, project(cue.x - dirX * (back - 6), cue.y - dirY * (back - 6), r * 0.9), '#d9d1bd', 3.4, null);
-        line(joint, butt, 'rgba(255,255,255,0.13)', 1, null);
-        ctx.restore();
 
         if (poolCharging) {
           const cp = project(cue.x, cue.y, r);
@@ -4222,7 +4177,6 @@
     poolShootButton.disabled = true;
     poolPower.disabled = true;
     poolStatus.textContent = '蓄力中 · 松开鼠标左键击球';
-    poolHint.textContent = '松开左键击球；按住时仍可移动鼠标微调方向。';
     poolCanvas.classList.add('is-charging');
     event.preventDefault();
     drawPool();
@@ -4782,7 +4736,6 @@
       poolMode = button.dataset.mode;
       writeStorage(STORAGE.poolMode, poolMode);
       resetPoolGame();
-      showToast(`已切换到${poolMode === 'eight' ? '中八' : poolMode === 'nine' ? '九球' : '斯诺克'}`);
     });
     poolDifficulty.addEventListener('click', (event) => {
       const button = event.target.closest('button[data-level]');
@@ -4827,7 +4780,7 @@
       if (poolGame.phase === 'aiming' && poolGame.turn === 'human' && poolGame.cueBall.active) {
         poolAimAngle = Math.atan2(point.y - poolGame.cueBall.y, point.x - poolGame.cueBall.x);
       }
-      drawPool();
+      if (poolGame.turn === 'human' && poolGame.phase !== 'rolling') drawPool();
     });
     poolCanvas.addEventListener('pointerup', releasePoolCharge);
     poolCanvas.addEventListener('pointercancel', () => {
