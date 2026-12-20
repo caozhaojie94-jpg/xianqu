@@ -10,6 +10,9 @@
 
   let host = {};
   let wallet = null;
+  let events = null;
+  let eventMenu = false;
+  let previousTier = 'normal';
   let root = null;
   let activeGame = null;
   let currentBet = 500;
@@ -100,11 +103,13 @@
   }
 
   function chips() {
-    return wallet ? wallet.balance : 0;
+    return events?.session?.bank.balance ?? wallet?.balance ?? 0;
   }
 
-  function onRoundFinished(game) {
-    if (game.phase !== 'over' || trackedGame !== game) return;
+  function syncRound(game) {
+    if (trackedGame !== game) return;
+    if (events.session) events.checkpoint(game);
+    if (game.phase !== 'over') return;
     trackedGame = null;
     if (game.autoRepaid) toast(`自动还款 ${money(game.autoRepaid)} · 净盈利的 10%`);
     if (chipModal && !chipModal.hidden) renderChipModal(chipModal.dataset.tab);
@@ -139,7 +144,7 @@
     if (rescue) {
       rescue.hidden = !wallet.rescueAvailable();
     }
-    if (typeof host.onChips === 'function') host.onChips(chips());
+    if (typeof host.onChips === 'function') host.onChips(wallet.balance);
   }
 
   function ensureChipModal() {
@@ -154,6 +159,7 @@
   }
 
   function openChipModal(tab) {
+    if (events.session) return;
     ensureChipModal();
     chipModal.dataset.tab = tab || 'loan';
     chipModal.hidden = false;
@@ -167,6 +173,7 @@
 
   function refreshScreen() {
     if (activeGame) renderGame();
+    else if (eventMenu) renderEvents();
     else renderLobby();
   }
 
@@ -642,16 +649,17 @@
         ${extraHtml || ''}
       </div>
       <div class="casino-start-actions">
-        ${tierTabsHtml()}
+        ${events.session ? '' : tierTabsHtml()}
         <div class="table-tier-note">${lockedHint || `${tier.name} · ${money(minBet)}–${money(maxBet)} 筹码`}</div>
         <div class="bet-label">本局底注 <b>${currentBet}</b> 筹码 · 余额 <span data-chip-balance>${money(chips())}</span></div>
         ${betButtons(gameKey)}
         <button class="primary-button casino-start-button" type="button" data-action="${gameKey}-start" ${
           canStart ? '' : 'disabled'
         }>开始牌局</button>
-        <button class="secondary-button casino-start-loan" type="button" data-action="loan">借贷</button>
+        ${events.session ? '' : '<button class="secondary-button casino-start-loan" type="button" data-action="loan">借贷</button>'}
         <p class="casino-start-hint">${
-          chips() < minBet
+          events.session ? '使用独立筹码，净赢一局即可过关。'
+            : chips() < minBet
             ? `最少需要 ${money(minBet)} 筹码，当前 ${money(chips())}。可以先回牌桌领取补给。`
             : chips() < currentBet || currentBet < minBet || currentBet > maxBet
               ? `本桌底注范围 ${money(minBet)}–${money(maxBet)}。`
@@ -661,16 +669,35 @@
     </section>`;
   }
 
+  function accountButton() {
+    return events.session ? '' : '<button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>';
+  }
+
+  function roundButtons(action) {
+    const session = events.session;
+    if (!session) return `<button class="primary-button" type="button" data-action="${action}">再来一局</button>
+      <button class="secondary-button" type="button" data-action="back">回牌桌</button>`;
+    const result = session.result;
+    const label = session.mode === 'daily' ? '免费再试' : result?.won ? '下一关' : '再战本关';
+    return `${result?.next ? `<button class="primary-button" type="button" data-action="event-next">${label}</button>` : ''}
+      <button class="secondary-button" type="button" data-action="back">返回挑战</button>`;
+  }
+
   function shell(title, kicker, body) {
+    const session = events.session;
+    const cup = session?.mode === 'cup';
+    const mode = cup ? `闲趣杯 · 第 ${session.stage + 1} / 3 关` : '每日挑战';
     return `<div class="casino-game-view">
       <div class="casino-game-bar">
-        <button class="casino-back" type="button" data-action="back">← 返回牌桌</button>
+        <button class="casino-back" type="button" data-action="back">← ${session ? '返回挑战' : '返回牌桌'}</button>
         <div class="casino-game-title">
-          <span class="casino-kicker">${kicker}</span>
+          <span class="casino-kicker">${session ? mode : kicker}</span>
           <h3>${title}</h3>
         </div>
-        <div class="casino-mini-wallet">筹码 <b data-chip-balance>${money(chips())}</b></div>
+        <div class="casino-mini-wallet">${session ? (cup ? '杯赛' : '练习') : ''}筹码 <b data-chip-balance>${money(chips())}</b></div>
       </div>
+      ${session?.result ? `<div class="event-result" role="status">${session.result.message}</div>` : ''}
+      ${session?.saveFailed ? '<div class="event-result" role="alert">未能保存进度，请检查本机存储空间。</div>' : ''}
       ${body}
     </div>`;
   }
@@ -731,10 +758,78 @@
         <div><span class="casino-kicker">CHOOSE A TABLE</span><h3>选一张桌子</h3></div>
         <span class="casino-fair-note">单机 · 不涉及现金</span>
       </div>
-      <div class="casino-grid">${cards}</div>
+      <div class="casino-grid">${cards}
+        <button class="casino-card tone-gold event-card" type="button" data-action="events">
+          <span class="casino-card-icon" aria-hidden="true">杯</span>
+          <span class="casino-card-body"><span class="casino-kicker">CHALLENGES</span>
+            <strong>挑战与闲趣杯</strong>
+            <small>${events.data.cup ? `继续第 ${events.data.cup.stage + 1} 关` : '每日挑战 · 月度目标 · 徽章'}</small>
+          </span>
+          <span class="casino-card-arrow">↗</span>
+        </button>
+      </div>
       <p class="casino-footnote">筹码仅本机娱乐。每日 2,000 · 救济 1,000。</p>
     </div>`;
     updateChips();
+  }
+
+  function renderEvents() {
+    eventMenu = true;
+    const s = events.status();
+    const { cup, badges } = s;
+    const name = GAME_META[s.dailyGame].title;
+    const progress = Math.min(s.monthCount, s.monthGoal);
+    const stages = Core.CUP_STAGES.map((key, i) => {
+      const done = cup && i < cup.stage;
+      return `<li class="${done ? 'is-done' : i === cup?.stage ? 'is-current' : ''}">
+        <b>${done ? '✓' : i + 1}</b>${GAME_META[key].title}</li>`;
+    }).join('');
+    const awards = [
+      ['daily', '初露锋芒', '首胜每日挑战', '日'],
+      ['cup', '闲趣杯冠军', '首次连过三关', '冠'],
+      [s.month, '月度达人', '本月完成 5 天挑战', '月']
+    ];
+    const pastMonths = Object.keys(badges).filter(k => /^\d{4}-\d{2}$/.test(k) && k !== s.month).sort().reverse();
+    root.innerHTML = shell('挑战与闲趣杯', 'CHALLENGES', `<section class="event-board">
+      <div class="event-daily">
+        <div><span class="casino-kicker">${s.day}</span>
+          <h4>每日挑战 · ${name}</h4>
+          <p>用 10,000 练习筹码净赢一局。免费重试，只记成绩和徽章。</p>
+        </div>
+        <button class="primary-button" type="button" data-action="event-daily">${s.completed ? '已完成 · 再练一次' : '免费挑战'}</button>
+      </div>
+      <div class="event-month">
+        <strong>月度挑战</strong>
+        <span>${s.month} · 累计完成 ${s.monthCount} 天</span>
+        <progress value="${progress}" max="${s.monthGoal}" aria-label="本月完成天数"></progress>
+        <b>${progress} / ${s.monthGoal}</b>
+      </div>
+      <div class="event-cup">
+        <div class="event-cup-heading"><h4>闲趣杯</h4><span>已夺冠 ${s.cupWins} 次</span></div>
+        <ol>${stages}</ol>
+        <p>每关净赢一局晋级。带 10,000 独立筹码入场，低于 50 淘汰。可随时续玩，不能借款、领补给或转出筹码。</p>
+        <div class="event-cup-entry">
+          <span>${cup ? `剩余 ${money(cup.balance)} 杯赛筹码` : s.cupWins ? '首通奖已领取，重玩只记成绩' : '首次通关奖励 2,000 筹码和冠军徽章'}</span>
+          <button class="primary-button" type="button" data-action="event-cup" ${!cup && !wallet.canBet(1000) ? 'disabled' : ''}>
+            ${cup ? `继续第 ${cup.stage + 1} 关` : wallet.canBet(1000) ? '报名 · 1,000 筹码' : '报名需要 1,000 筹码'}
+          </button>
+        </div>
+      </div>
+      <div class="event-awards"><h4>我的徽章</h4><span>累计挑战成功 ${s.totalDays} 天 · 徽章独立于称号</span></div>
+      <div class="event-medals">${awards.map(([id, title, hint, icon]) =>
+        `<div class="${badges[id] ? 'earned' : ''}"><b>${icon}</b><span><strong>${title}</strong>
+          <small>${badges[id] ? escapeHtml(badges[id]) + ' 获得' : hint}</small></span></div>`).join('')}</div>
+      ${pastMonths.length ? `<p>往期月度达人 · ${pastMonths.join('、')}</p>` : ''}
+    </section>`);
+    updateChips();
+  }
+
+  function openEvent(mode) {
+    const result = events.open(mode);
+    if (!result.ok) return toast(result.message);
+    previousTier = currentTier;
+    currentTier = 'normal';
+    openGame(result.key, result.game);
   }
 
   function renderGame() {
@@ -746,7 +841,7 @@
     else if (activeGame === 'mahjong') renderMahjong();
   }
 
-  function openGame(key) {
+  function openGame(key, restored) {
     if (!GAME_META[key]) return;
     clearTimer();
     activeGame = key;
@@ -761,7 +856,15 @@
     mj = null;
     sicbo = null;
     sicboRolling = false;
+    if (restored) {
+      if (key === 'blackjack') bj = restored;
+      if (key === 'threecard') tc = restored;
+      if (key === 'sicbo') sicbo = restored;
+      trackedGame = restored;
+      currentBet = restored.bet;
+    }
     renderGame();
+    if (tc) scheduleTcAi();
     root.querySelector('[data-action="back"]')?.focus({ preventScroll: true });
   }
 
@@ -777,7 +880,14 @@
     sicbo = null;
     sicboRolling = false;
     ddzSelected = new Set();
-    renderLobby();
+    if (events.session) {
+      events.close();
+      currentTier = previousTier;
+      renderEvents();
+    } else {
+      eventMenu = false;
+      renderLobby();
+    }
     if (lastFocus && typeof lastFocus.focus === 'function') {
       lastFocus.focus({ preventScroll: true });
     }
@@ -794,7 +904,7 @@
       return;
     }
     const state = bj.state();
-    onRoundFinished(bj);
+    syncRound(bj);
     const dealerCards = state.dealer.map((card) => cardHtml(card, !card));
     const over = state.phase === 'over';
     const insurance = state.phase === 'insurance';
@@ -839,11 +949,10 @@
                    state.canDouble ? '' : 'disabled'
                  }>加倍</button>
                  <button class="secondary-button" type="button" data-action="bj-split" ${state.canSplit ? '' : 'disabled'}>分牌</button>`
-              : `<button class="primary-button" type="button" data-action="bj-again">再来一局</button>
-                 <button class="secondary-button" type="button" data-action="back">回牌桌</button>`
+              : roundButtons('bj-again')
           }
           <span class="casino-bet-note">总投入 ${money(state.stake)} · 余额 <b data-chip-balance>${money(chips())}</b></span>
-          <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
+          ${accountButton()}
         </div>
       </section>`
     );
@@ -851,7 +960,7 @@
   }
 
   function startBlackjack() {
-    bj = new Core.BlackjackGame(wallet, {
+    bj = new Core.BlackjackGame(events.session?.bank || wallet, {
       bet: currentBet,
       maxBet: tableLimit('blackjack').maxBet
     });
@@ -878,7 +987,7 @@
       return;
     }
     const state = tc.state();
-    onRoundFinished(tc);
+    syncRound(tc);
     const showdown = state.phase === 'over';
     const player = state.players[0];
     const humanReveal = !player.folded && (showdown || state.humanSeen);
@@ -945,8 +1054,7 @@
                  ${compareButton}
                  <button class="secondary-button" type="button" data-action="tc-fold">弃牌</button>`
               : state.phase === 'over'
-              ? `<button class="primary-button" type="button" data-action="tc-again">再来一局</button>
-                 <button class="secondary-button" type="button" data-action="back">回牌桌</button>`
+              ? roundButtons('tc-again')
               : `<span class="casino-thinking">${escapeHtml(
                   state.players[state.current] ? state.players[state.current].name : '其他玩家'
                 )}思考中…</span>`
@@ -954,7 +1062,7 @@
           <span class="casino-bet-note">已投入 ${state.humanPaid} · 余额 <b data-chip-balance>${money(
             chips()
           )}</b></span>
-          <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
+          ${accountButton()}
         </div>
       </section>`
     );
@@ -975,9 +1083,9 @@
   }
 
   function startThreeCard() {
-    tc = new Core.ThreeCardGame(wallet, {
+    tc = new Core.ThreeCardGame(events.session?.bank || wallet, {
       bet: currentBet,
-      tier: currentTier,
+      tier: events.session?.mode === 'cup' ? 'high' : currentTier,
       maxStake: tableLimit('threecard').maxStake
     });
     const result = tc.start();
@@ -1025,7 +1133,7 @@
       return;
     }
     const state = sicbo.state();
-    onRoundFinished(sicbo);
+    syncRound(sicbo);
     const rolling = sicboRolling;
     const phase = state.phase;
     const canBet = phase === 'betting' && !rolling;
@@ -1064,8 +1172,7 @@
           <strong>${state.stake ? '本局已下注 ' + money(state.stake) : '大小 1 赔 1 · 任意豹子 1 赔 24'}</strong>
         </div>`;
     const actions = phase === 'over'
-      ? `<button class="primary-button" type="button" data-action="sicbo-again">再来一局</button>
-         <button class="secondary-button" type="button" data-action="back">回牌桌</button>`
+      ? roundButtons('sicbo-again')
       : `<button class="primary-button" type="button" data-action="sicbo-roll" ${
           canBet && state.stake > 0 ? '' : 'disabled'
         }>摇骰子</button>
@@ -1101,7 +1208,7 @@
         </div>
         <div class="casino-actionbar">
           ${actions}
-          <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
+          ${accountButton()}
           <span class="casino-bet-note">本局下注 ${money(state.stake)} · 每注 ${money(state.bet)} · 余额 <b data-chip-balance>${money(
             chips()
           )}</b></span>
@@ -1112,7 +1219,7 @@
   }
 
   function startSicBo() {
-    sicbo = new Core.SicBoGame(wallet, {
+    sicbo = new Core.SicBoGame(events.session?.bank || wallet, {
       bet: currentBet,
       limits: tableLimit('sicbo')
     });
@@ -1163,7 +1270,7 @@
       return;
     }
     const state = ddz.state();
-    onRoundFinished(ddz);
+    syncRound(ddz);
     if (state.phase === 'bidding') {
       const hand = state.hands[0].map((card) => ddzCard(card, false, false)).join('');
       const isTurn = state.bidder === 0;
@@ -1350,7 +1457,7 @@
       return;
     }
     const state = mj.state();
-    onRoundFinished(mj);
+    syncRound(mj);
     const playerTiles = state.hands[0].map((tile) => tileHtml(tile)).join('');
     const river = state.discards
       .slice(-28)
@@ -1481,6 +1588,14 @@
     const actionElement = event.target.closest('[data-action]');
     if (actionElement && root.contains(actionElement)) {
       const action = actionElement.getAttribute('data-action');
+      if (action === 'events') return renderEvents();
+      if (action === 'event-daily') return openEvent('daily');
+      if (action === 'event-cup') return openEvent('cup');
+      if (action === 'event-next' && events.session?.result?.next) {
+        const mode = events.session.mode;
+        backToLobby();
+        return openEvent(mode);
+      }
       if (action === 'bet-allin') {
         if (chips() <= 0) {
           toast('没有可用筹码，无法梭哈');
@@ -1499,7 +1614,7 @@
             toast('骰子还在摇，稍等一下');
             return;
           }
-          if (sicbo.state().phase === 'betting' && sicbo.state().stake > 0) {
+          if (!events.session && sicbo.state().phase === 'betting' && sicbo.state().stake > 0) {
             sicbo.clearBets();
           }
         }
@@ -1766,6 +1881,7 @@
   function init(options) {
     host = options || {};
     wallet = new Core.ChipWallet();
+    events = new Core.TableEvents(wallet);
     root = document.getElementById('casinoRoot');
     if (!root) return;
     root.addEventListener('click', handleClick);
@@ -1780,8 +1896,7 @@
     init,
     enter() {
       if (!root) return;
-      if (activeGame) renderGame();
-      else renderLobby();
+      refreshScreen();
       updateChips();
       if (activeGame === 'threecard') scheduleTcAi();
       if (activeGame === 'doudizhu') scheduleDdzAi();
@@ -1791,7 +1906,7 @@
       if (!sicboRolling) clearTimer();
     },
     getBalance() {
-      return chips();
+      return wallet?.balance || 0;
     },
     reset() {
       backToLobby();

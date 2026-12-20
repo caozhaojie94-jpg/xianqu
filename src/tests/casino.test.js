@@ -270,3 +270,138 @@ test('高额桌地主拦截对手报单，麻将按可见牌计算有效进张',
   const tile = C.chooseMjDiscard(g.hands[0], 0, []);
   assert.ok(g.hands[0].includes(tile));
 });
+
+function wonEventGame(events) {
+  const { key, bank } = events.session;
+  if (key === 'blackjack') return blackjack([14, 10, 9, 8], bank);
+  if (key === 'sicbo') {
+    const samples = [0.02, 0.2, 0.4];
+    const game = new C.SicBoGame(bank, { random: () => samples.shift() });
+    game.start();
+    game.placeBet('small', 500);
+    game.roll();
+    return game;
+  }
+  const game = new C.ThreeCardGame(bank, { random: deal([14, 14, 14, 2, 2, 7, 3, 3, 8, 4, 4, 9]) });
+  game.start();
+  game.call(0);
+  game.fold(1);
+  game.fold(2);
+  game.fold(3);
+  return game;
+}
+
+test('免费每日挑战按日去重，月度徽章跨月保留，现金、称号和负债不变', () => {
+  const w = walletWith();
+  w.borrow(1000);
+  w.setAutoRepay(true);
+  w.bet(w.balance);
+  window.localStorage.setItem('xianqu.progress.v1', 'old-rank');
+  let date;
+  const events = new C.TableEvents(w, () => date);
+  for (const n of [1, 2, 3, 3, 4, 5]) {
+    date = '2026-12-0' + n;
+    assert.ok(events.open('daily').ok);
+    const game = wonEventGame(events);
+    events.checkpoint(game);
+    events.checkpoint(game);
+    assert.equal(events.status().monthCount, n);
+    assert.equal(w.balance, 0);
+    assert.equal(w.debt, 1300);
+    events.close();
+  }
+  date = '2027-01-01';
+  const next = new C.TableEvents(new C.ChipWallet(), () => date);
+  assert.equal(next.status().monthCount, 0);
+  assert.equal(next.status().totalDays, 5);
+  assert.equal(next.status().badges['2026-12'], '2026-12-05');
+  assert.equal(window.localStorage.getItem('xianqu.progress.v1'), 'old-rank');
+  assert.equal(next.open('cup').ok, false);
+});
+
+test('闲趣杯三关独立筹码、连续两次通关只给一次奖励，报名费和奖励都有流水', () => {
+  let w = walletWith();
+  w.borrow(1000);
+  w.setAutoRepay(true);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    for (let i = 0; i < 3; i++) {
+      w = new C.ChipWallet();
+      const events = new C.TableEvents(w);
+      const entered = events.open('cup');
+      assert.ok(entered.ok);
+      assert.equal(entered.key, C.CUP_STAGES[i]);
+      assert.equal(w.borrow(10).ok, false);
+      assert.equal(w.claimDaily().ok, false);
+      if (!i) assert.equal(events.session.bank.balance, 10000);
+      const game = wonEventGame(events);
+      events.checkpoint(game);
+      events.checkpoint(game);
+      events.close();
+      assert.equal(w.debt, 1300);
+    }
+    assert.equal(w.events.cup, null);
+    assert.equal(w.events.cupWins, attempt + 1);
+    assert.equal(w.balance, attempt ? 10900 : 11900);
+    assert.equal(w.ledger.filter(e => e.type === 'prize').length, 1);
+    assert.equal(w.ledger.filter(e => e.type === 'entry').length, attempt + 1);
+  }
+});
+
+test('关闭后续赛保留分牌、庄家暗牌、骰宝注码和四人轮次，无二次扣费', () => {
+  let events = new C.TableEvents(walletWith());
+  events.open('cup');
+  let game = blackjack([5, 5, 14, 7, 6, 10, 12, 9], events.session.bank);
+  game.insure(100);
+  game.split();
+  game.double();
+  function resume() {
+    const before = game.state();
+    events.checkpoint(game);
+    events = new C.TableEvents(new C.ChipWallet());
+    game = events.open('cup').game;
+    assert.deepEqual(game.state(), before);
+    assert.equal(events.wallet.balance, 9000);
+  }
+  resume();
+  game.hit();
+  assert.equal(game.net, 400);
+  events.checkpoint(game);
+  events.close();
+  events.open('cup');
+  game = new C.SicBoGame(events.session.bank, {});
+  game.start();
+  game.placeBet('face1', 100);
+  resume();
+  game.random = () => 0;
+  game.roll();
+  events.checkpoint(game);
+  events.close();
+  events.open('cup');
+  game = new C.ThreeCardGame(events.session.bank, { tier: 'high' });
+  game.start();
+  game.peek();
+  game.call(0);
+  resume();
+  assert.ok(game.acted.has(0));
+  assert.equal(game.strength, 1);
+  game.fold(1);
+  game.fold(2);
+  game.fold(3);
+  events.checkpoint(game);
+  assert.equal(events.wallet.balance, 11000);
+});
+
+test('闲趣杯破产后结束，存储写入失败不扣报名费', () => {
+  const w = walletWith();
+  const events = new C.TableEvents(w);
+  events.open('cup');
+  const g = blackjack([9, 6, 10, 14], events.session.bank, 10000);
+  events.checkpoint(g);
+  assert.equal(events.data.cup, null);
+  assert.equal(w.balance, 9000);
+  events.close();
+  window.localStorage.setItem = () => { throw Error('quota'); };
+  assert.equal(events.open('cup').ok, false);
+  assert.equal(w.balance, 9000);
+  assert.equal(w.ledger.length, 1);
+});

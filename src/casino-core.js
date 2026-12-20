@@ -109,8 +109,9 @@
   function writeJson(key, value) {
     try {
       window.localStorage.setItem(key, JSON.stringify(value));
+      return true;
     } catch (error) {
-      /* 无 localStorage 时仅保留内存状态 */
+      return false;
     }
   }
 
@@ -131,12 +132,24 @@
       this.ledger = [];
       this.listeners = [];
       this.round = null;
+      this.eventActive = false;
+      this.events = { days: [], cup: null, cupWins: 0, badges: {} };
       this.load();
     }
 
     load() {
       const saved = readJson(this.key);
       if (saved) {
+        const events = saved.events;
+        if (events) {
+          const cup = events.cup;
+          if (cup && [0, 1, 2].includes(cup.stage) && Number.isSafeInteger(cup.balance) && cup.balance >= 0) {
+            this.events.cup = cup;
+          }
+          if (Number.isSafeInteger(events.cupWins) && events.cupWins > 0) this.events.cupWins = events.cupWins;
+          if (Array.isArray(events.days)) this.events.days = [...new Set(events.days.filter(d => typeof d === 'string'))];
+          if (events.badges && typeof events.badges === 'object') this.events.badges = events.badges;
+        }
         const balance = Number(saved.balance);
         const debt = Number(saved.debt);
         const oldModel = saved.creditModelVersion !== CREDIT_MODEL_VERSION;
@@ -251,7 +264,8 @@
     }
 
     save() {
-      writeJson(this.key, {
+      return writeJson(this.key, {
+        events: this.events,
         balance: this.balance,
         debt: this.debt,
         initialCapital: this.initialCapital,
@@ -367,6 +381,7 @@
     }
 
     borrow(principal) {
+      if (this.eventActive) return { ok: false, message: '挑战和杯赛中不能借款' };
       if (this.round) return { ok: false, message: '牌局进行中，结算后才能新增借款' };
       const face = Math.floor(Number(principal));
       if (!Number.isFinite(face) || face < 1) {
@@ -486,7 +501,7 @@
     }
 
     dailyAvailable() {
-      return this.lastDaily !== todayKey();
+      return !this.eventActive && this.lastDaily !== todayKey();
     }
 
     claimDaily() {
@@ -502,7 +517,7 @@
     }
 
     rescueAvailable() {
-      return this.balance < 500 && this.lastRescue !== todayKey();
+      return !this.eventActive && this.balance < 500 && this.lastRescue !== todayKey();
     }
 
     claimRescue() {
@@ -535,8 +550,7 @@
     if (wallet.round !== game) return;
     game.net = payout - game.stake;
     if (payout) wallet.credit(payout, label);
-    const repayment = wallet.autoRepayFromWinnings(game.net);
-    game.autoRepaid = repayment.repaid || 0;
+    if (wallet.autoRepay) game.autoRepaid = wallet.autoRepayFromWinnings(game.net).repaid || 0;
     wallet.round = null;
   }
 
@@ -636,6 +650,7 @@
       this.activeHand = 0;
       this.insurance = 0;
       this.insurancePayout = 0;
+      this.net = 0;
       this.dealer = [];
       this.phase = 'idle';
       this.result = null;
@@ -1142,8 +1157,9 @@
       const bluff = style.bluff / (1 + this.strength * (pressure + opponents.length - 1));
       const base = [bluff, 0.45, 0.65, 0.9, 1, 1][hand.category];
       const adjust = strong ? 0.08 : hand.category === 1 ? -0.08 * pressure : 0;
-      if (this.currentStake * 2 <= this.maxStake && this.random() < base * style.raise + adjust * this.strength)
+      if (this.currentStake * 2 <= this.maxStake && this.random() < base * style.raise + adjust * this.strength) {
         return this.raise(index);
+      }
       const price = this.currentStake / this.pot;
       const highCard = high >= style.callHigh && hand.values[1] >= 9;
       if (hand.category >= 1 || (highCard && (!this.strength || price < 0.36 / this.strength))) return this.call(index);
@@ -2622,8 +2638,161 @@
     }
   }
 
+  // 挑战和杯赛只持有独立筹码。报名费和首通奖与进度在同一个存档里一起写入。
+  const EVENT_GAMES = { blackjack: BlackjackGame, sicbo: SicBoGame, threecard: ThreeCardGame };
+  const CUP_STAGES = Object.keys(EVENT_GAMES);
+  const CUP_FEE = 1000;
+  const CUP_PRIZE = 2000;
+  const MONTHLY_GOAL = 5;
+
+  class EventBank {
+    constructor(balance) {
+      this.balance = balance;
+      this.round = null;
+    }
+
+    canBet(amount) {
+      return Number.isSafeInteger(amount) && amount > 0 && this.balance >= amount;
+    }
+
+    bet(amount) {
+      if (!this.canBet(amount)) return false;
+      this.balance -= amount;
+      return true;
+    }
+
+    credit(amount) {
+      this.balance += amount;
+    }
+  }
+
+  class TableEvents {
+    constructor(wallet, dateKey = todayKey) {
+      this.wallet = wallet;
+      this.dateKey = dateKey;
+      this.data = wallet.events;
+      this.session = null;
+    }
+
+    status() {
+      const day = this.dateKey();
+      const month = day.slice(0, 7);
+      return {
+        day, month,
+        dailyGame: CUP_STAGES[(Number(day.slice(-2)) - 1) % CUP_STAGES.length],
+        completed: this.data.days.includes(day),
+        monthCount: this.data.days.filter(d => d.slice(0, 7) === month).length,
+        monthGoal: MONTHLY_GOAL,
+        totalDays: this.data.days.length,
+        cupWins: this.data.cupWins,
+        badges: this.data.badges,
+        cup: this.data.cup
+      };
+    }
+
+    open(mode) {
+      if (this.session || this.wallet.round || !['daily', 'cup'].includes(mode)) {
+        return { ok: false, message: '请先结束当前牌局' };
+      }
+      const isCup = mode === 'cup';
+      if (isCup && !this.data.cup) {
+        if (!this.wallet.canBet(CUP_FEE)) return { ok: false, message: '报名需要 1,000 筹码' };
+        const ledger = this.wallet.ledger.slice();
+        this.data.cup = { stage: 0, balance: 10000, round: null };
+        this.wallet.balance -= CUP_FEE;
+        this.wallet.record('entry', '闲趣杯报名', -CUP_FEE, 0);
+        if (!this.wallet.save()) {
+          this.wallet.balance += CUP_FEE;
+          this.wallet.ledger = ledger;
+          this.data.cup = null;
+          return { ok: false, message: '本机无法保存杯赛进度，未扣报名费' };
+        }
+        this.wallet.notify();
+      }
+      const { day, dailyGame } = this.status();
+      const cup = isCup ? this.data.cup : null;
+      const bank = new EventBank(cup ? cup.balance : 10000);
+      const key = cup ? CUP_STAGES[cup.stage] : dailyGame;
+      this.wallet.eventActive = true;
+      this.session = { mode, bank, key, day, stage: cup?.stage, result: null };
+      let game = null;
+      if (cup?.round) {
+        const saved = cup.round;
+        game = new EVENT_GAMES[key](bank);
+        for (const field of Object.keys(game)) {
+          if (field === 'wallet' || field === 'random' || !Object.hasOwn(saved, field)) continue;
+          game[field] = field === 'acted' ? new Set(saved[field]) : saved[field];
+        }
+        bank.round = game;
+      }
+      return { ok: true, game, key };
+    }
+
+    close() {
+      this.session = null;
+      this.wallet.eventActive = false;
+    }
+
+    checkpoint(game) {
+      const session = this.session;
+      if (!session || session.result || game.wallet !== session.bank || !(game instanceof EVENT_GAMES[session.key])) return;
+      const cup = session.mode === 'cup' ? this.data.cup : null;
+      if (cup) {
+        cup.balance = session.bank.balance;
+        // 保存牌堆、轮次和下注。对象方法、钱包引用和随机数函数不写入存档。
+        const { wallet, random, acted, ...state } = game;
+        if (acted) state.acted = Array.from(acted);
+        cup.round = game.phase === 'over' ? null : state;
+      }
+      if (game.phase !== 'over') {
+        if (cup) session.saveFailed = !this.wallet.save();
+        return;
+      }
+
+      const won = game.net > 0;
+      const day = this.dateKey();
+      const badges = this.data.badges;
+      let next = true;
+      let message;
+      if (!cup) {
+        if (session.day !== day) {
+          message = '日期已更新，请参加今天的挑战';
+        } else if (won) {
+          if (!this.data.days.includes(day)) this.data.days.push(day);
+          badges.daily ||= day;
+          const { month, monthCount } = this.status();
+          if (monthCount >= MONTHLY_GOAL) badges[month] ||= day;
+          message = '今日挑战已完成 · 仅记录成绩与徽章';
+          next = false;
+        } else message = '本局未净胜，可免费再试';
+      } else {
+        if (won) cup.stage += 1;
+        if (cup.stage === CUP_STAGES.length) {
+          this.data.cup = null;
+          this.data.cupWins += 1;
+          badges.cup ||= day;
+          next = false;
+          if (this.data.cupWins === 1) {
+            this.wallet.balance += CUP_PRIZE;
+            this.wallet.record('prize', '闲趣杯首次通关', CUP_PRIZE, 0);
+            message = '首次通关 · 获得冠军徽章和 2,000 筹码';
+          } else message = '再次通关 · 已更新夺冠记录';
+        } else if (cup.balance < TABLE_TIERS.normal.minBet) {
+          this.data.cup = null;
+          next = false;
+          message = '杯赛筹码不足 50，本次比赛结束';
+        } else message = won ? `闯关成功 · 进入第 ${cup.stage + 1} 关` : '本局未净胜 · 可继续挑战本关';
+      }
+      session.result = { won, next, message };
+      session.saveFailed = !this.wallet.save();
+      this.wallet.notify();
+    }
+  }
+
   return {
     ChipWallet,
+    TableEvents,
+    CUP_STAGES,
     CREDIT_LEVELS,
     TABLE_LIMITS,
     TABLE_TIERS,

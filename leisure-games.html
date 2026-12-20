@@ -8072,6 +8072,94 @@ html.desktop-app .app-shell {
   border-radius: 8px;
 }
 
+/* 每日挑战与闲趣杯 */
+.event-card {
+  --tone-grad: linear-gradient(145deg, #36a59a, #136451);
+  --tone-soft: rgba(35, 153, 125, .09);
+}
+.event-board {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border-radius: 24px;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
+}
+.event-board h4 { margin: 2px 0; font-size: 17px; }
+.event-board p { margin: 4px 0 0; font-size: 12px; line-height: 1.65; color: var(--text-2); }
+.event-daily, .event-month, .event-awards, .event-cup-heading, .event-cup-entry {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.event-board .primary-button { flex-shrink: 0; font-size: 12px; min-height: 34px; padding: 0 16px; }
+.event-month {
+  border-top: 1px solid var(--separator);
+  padding-top: 12px;
+  font-size: 12px;
+}
+.event-month progress { flex: 1; height: 9px; accent-color: var(--blue); min-width: 40px; }
+.event-month span, .event-awards span { font-size: 11px; color: var(--text-2); }
+.event-cup {
+  padding: 16px 20px;
+  background: radial-gradient(ellipse at 100% 0%, #286655, transparent 75%), #10382e;
+  color: #fff8e9;
+  border-radius: 17px;
+}
+.event-cup-heading span, .event-cup-entry span { color: #f8dc9f; font-size: 12px; }
+.event-cup p { color: #c6dfd6; }
+.event-cup ol {
+  display: flex;
+  gap: 10px;
+  padding: 0;
+  margin: 14px 0 10px;
+  list-style: none;
+}
+.event-cup li {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.event-cup li:not(:last-child)::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(242, 222, 181, .3);
+}
+.event-cup li b, .event-medals b {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(247, 215, 145, .52);
+  color: #f8dc9f;
+}
+.event-cup .is-done b { color: #baf5cc; border-color: #83dca1; }
+.event-cup-entry { margin-top: 14px; }
+.event-cup-entry .primary-button, .event-cup .is-current b, .event-medals .earned b {
+  background: linear-gradient(#ffefc4, #edc77c);
+  color: #583a0f;
+  box-shadow: inset 0 1px 0 #fff6de, 0 3px 9px #0a110f2e;
+}
+.event-medals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.event-medals > div { display: flex; align-items: center; gap: 10px; }
+.event-medals b { width: 36px; height: 36px; background: var(--card-soft); color: var(--text-3); border-color: var(--separator); }
+.event-medals strong, .event-medals small { display: block; font-size: 12px; }
+.event-medals small { margin-top: 3px; color: var(--text-2); font-size: 10px; }
+.event-result { border-radius: 12px; padding: 10px 14px; background: var(--blue-soft); color: var(--blue); font-size: 13px; }
+@media (max-width: 1024px) {
+  .event-board { padding: 14px; gap: 10px; }
+  .event-cup { padding: 12px 14px; }
+  .event-cup ol { margin: 8px 0; }
+  .event-medals > div { gap: 6px; }
+}
+
   </style>
   <style>
 /* 玩家称号与挑战进度 */
@@ -12010,8 +12098,9 @@ html.desktop-app .app-shell {
   function writeJson(key, value) {
     try {
       window.localStorage.setItem(key, JSON.stringify(value));
+      return true;
     } catch (error) {
-      /* 无 localStorage 时仅保留内存状态 */
+      return false;
     }
   }
 
@@ -12032,12 +12121,24 @@ html.desktop-app .app-shell {
       this.ledger = [];
       this.listeners = [];
       this.round = null;
+      this.eventActive = false;
+      this.events = { days: [], cup: null, cupWins: 0, badges: {} };
       this.load();
     }
 
     load() {
       const saved = readJson(this.key);
       if (saved) {
+        const events = saved.events;
+        if (events) {
+          const cup = events.cup;
+          if (cup && [0, 1, 2].includes(cup.stage) && Number.isSafeInteger(cup.balance) && cup.balance >= 0) {
+            this.events.cup = cup;
+          }
+          if (Number.isSafeInteger(events.cupWins) && events.cupWins > 0) this.events.cupWins = events.cupWins;
+          if (Array.isArray(events.days)) this.events.days = [...new Set(events.days.filter(d => typeof d === 'string'))];
+          if (events.badges && typeof events.badges === 'object') this.events.badges = events.badges;
+        }
         const balance = Number(saved.balance);
         const debt = Number(saved.debt);
         const oldModel = saved.creditModelVersion !== CREDIT_MODEL_VERSION;
@@ -12152,7 +12253,8 @@ html.desktop-app .app-shell {
     }
 
     save() {
-      writeJson(this.key, {
+      return writeJson(this.key, {
+        events: this.events,
         balance: this.balance,
         debt: this.debt,
         initialCapital: this.initialCapital,
@@ -12268,6 +12370,7 @@ html.desktop-app .app-shell {
     }
 
     borrow(principal) {
+      if (this.eventActive) return { ok: false, message: '挑战和杯赛中不能借款' };
       if (this.round) return { ok: false, message: '牌局进行中，结算后才能新增借款' };
       const face = Math.floor(Number(principal));
       if (!Number.isFinite(face) || face < 1) {
@@ -12387,7 +12490,7 @@ html.desktop-app .app-shell {
     }
 
     dailyAvailable() {
-      return this.lastDaily !== todayKey();
+      return !this.eventActive && this.lastDaily !== todayKey();
     }
 
     claimDaily() {
@@ -12403,7 +12506,7 @@ html.desktop-app .app-shell {
     }
 
     rescueAvailable() {
-      return this.balance < 500 && this.lastRescue !== todayKey();
+      return !this.eventActive && this.balance < 500 && this.lastRescue !== todayKey();
     }
 
     claimRescue() {
@@ -12436,8 +12539,7 @@ html.desktop-app .app-shell {
     if (wallet.round !== game) return;
     game.net = payout - game.stake;
     if (payout) wallet.credit(payout, label);
-    const repayment = wallet.autoRepayFromWinnings(game.net);
-    game.autoRepaid = repayment.repaid || 0;
+    if (wallet.autoRepay) game.autoRepaid = wallet.autoRepayFromWinnings(game.net).repaid || 0;
     wallet.round = null;
   }
 
@@ -12537,6 +12639,7 @@ html.desktop-app .app-shell {
       this.activeHand = 0;
       this.insurance = 0;
       this.insurancePayout = 0;
+      this.net = 0;
       this.dealer = [];
       this.phase = 'idle';
       this.result = null;
@@ -13043,8 +13146,9 @@ html.desktop-app .app-shell {
       const bluff = style.bluff / (1 + this.strength * (pressure + opponents.length - 1));
       const base = [bluff, 0.45, 0.65, 0.9, 1, 1][hand.category];
       const adjust = strong ? 0.08 : hand.category === 1 ? -0.08 * pressure : 0;
-      if (this.currentStake * 2 <= this.maxStake && this.random() < base * style.raise + adjust * this.strength)
+      if (this.currentStake * 2 <= this.maxStake && this.random() < base * style.raise + adjust * this.strength) {
         return this.raise(index);
+      }
       const price = this.currentStake / this.pot;
       const highCard = high >= style.callHigh && hand.values[1] >= 9;
       if (hand.category >= 1 || (highCard && (!this.strength || price < 0.36 / this.strength))) return this.call(index);
@@ -14523,8 +14627,161 @@ html.desktop-app .app-shell {
     }
   }
 
+  // 挑战和杯赛只持有独立筹码。报名费和首通奖与进度在同一个存档里一起写入。
+  const EVENT_GAMES = { blackjack: BlackjackGame, sicbo: SicBoGame, threecard: ThreeCardGame };
+  const CUP_STAGES = Object.keys(EVENT_GAMES);
+  const CUP_FEE = 1000;
+  const CUP_PRIZE = 2000;
+  const MONTHLY_GOAL = 5;
+
+  class EventBank {
+    constructor(balance) {
+      this.balance = balance;
+      this.round = null;
+    }
+
+    canBet(amount) {
+      return Number.isSafeInteger(amount) && amount > 0 && this.balance >= amount;
+    }
+
+    bet(amount) {
+      if (!this.canBet(amount)) return false;
+      this.balance -= amount;
+      return true;
+    }
+
+    credit(amount) {
+      this.balance += amount;
+    }
+  }
+
+  class TableEvents {
+    constructor(wallet, dateKey = todayKey) {
+      this.wallet = wallet;
+      this.dateKey = dateKey;
+      this.data = wallet.events;
+      this.session = null;
+    }
+
+    status() {
+      const day = this.dateKey();
+      const month = day.slice(0, 7);
+      return {
+        day, month,
+        dailyGame: CUP_STAGES[(Number(day.slice(-2)) - 1) % CUP_STAGES.length],
+        completed: this.data.days.includes(day),
+        monthCount: this.data.days.filter(d => d.slice(0, 7) === month).length,
+        monthGoal: MONTHLY_GOAL,
+        totalDays: this.data.days.length,
+        cupWins: this.data.cupWins,
+        badges: this.data.badges,
+        cup: this.data.cup
+      };
+    }
+
+    open(mode) {
+      if (this.session || this.wallet.round || !['daily', 'cup'].includes(mode)) {
+        return { ok: false, message: '请先结束当前牌局' };
+      }
+      const isCup = mode === 'cup';
+      if (isCup && !this.data.cup) {
+        if (!this.wallet.canBet(CUP_FEE)) return { ok: false, message: '报名需要 1,000 筹码' };
+        const ledger = this.wallet.ledger.slice();
+        this.data.cup = { stage: 0, balance: 10000, round: null };
+        this.wallet.balance -= CUP_FEE;
+        this.wallet.record('entry', '闲趣杯报名', -CUP_FEE, 0);
+        if (!this.wallet.save()) {
+          this.wallet.balance += CUP_FEE;
+          this.wallet.ledger = ledger;
+          this.data.cup = null;
+          return { ok: false, message: '本机无法保存杯赛进度，未扣报名费' };
+        }
+        this.wallet.notify();
+      }
+      const { day, dailyGame } = this.status();
+      const cup = isCup ? this.data.cup : null;
+      const bank = new EventBank(cup ? cup.balance : 10000);
+      const key = cup ? CUP_STAGES[cup.stage] : dailyGame;
+      this.wallet.eventActive = true;
+      this.session = { mode, bank, key, day, stage: cup?.stage, result: null };
+      let game = null;
+      if (cup?.round) {
+        const saved = cup.round;
+        game = new EVENT_GAMES[key](bank);
+        for (const field of Object.keys(game)) {
+          if (field === 'wallet' || field === 'random' || !Object.hasOwn(saved, field)) continue;
+          game[field] = field === 'acted' ? new Set(saved[field]) : saved[field];
+        }
+        bank.round = game;
+      }
+      return { ok: true, game, key };
+    }
+
+    close() {
+      this.session = null;
+      this.wallet.eventActive = false;
+    }
+
+    checkpoint(game) {
+      const session = this.session;
+      if (!session || session.result || game.wallet !== session.bank || !(game instanceof EVENT_GAMES[session.key])) return;
+      const cup = session.mode === 'cup' ? this.data.cup : null;
+      if (cup) {
+        cup.balance = session.bank.balance;
+        // 保存牌堆、轮次和下注。对象方法、钱包引用和随机数函数不写入存档。
+        const { wallet, random, acted, ...state } = game;
+        if (acted) state.acted = Array.from(acted);
+        cup.round = game.phase === 'over' ? null : state;
+      }
+      if (game.phase !== 'over') {
+        if (cup) session.saveFailed = !this.wallet.save();
+        return;
+      }
+
+      const won = game.net > 0;
+      const day = this.dateKey();
+      const badges = this.data.badges;
+      let next = true;
+      let message;
+      if (!cup) {
+        if (session.day !== day) {
+          message = '日期已更新，请参加今天的挑战';
+        } else if (won) {
+          if (!this.data.days.includes(day)) this.data.days.push(day);
+          badges.daily ||= day;
+          const { month, monthCount } = this.status();
+          if (monthCount >= MONTHLY_GOAL) badges[month] ||= day;
+          message = '今日挑战已完成 · 仅记录成绩与徽章';
+          next = false;
+        } else message = '本局未净胜，可免费再试';
+      } else {
+        if (won) cup.stage += 1;
+        if (cup.stage === CUP_STAGES.length) {
+          this.data.cup = null;
+          this.data.cupWins += 1;
+          badges.cup ||= day;
+          next = false;
+          if (this.data.cupWins === 1) {
+            this.wallet.balance += CUP_PRIZE;
+            this.wallet.record('prize', '闲趣杯首次通关', CUP_PRIZE, 0);
+            message = '首次通关 · 获得冠军徽章和 2,000 筹码';
+          } else message = '再次通关 · 已更新夺冠记录';
+        } else if (cup.balance < TABLE_TIERS.normal.minBet) {
+          this.data.cup = null;
+          next = false;
+          message = '杯赛筹码不足 50，本次比赛结束';
+        } else message = won ? `闯关成功 · 进入第 ${cup.stage + 1} 关` : '本局未净胜 · 可继续挑战本关';
+      }
+      session.result = { won, next, message };
+      session.saveFailed = !this.wallet.save();
+      this.wallet.notify();
+    }
+  }
+
   return {
     ChipWallet,
+    TableEvents,
+    CUP_STAGES,
     CREDIT_LEVELS,
     TABLE_LIMITS,
     TABLE_TIERS,
@@ -14567,6 +14824,9 @@ html.desktop-app .app-shell {
 
   let host = {};
   let wallet = null;
+  let events = null;
+  let eventMenu = false;
+  let previousTier = 'normal';
   let root = null;
   let activeGame = null;
   let currentBet = 500;
@@ -14657,11 +14917,13 @@ html.desktop-app .app-shell {
   }
 
   function chips() {
-    return wallet ? wallet.balance : 0;
+    return events?.session?.bank.balance ?? wallet?.balance ?? 0;
   }
 
-  function onRoundFinished(game) {
-    if (game.phase !== 'over' || trackedGame !== game) return;
+  function syncRound(game) {
+    if (trackedGame !== game) return;
+    if (events.session) events.checkpoint(game);
+    if (game.phase !== 'over') return;
     trackedGame = null;
     if (game.autoRepaid) toast(`自动还款 ${money(game.autoRepaid)} · 净盈利的 10%`);
     if (chipModal && !chipModal.hidden) renderChipModal(chipModal.dataset.tab);
@@ -14696,7 +14958,7 @@ html.desktop-app .app-shell {
     if (rescue) {
       rescue.hidden = !wallet.rescueAvailable();
     }
-    if (typeof host.onChips === 'function') host.onChips(chips());
+    if (typeof host.onChips === 'function') host.onChips(wallet.balance);
   }
 
   function ensureChipModal() {
@@ -14711,6 +14973,7 @@ html.desktop-app .app-shell {
   }
 
   function openChipModal(tab) {
+    if (events.session) return;
     ensureChipModal();
     chipModal.dataset.tab = tab || 'loan';
     chipModal.hidden = false;
@@ -14724,6 +14987,7 @@ html.desktop-app .app-shell {
 
   function refreshScreen() {
     if (activeGame) renderGame();
+    else if (eventMenu) renderEvents();
     else renderLobby();
   }
 
@@ -15199,16 +15463,17 @@ html.desktop-app .app-shell {
         ${extraHtml || ''}
       </div>
       <div class="casino-start-actions">
-        ${tierTabsHtml()}
+        ${events.session ? '' : tierTabsHtml()}
         <div class="table-tier-note">${lockedHint || `${tier.name} · ${money(minBet)}–${money(maxBet)} 筹码`}</div>
         <div class="bet-label">本局底注 <b>${currentBet}</b> 筹码 · 余额 <span data-chip-balance>${money(chips())}</span></div>
         ${betButtons(gameKey)}
         <button class="primary-button casino-start-button" type="button" data-action="${gameKey}-start" ${
           canStart ? '' : 'disabled'
         }>开始牌局</button>
-        <button class="secondary-button casino-start-loan" type="button" data-action="loan">借贷</button>
+        ${events.session ? '' : '<button class="secondary-button casino-start-loan" type="button" data-action="loan">借贷</button>'}
         <p class="casino-start-hint">${
-          chips() < minBet
+          events.session ? '使用独立筹码，净赢一局即可过关。'
+            : chips() < minBet
             ? `最少需要 ${money(minBet)} 筹码，当前 ${money(chips())}。可以先回牌桌领取补给。`
             : chips() < currentBet || currentBet < minBet || currentBet > maxBet
               ? `本桌底注范围 ${money(minBet)}–${money(maxBet)}。`
@@ -15218,16 +15483,35 @@ html.desktop-app .app-shell {
     </section>`;
   }
 
+  function accountButton() {
+    return events.session ? '' : '<button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>';
+  }
+
+  function roundButtons(action) {
+    const session = events.session;
+    if (!session) return `<button class="primary-button" type="button" data-action="${action}">再来一局</button>
+      <button class="secondary-button" type="button" data-action="back">回牌桌</button>`;
+    const result = session.result;
+    const label = session.mode === 'daily' ? '免费再试' : result?.won ? '下一关' : '再战本关';
+    return `${result?.next ? `<button class="primary-button" type="button" data-action="event-next">${label}</button>` : ''}
+      <button class="secondary-button" type="button" data-action="back">返回挑战</button>`;
+  }
+
   function shell(title, kicker, body) {
+    const session = events.session;
+    const cup = session?.mode === 'cup';
+    const mode = cup ? `闲趣杯 · 第 ${session.stage + 1} / 3 关` : '每日挑战';
     return `<div class="casino-game-view">
       <div class="casino-game-bar">
-        <button class="casino-back" type="button" data-action="back">← 返回牌桌</button>
+        <button class="casino-back" type="button" data-action="back">← ${session ? '返回挑战' : '返回牌桌'}</button>
         <div class="casino-game-title">
-          <span class="casino-kicker">${kicker}</span>
+          <span class="casino-kicker">${session ? mode : kicker}</span>
           <h3>${title}</h3>
         </div>
-        <div class="casino-mini-wallet">筹码 <b data-chip-balance>${money(chips())}</b></div>
+        <div class="casino-mini-wallet">${session ? (cup ? '杯赛' : '练习') : ''}筹码 <b data-chip-balance>${money(chips())}</b></div>
       </div>
+      ${session?.result ? `<div class="event-result" role="status">${session.result.message}</div>` : ''}
+      ${session?.saveFailed ? '<div class="event-result" role="alert">未能保存进度，请检查本机存储空间。</div>' : ''}
       ${body}
     </div>`;
   }
@@ -15288,10 +15572,78 @@ html.desktop-app .app-shell {
         <div><span class="casino-kicker">CHOOSE A TABLE</span><h3>选一张桌子</h3></div>
         <span class="casino-fair-note">单机 · 不涉及现金</span>
       </div>
-      <div class="casino-grid">${cards}</div>
+      <div class="casino-grid">${cards}
+        <button class="casino-card tone-gold event-card" type="button" data-action="events">
+          <span class="casino-card-icon" aria-hidden="true">杯</span>
+          <span class="casino-card-body"><span class="casino-kicker">CHALLENGES</span>
+            <strong>挑战与闲趣杯</strong>
+            <small>${events.data.cup ? `继续第 ${events.data.cup.stage + 1} 关` : '每日挑战 · 月度目标 · 徽章'}</small>
+          </span>
+          <span class="casino-card-arrow">↗</span>
+        </button>
+      </div>
       <p class="casino-footnote">筹码仅本机娱乐。每日 2,000 · 救济 1,000。</p>
     </div>`;
     updateChips();
+  }
+
+  function renderEvents() {
+    eventMenu = true;
+    const s = events.status();
+    const { cup, badges } = s;
+    const name = GAME_META[s.dailyGame].title;
+    const progress = Math.min(s.monthCount, s.monthGoal);
+    const stages = Core.CUP_STAGES.map((key, i) => {
+      const done = cup && i < cup.stage;
+      return `<li class="${done ? 'is-done' : i === cup?.stage ? 'is-current' : ''}">
+        <b>${done ? '✓' : i + 1}</b>${GAME_META[key].title}</li>`;
+    }).join('');
+    const awards = [
+      ['daily', '初露锋芒', '首胜每日挑战', '日'],
+      ['cup', '闲趣杯冠军', '首次连过三关', '冠'],
+      [s.month, '月度达人', '本月完成 5 天挑战', '月']
+    ];
+    const pastMonths = Object.keys(badges).filter(k => /^\d{4}-\d{2}$/.test(k) && k !== s.month).sort().reverse();
+    root.innerHTML = shell('挑战与闲趣杯', 'CHALLENGES', `<section class="event-board">
+      <div class="event-daily">
+        <div><span class="casino-kicker">${s.day}</span>
+          <h4>每日挑战 · ${name}</h4>
+          <p>用 10,000 练习筹码净赢一局。免费重试，只记成绩和徽章。</p>
+        </div>
+        <button class="primary-button" type="button" data-action="event-daily">${s.completed ? '已完成 · 再练一次' : '免费挑战'}</button>
+      </div>
+      <div class="event-month">
+        <strong>月度挑战</strong>
+        <span>${s.month} · 累计完成 ${s.monthCount} 天</span>
+        <progress value="${progress}" max="${s.monthGoal}" aria-label="本月完成天数"></progress>
+        <b>${progress} / ${s.monthGoal}</b>
+      </div>
+      <div class="event-cup">
+        <div class="event-cup-heading"><h4>闲趣杯</h4><span>已夺冠 ${s.cupWins} 次</span></div>
+        <ol>${stages}</ol>
+        <p>每关净赢一局晋级。带 10,000 独立筹码入场，低于 50 淘汰。可随时续玩，不能借款、领补给或转出筹码。</p>
+        <div class="event-cup-entry">
+          <span>${cup ? `剩余 ${money(cup.balance)} 杯赛筹码` : s.cupWins ? '首通奖已领取，重玩只记成绩' : '首次通关奖励 2,000 筹码和冠军徽章'}</span>
+          <button class="primary-button" type="button" data-action="event-cup" ${!cup && !wallet.canBet(1000) ? 'disabled' : ''}>
+            ${cup ? `继续第 ${cup.stage + 1} 关` : wallet.canBet(1000) ? '报名 · 1,000 筹码' : '报名需要 1,000 筹码'}
+          </button>
+        </div>
+      </div>
+      <div class="event-awards"><h4>我的徽章</h4><span>累计挑战成功 ${s.totalDays} 天 · 徽章独立于称号</span></div>
+      <div class="event-medals">${awards.map(([id, title, hint, icon]) =>
+        `<div class="${badges[id] ? 'earned' : ''}"><b>${icon}</b><span><strong>${title}</strong>
+          <small>${badges[id] ? escapeHtml(badges[id]) + ' 获得' : hint}</small></span></div>`).join('')}</div>
+      ${pastMonths.length ? `<p>往期月度达人 · ${pastMonths.join('、')}</p>` : ''}
+    </section>`);
+    updateChips();
+  }
+
+  function openEvent(mode) {
+    const result = events.open(mode);
+    if (!result.ok) return toast(result.message);
+    previousTier = currentTier;
+    currentTier = 'normal';
+    openGame(result.key, result.game);
   }
 
   function renderGame() {
@@ -15303,7 +15655,7 @@ html.desktop-app .app-shell {
     else if (activeGame === 'mahjong') renderMahjong();
   }
 
-  function openGame(key) {
+  function openGame(key, restored) {
     if (!GAME_META[key]) return;
     clearTimer();
     activeGame = key;
@@ -15318,7 +15670,15 @@ html.desktop-app .app-shell {
     mj = null;
     sicbo = null;
     sicboRolling = false;
+    if (restored) {
+      if (key === 'blackjack') bj = restored;
+      if (key === 'threecard') tc = restored;
+      if (key === 'sicbo') sicbo = restored;
+      trackedGame = restored;
+      currentBet = restored.bet;
+    }
     renderGame();
+    if (tc) scheduleTcAi();
     root.querySelector('[data-action="back"]')?.focus({ preventScroll: true });
   }
 
@@ -15334,7 +15694,14 @@ html.desktop-app .app-shell {
     sicbo = null;
     sicboRolling = false;
     ddzSelected = new Set();
-    renderLobby();
+    if (events.session) {
+      events.close();
+      currentTier = previousTier;
+      renderEvents();
+    } else {
+      eventMenu = false;
+      renderLobby();
+    }
     if (lastFocus && typeof lastFocus.focus === 'function') {
       lastFocus.focus({ preventScroll: true });
     }
@@ -15351,7 +15718,7 @@ html.desktop-app .app-shell {
       return;
     }
     const state = bj.state();
-    onRoundFinished(bj);
+    syncRound(bj);
     const dealerCards = state.dealer.map((card) => cardHtml(card, !card));
     const over = state.phase === 'over';
     const insurance = state.phase === 'insurance';
@@ -15396,11 +15763,10 @@ html.desktop-app .app-shell {
                    state.canDouble ? '' : 'disabled'
                  }>加倍</button>
                  <button class="secondary-button" type="button" data-action="bj-split" ${state.canSplit ? '' : 'disabled'}>分牌</button>`
-              : `<button class="primary-button" type="button" data-action="bj-again">再来一局</button>
-                 <button class="secondary-button" type="button" data-action="back">回牌桌</button>`
+              : roundButtons('bj-again')
           }
           <span class="casino-bet-note">总投入 ${money(state.stake)} · 余额 <b data-chip-balance>${money(chips())}</b></span>
-          <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
+          ${accountButton()}
         </div>
       </section>`
     );
@@ -15408,7 +15774,7 @@ html.desktop-app .app-shell {
   }
 
   function startBlackjack() {
-    bj = new Core.BlackjackGame(wallet, {
+    bj = new Core.BlackjackGame(events.session?.bank || wallet, {
       bet: currentBet,
       maxBet: tableLimit('blackjack').maxBet
     });
@@ -15435,7 +15801,7 @@ html.desktop-app .app-shell {
       return;
     }
     const state = tc.state();
-    onRoundFinished(tc);
+    syncRound(tc);
     const showdown = state.phase === 'over';
     const player = state.players[0];
     const humanReveal = !player.folded && (showdown || state.humanSeen);
@@ -15502,8 +15868,7 @@ html.desktop-app .app-shell {
                  ${compareButton}
                  <button class="secondary-button" type="button" data-action="tc-fold">弃牌</button>`
               : state.phase === 'over'
-              ? `<button class="primary-button" type="button" data-action="tc-again">再来一局</button>
-                 <button class="secondary-button" type="button" data-action="back">回牌桌</button>`
+              ? roundButtons('tc-again')
               : `<span class="casino-thinking">${escapeHtml(
                   state.players[state.current] ? state.players[state.current].name : '其他玩家'
                 )}思考中…</span>`
@@ -15511,7 +15876,7 @@ html.desktop-app .app-shell {
           <span class="casino-bet-note">已投入 ${state.humanPaid} · 余额 <b data-chip-balance>${money(
             chips()
           )}</b></span>
-          <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
+          ${accountButton()}
         </div>
       </section>`
     );
@@ -15532,9 +15897,9 @@ html.desktop-app .app-shell {
   }
 
   function startThreeCard() {
-    tc = new Core.ThreeCardGame(wallet, {
+    tc = new Core.ThreeCardGame(events.session?.bank || wallet, {
       bet: currentBet,
-      tier: currentTier,
+      tier: events.session?.mode === 'cup' ? 'high' : currentTier,
       maxStake: tableLimit('threecard').maxStake
     });
     const result = tc.start();
@@ -15582,7 +15947,7 @@ html.desktop-app .app-shell {
       return;
     }
     const state = sicbo.state();
-    onRoundFinished(sicbo);
+    syncRound(sicbo);
     const rolling = sicboRolling;
     const phase = state.phase;
     const canBet = phase === 'betting' && !rolling;
@@ -15621,8 +15986,7 @@ html.desktop-app .app-shell {
           <strong>${state.stake ? '本局已下注 ' + money(state.stake) : '大小 1 赔 1 · 任意豹子 1 赔 24'}</strong>
         </div>`;
     const actions = phase === 'over'
-      ? `<button class="primary-button" type="button" data-action="sicbo-again">再来一局</button>
-         <button class="secondary-button" type="button" data-action="back">回牌桌</button>`
+      ? roundButtons('sicbo-again')
       : `<button class="primary-button" type="button" data-action="sicbo-roll" ${
           canBet && state.stake > 0 ? '' : 'disabled'
         }>摇骰子</button>
@@ -15658,7 +16022,7 @@ html.desktop-app .app-shell {
         </div>
         <div class="casino-actionbar">
           ${actions}
-          <button class="secondary-button casino-loan-button" type="button" data-action="loan">借贷</button>
+          ${accountButton()}
           <span class="casino-bet-note">本局下注 ${money(state.stake)} · 每注 ${money(state.bet)} · 余额 <b data-chip-balance>${money(
             chips()
           )}</b></span>
@@ -15669,7 +16033,7 @@ html.desktop-app .app-shell {
   }
 
   function startSicBo() {
-    sicbo = new Core.SicBoGame(wallet, {
+    sicbo = new Core.SicBoGame(events.session?.bank || wallet, {
       bet: currentBet,
       limits: tableLimit('sicbo')
     });
@@ -15720,7 +16084,7 @@ html.desktop-app .app-shell {
       return;
     }
     const state = ddz.state();
-    onRoundFinished(ddz);
+    syncRound(ddz);
     if (state.phase === 'bidding') {
       const hand = state.hands[0].map((card) => ddzCard(card, false, false)).join('');
       const isTurn = state.bidder === 0;
@@ -15907,7 +16271,7 @@ html.desktop-app .app-shell {
       return;
     }
     const state = mj.state();
-    onRoundFinished(mj);
+    syncRound(mj);
     const playerTiles = state.hands[0].map((tile) => tileHtml(tile)).join('');
     const river = state.discards
       .slice(-28)
@@ -16038,6 +16402,14 @@ html.desktop-app .app-shell {
     const actionElement = event.target.closest('[data-action]');
     if (actionElement && root.contains(actionElement)) {
       const action = actionElement.getAttribute('data-action');
+      if (action === 'events') return renderEvents();
+      if (action === 'event-daily') return openEvent('daily');
+      if (action === 'event-cup') return openEvent('cup');
+      if (action === 'event-next' && events.session?.result?.next) {
+        const mode = events.session.mode;
+        backToLobby();
+        return openEvent(mode);
+      }
       if (action === 'bet-allin') {
         if (chips() <= 0) {
           toast('没有可用筹码，无法梭哈');
@@ -16056,7 +16428,7 @@ html.desktop-app .app-shell {
             toast('骰子还在摇，稍等一下');
             return;
           }
-          if (sicbo.state().phase === 'betting' && sicbo.state().stake > 0) {
+          if (!events.session && sicbo.state().phase === 'betting' && sicbo.state().stake > 0) {
             sicbo.clearBets();
           }
         }
@@ -16323,6 +16695,7 @@ html.desktop-app .app-shell {
   function init(options) {
     host = options || {};
     wallet = new Core.ChipWallet();
+    events = new Core.TableEvents(wallet);
     root = document.getElementById('casinoRoot');
     if (!root) return;
     root.addEventListener('click', handleClick);
@@ -16337,8 +16710,7 @@ html.desktop-app .app-shell {
     init,
     enter() {
       if (!root) return;
-      if (activeGame) renderGame();
-      else renderLobby();
+      refreshScreen();
       updateChips();
       if (activeGame === 'threecard') scheduleTcAi();
       if (activeGame === 'doudizhu') scheduleDdzAi();
@@ -16348,7 +16720,7 @@ html.desktop-app .app-shell {
       if (!sicboRolling) clearTimer();
     },
     getBalance() {
-      return chips();
+      return wallet?.balance || 0;
     },
     reset() {
       backToLobby();
@@ -21344,6 +21716,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       {
         title: '筹码',
         text: '初始 10,000 筹码。每天可以在牌桌领取 2,000；余额低于 500 时还能领取一次 1,000 救济。筹码只在本机娱乐，不涉及现金、充值或提现。'
+      },
+      {
+        title: '挑战与闲趣杯',
+        text: '每日挑战免费，21 点、骰宝、炸金花按日轮换，净赢一局记一天。本月累计完成 5 天获得月度徽章，挑战不奖励筹码，不改变称号。\n\n每次报名闲趣杯用 1,000 筹码，带 10,000 独立筹码依次过三关，每关净赢一局晋级。低于 50 筹码淘汰，离桌可续赛。杯赛中不能借款、领补给或转出筹码。首次夺冠得 2,000 筹码和冠军徽章，重玩不重复发奖。'
       },
       {
         title: '信用与桌型',
