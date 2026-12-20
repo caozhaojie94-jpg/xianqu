@@ -40,16 +40,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-@media (prefers-color-scheme: dark) {
-  .chip-pill {
+:where(html[data-scheme=dark]) .chip-pill {
     border-color: rgba(255, 255, 255, 0.1);
     background: linear-gradient(135deg, rgba(83, 65, 35, 0.88), rgba(51, 43, 29, 0.9));
     color: #f1ce88;
   }
-  .chip-pill b {
+:where(html[data-scheme=dark]) .chip-pill b {
     color: #ffe9b2;
   }
-}
 
 .nav-icon-casino {
   color: #9a6a1f;

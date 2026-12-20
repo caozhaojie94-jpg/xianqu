@@ -61,7 +61,7 @@
       kicker: 'ZHA JIN HUA · 三张牌',
       icon: '炸',
       tone: 'gold',
-      desc: '四人局，迎战稳守、激进和诈唬型对手。',
+      desc: '四人局，闷跟或看牌比大小。',
       note: '特殊235只吃豹子。'
     },
     sicbo: {
@@ -154,6 +154,9 @@
     chipModal.hidden = true;
     chipModal.addEventListener('click', handleChipModalClick);
     chipModal.addEventListener('input', handleChipModalInput);
+    chipModal.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closeChipModal();
+    });
     document.body.appendChild(chipModal);
     return chipModal;
   }
@@ -162,13 +165,17 @@
     if (events.session) return;
     ensureChipModal();
     chipModal.dataset.tab = tab || 'loan';
+    chipModal.dataset.trigger = tab || 'loan';
     chipModal.hidden = false;
+    document.querySelector('.app-shell').inert = true;
     renderChipModal(chipModal.dataset.tab);
   }
 
   function closeChipModal() {
     if (chipModal) chipModal.hidden = true;
+    document.querySelector('.app-shell').inert = false;
     refreshScreen();
+    root.querySelector(`[data-action="${chipModal.dataset.trigger}"]`)?.focus({ preventScroll: true });
   }
 
   function refreshScreen() {
@@ -266,6 +273,7 @@
 
   function renderChipModal(tab) {
     if (!chipModal) return;
+    const focused = document.activeElement;
     const debt = wallet.debt || 0;
     const net = wallet.netWorth();
     const profit = wallet.profit();
@@ -416,6 +424,9 @@
       ${body}
       <p class="chip-modal-foot">仅本机虚拟数据。</p>
     </section>`;
+    const previous = focused.dataset.chipAction;
+    const focusTarget = previous ? chipModal.querySelector(`[data-chip-action="${previous}"]:enabled`) : null;
+    (focusTarget || chipModal.querySelector(`[data-chip-tab="${activeTab}"]`)).focus({ preventScroll: true });
   }
 
   function cardHtml(card, hidden, extraClass) {
@@ -612,6 +623,7 @@
     const allInValue = Math.min(chips(), maxBet);
     return `<div class="bet-options" role="group" aria-label="底注">
       ${chipValues
+        .filter(value => value <= maxBet && value >= tier.minBet)
         .map(
           (value) =>
             `<button class="bet-chip ${
@@ -638,32 +650,31 @@
     const maxBet = limit.maxBet || 20000;
     const minBet = tier.minBet || 50;
     const canStart = chips() >= currentBet && currentBet >= minBet && currentBet <= maxBet;
-    const lockedHint =
-      currentTier === 'normal' ? '' : tierUnlocked(currentTier) ? '' : `${tier.name}需要 ${tierRequirement(currentTier)}`;
     return `<section class="casino-start">
       <div class="casino-start-icon tone-${meta.tone}">${meta.icon}</div>
       <div class="casino-start-copy">
-        <span class="casino-kicker">${meta.kicker}</span>
-        <h3>${meta.title}</h3>
+        <h3>选择底注</h3>
         <p>${meta.desc}</p>
+        <p class="casino-start-note">${meta.note}</p>
         ${extraHtml || ''}
       </div>
       <div class="casino-start-actions">
         ${events.session ? '' : tierTabsHtml()}
-        <div class="table-tier-note">${lockedHint || `${tier.name} · ${money(minBet)}–${money(maxBet)} 筹码`}</div>
         <div class="bet-label">本局底注 <b>${currentBet}</b> 筹码 · 余额 <span data-chip-balance>${money(chips())}</span></div>
         ${betButtons(gameKey)}
+        <div class="casino-entry-row">
         <button class="primary-button casino-start-button" type="button" data-action="${gameKey}-start" ${
           canStart ? '' : 'disabled'
         }>开始牌局</button>
         ${events.session ? '' : '<button class="secondary-button casino-start-loan" type="button" data-action="loan">借贷</button>'}
+        </div>
         <p class="casino-start-hint">${
           events.session ? '使用独立筹码，净赢一局即可过关。'
             : chips() < minBet
-            ? `最少需要 ${money(minBet)} 筹码，当前 ${money(chips())}。可以先回牌桌领取补给。`
+              ? `最少需要 ${money(minBet)} 筹码，当前 ${money(chips())}。可以先回牌桌领取补给。`
             : chips() < currentBet || currentBet < minBet || currentBet > maxBet
               ? `本桌底注范围 ${money(minBet)}–${money(maxBet)}。`
-              : '仅本机筹码，不涉及现金。'
+              : '开局后可还款，新增借款须等本局结束。'
         }</p>
       </div>
     </section>`;
@@ -691,7 +702,7 @@
       <div class="casino-game-bar">
         <button class="casino-back" type="button" data-action="back">← ${session ? '返回挑战' : '返回牌桌'}</button>
         <div class="casino-game-title">
-          <span class="casino-kicker">${session ? mode : kicker}</span>
+          ${session ? `<span class="casino-kicker">${mode}</span>` : ''}
           <h3>${title}</h3>
         </div>
         <div class="casino-mini-wallet">${session ? (cup ? '杯赛' : '练习') : ''}筹码 <b data-chip-balance>${money(chips())}</b></div>
@@ -704,13 +715,16 @@
 
   function renderLobby() {
     if (!root) return;
+    const credit = wallet.creditProgress();
+    const progressText = credit.next
+      ? `距${credit.next.name}还需还本 ${money(credit.target - credit.repaid)}` : '已达最高信用等级';
+    const progress = credit.next ? (credit.repaid - credit.level.min) / (credit.target - credit.level.min) : 1;
     const cards = Object.keys(GAME_META)
       .map((key) => {
         const meta = GAME_META[key];
         return `<button class="casino-card tone-${meta.tone}" type="button" data-casino="${key}">
-          <span class="casino-card-icon">${meta.icon}</span>
+          <span class="casino-card-icon" aria-hidden="true">${meta.icon}</span>
           <span class="casino-card-body">
-            <span class="casino-kicker">${meta.kicker}</span>
             <strong>${meta.title}</strong>
             <small>${meta.desc}</small>
           </span>
@@ -721,12 +735,6 @@
 
     root.innerHTML = `<div class="casino-lobby">
       <section class="casino-hero">
-        <div class="casino-hero-copy">
-          <span class="casino-kicker">THE CARD ROOM</span>
-          <h2>牌桌</h2>
-          <p>五张桌子，随时开一局。</p>
-          <div class="casino-hero-tags"><span>单机 AI</span><span>筹码仅本机</span><span>无需联网</span></div>
-        </div>
         <div class="chip-wallet">
           <span class="chip-wallet-label">我的筹码</span>
           <b class="chip-wallet-value" data-chip-balance>${money(chips())}</b>
@@ -738,12 +746,15 @@
           <div class="chip-wallet-profit">当前盈亏 <b data-chip-profit>${wallet.profit() >= 0 ? '+' : '-'}${money(
             Math.abs(wallet.profit())
           )}</b></div>
+        </div>
+        <div class="casino-hero-copy">
+          <div class="wallet-credit"><strong>${wallet.creditLevel()}信用</strong><span>可借本金 ${money(wallet.maxBorrowFace())}</span></div>
+          <progress value="${progress}" max="1" aria-label="信用升级进度"></progress>
+          <p>${progressText}</p>
           <div class="chip-wallet-actions">
             <button class="chip-wallet-button" type="button" data-action="loan">借款</button>
             <button class="chip-wallet-button is-ghost" type="button" data-action="repay">还款</button>
             <button class="chip-wallet-button is-ghost" type="button" data-action="ledger">流水</button>
-          </div>
-          <div class="chip-wallet-actions chip-wallet-daily">
             <button class="chip-wallet-button" type="button" data-action="daily">${
               wallet.dailyAvailable() ? '每日 2,000' : '今日已领'
             }</button>
@@ -751,24 +762,26 @@
               wallet.rescueAvailable() ? '' : 'hidden'
             }>救济 1,000</button>
           </div>
-          <small>信用 ${wallet.creditLevel()} · 可借 ${money(wallet.maxBorrowFace())} · 九出十三归</small>
         </div>
       </section>
       <div class="casino-section-head">
-        <div><span class="casino-kicker">CHOOSE A TABLE</span><h3>选一张桌子</h3></div>
-        <span class="casino-fair-note">单机 · 不涉及现金</span>
+        <h3>游戏与赛事</h3>
+        <span class="casino-fair-note">每日补给 2,000 · 低于 500 可领救济</span>
       </div>
       <div class="casino-grid">${cards}
-        <button class="casino-card tone-gold event-card" type="button" data-action="events">
-          <span class="casino-card-icon" aria-hidden="true">杯</span>
-          <span class="casino-card-body"><span class="casino-kicker">CHALLENGES</span>
+        <button class="casino-card event-card" type="button" data-action="events">
+          <span class="casino-card-icon" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M8 5h16c0 11-3 16-8 16S8 16 8 5ZM8 8H4q0 9 7 9m13-9h4q0 9-7 9M16 21v5m-5 1h10"/>
+            </svg>
+          </span>
+          <span class="casino-card-body">
             <strong>挑战与闲趣杯</strong>
             <small>${events.data.cup ? `继续第 ${events.data.cup.stage + 1} 关` : '每日挑战 · 月度目标 · 徽章'}</small>
           </span>
           <span class="casino-card-arrow">↗</span>
         </button>
       </div>
-      <p class="casino-footnote">筹码仅本机娱乐。每日 2,000 · 救济 1,000。</p>
     </div>`;
     updateChips();
   }
@@ -888,9 +901,9 @@
       eventMenu = false;
       renderLobby();
     }
-    if (lastFocus && typeof lastFocus.focus === 'function') {
-      lastFocus.focus({ preventScroll: true });
-    }
+    const lastKey = lastFocus?.dataset.casino;
+    const focus = lastKey ? root.querySelector(`[data-casino="${lastKey}"]`) : root.querySelector('[data-action="back"]');
+    focus?.focus({ preventScroll: true });
   }
 
   /* ------------------------------------------------------------------ */
@@ -1894,6 +1907,15 @@
 
   global.LeisureCasino = {
     init,
+    eventStatus() {
+      return events.status();
+    },
+    showEvents() {
+      if (events.session) return;
+      if (wallet.round) return toast('当前牌局尚未结束，结算或离桌后可查看挑战');
+      if (activeGame) backToLobby();
+      renderEvents();
+    },
     enter() {
       if (!root) return;
       refreshScreen();

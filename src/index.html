@@ -7,6 +7,16 @@
   <meta name="theme-color" content="#f4f6fa">
   <title>闲趣 · 游戏与阅读</title>
   <script>
+    // 在首帧应用本机外观，避免深色窗口启动时闪白。
+    (function () {
+      let prefs = {};
+      try { prefs = JSON.parse(localStorage.getItem('xianqu.appearance.v1')) || {}; } catch {}
+      const root = document.documentElement;
+      root.dataset.scheme = ['light', 'dark'].includes(prefs.scheme) ? prefs.scheme
+        : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      root.classList.toggle('compact-nav', prefs.compact === true);
+      root.classList.toggle('less-motion', prefs.reduce === true);
+    })();
     if (window.chrome && window.chrome.webview) {
       document.documentElement.classList.add('desktop-app');
     }
@@ -114,6 +124,14 @@
         </div>
       </div>
 
+      <button class="nav-item nav-today" type="button" data-game="home" aria-pressed="false">
+        <span class="nav-icon nav-icon-home" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+            <path d="M3 10.4 12 3l9 7.4v9.2a1.4 1.4 0 0 1-1.4 1.4h-5v-7.2H9.4V21h-5A1.4 1.4 0 0 1 3 19.6Z" fill="currentColor" fill-opacity=".21"/>
+          </svg>
+        </span>
+        <span class="nav-copy"><strong>今天</strong></span>
+      </button>
       <p class="nav-label">游戏</p>
       <nav class="game-nav" aria-label="选择游戏">
         <button class="nav-item is-active" type="button" data-game="guess" aria-pressed="true">
@@ -204,10 +222,12 @@
         <button class="nav-item" type="button" data-game="pool" aria-pressed="false">
           <span class="nav-icon nav-icon-pool" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="7.3" fill="currentColor"/>
-              <circle cx="12" cy="12" r="3.1" fill="rgba(255,255,255,.94)"/>
-              <path d="M10.5 9.3h3v1.3h-1.8v.8h1.5v1.2h-1.5v.9h1.9v1.3h-3.1z" fill="#24352d"/>
-              <path d="M3.4 20.6l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>
+              <circle cx="12" cy="12" r="10" fill="#172c31"/>
+              <circle cx="12" cy="12" r="6.9" fill="#fcfffd"/>
+              <g stroke="#172c31" stroke-width="1.65">
+                <ellipse cx="12" cy="9.8" rx="2.2" ry="2"/>
+                <ellipse cx="12" cy="14" rx="2.65" ry="2.2"/>
+              </g>
             </svg>
           </span>
           <span class="nav-copy">
@@ -223,8 +243,7 @@
             <svg viewBox="0 0 24 24" fill="none">
               <rect x="4.2" y="6.2" width="10.6" height="14" rx="2.2" fill="currentColor" opacity=".3" transform="rotate(-10 9.5 13.2)"/>
               <rect x="8.4" y="4.6" width="10.6" height="14" rx="2.2" fill="currentColor" opacity=".92" transform="rotate(7 13.7 11.6)"/>
-              <circle cx="13.8" cy="11.8" r="3" fill="rgba(255,255,255,.92)"/>
-              <path d="M12.4 11.8h2.8M13.8 10.4v2.8" stroke="#24352d" stroke-width="1.1" stroke-linecap="round"/>
+              <path d="m14.2 8.2 2.5 3.5-3.4 3.9-2.4-4.2Z" fill="#b92e32"/>
             </svg>
           </span>
           <span class="nav-copy">
@@ -267,6 +286,12 @@
       </div>
 
       <footer class="sidebar-foot">
+        <button class="appearance-row" id="appearanceButton" type="button" aria-label="外观设置" title="外观设置">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/>
+          </svg>
+          <span>外观</span><small id="appearanceValue">跟随系统</small>
+        </button>
         <button class="sound-row" id="soundToggle" type="button" aria-pressed="true">
           <span class="sound-label">
             <span class="sound-icon" id="soundIcon" aria-hidden="true">
@@ -292,6 +317,11 @@
 
     <section class="stage">
       <header class="stage-header">
+        <button class="icon-button" id="sidebarToggle" type="button" aria-label="收起侧栏" title="收起侧栏">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <rect x="2.5" y="4" width="19" height="16" rx="4"/><path d="M9 4v16M5.5 8h.5m-.5 4H6"/>
+          </svg>
+        </button>
         <div class="stage-title" id="stageTitle">
           <span class="eyebrow" id="eyebrow">NUMBER GUESSING</span>
           <h2 id="pageTitle">猜数字</h2>
@@ -299,7 +329,11 @@
         </div>
         <div class="header-actions">
           <button class="rank-pill" id="rankCard" type="button" title="查看玩家称号与挑战进度">
-            <span class="rank-pill-dot" aria-hidden="true">冠</span>
+            <span class="rank-pill-dot" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m3 7 5.2 4 3.8-7 3.8 7L21 7l-2 10H5ZM6 20h12"/>
+              </svg>
+            </span>
             <span class="rank-pill-copy"><small>称号</small><b id="rankTitle">初入闲趣</b></span>
             <em id="rankScore">0 分</em>
           </button>
@@ -332,6 +366,101 @@
       </header>
 
       <div class="views">
+        <section class="view home-view" id="homeView" aria-labelledby="pageTitle" hidden>
+          <div class="home-spotlight">
+            <div class="spotlight-copy">
+              <span class="spotlight-category">本机赛事</span>
+              <h3>闲趣杯</h3>
+              <p id="cupSummary">21 点、骰宝、炸金花，连闯三关。</p>
+              <button type="button" class="spotlight-button" id="homeCup">查看挑战
+                <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg>
+              </button>
+            </div>
+            <svg class="cup-art" viewBox="0 0 490 275" aria-hidden="true">
+              <defs>
+                <linearGradient id="cupGold">
+                  <stop stop-color="#c96b17"/><stop offset=".09" stop-color="#ffe590"/><stop offset=".21" stop-color="#fffbc8"/>
+                  <stop offset=".42" stop-color="#ffcf52"/><stop offset=".68" stop-color="#f2a124"/>
+                  <stop offset=".88" stop-color="#ac541a"/><stop offset=".98" stop-color="#ffdf6b"/>
+                </linearGradient>
+                <linearGradient id="cupLip" x2="0" y2="1">
+                  <stop stop-color="#fffcca"/><stop offset=".45" stop-color="#ffd963"/><stop offset="1" stop-color="#d77914"/>
+                </linearGradient>
+                <linearGradient id="cupFoot">
+                  <stop stop-color="#172643"/><stop offset=".2" stop-color="#466077"/><stop offset=".62" stop-color="#203353"/><stop offset="1" stop-color="#101c35"/>
+                </linearGradient>
+                <linearGradient id="cardFace" x1=".15" y1="0" x2=".8" y2="1">
+                  <stop stop-color="#fff"/><stop offset=".7" stop-color="#fff5da"/><stop offset="1" stop-color="#e3cdaa"/>
+                </linearGradient>
+                <radialGradient id="redDie" cx=".24" cy=".16" r=".98">
+                  <stop stop-color="#ff916d"/><stop offset=".5" stop-color="#fa5645"/><stop offset="1" stop-color="#b41830"/>
+                </radialGradient>
+                <g id="goldChip">
+                  <circle r="30" fill="#bf661e"/><circle cy="-4" r="30" fill="url(#cupLip)" stroke="#ffe792" stroke-width="1.6"/>
+                  <circle cy="-4" r="26" fill="none" stroke="#ffffd8" stroke-width="6" stroke-dasharray="10 10.42"/>
+                  <circle cy="-4" r="19" fill="#f4a329" stroke="#ffeaa4" stroke-width="2"/>
+                  <path d="m0-18 10 14L0 10-10-4Z" fill="#fff3ac"/>
+                </g>
+                <path id="glint" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12Z" fill="#fffac6"/>
+                <path id="heart" d="M0 20C-4 16-22 4-22-8C-22-22-6-24 0-13C6-24 22-22 22-8C22 4 4 16 0 20Z" fill="#e6484a"/>
+              </defs>
+              <ellipse cx="255" cy="245" rx="167" ry="13" fill="#062b39" opacity=".19"/>
+              <g transform="translate(355 128) rotate(24)">
+                <rect x="-49" y="-69" width="103" height="146" rx="13" fill="#c89f68"/>
+                <rect x="-51" y="-72" width="103" height="146" rx="13" fill="url(#cardFace)" stroke="#fff"/>
+                <text x="-42" y="-44" font-size="23" font-weight="800" fill="#d63844">A</text>
+                <use href="#heart" transform="translate(-34 -31) scale(.36)"/>
+                <use href="#heart" transform="scale(1.22)"/>
+                <use href="#heart" transform="translate(34 51) rotate(180) scale(.38)"/>
+              </g>
+              <g transform="translate(250 11) rotate(-7 0 125)">
+                <path d="M-61 49H-103Q-105 111-45 118M61 49H103Q105 111 45 118" fill="none" stroke="#be6b23" stroke-linejoin="round" stroke-width="15"/>
+                <path d="M-61 46H-103Q-105 108-45 115M61 46H103Q105 108 45 115" fill="none" stroke="url(#cupLip)" stroke-linejoin="round" stroke-width="11"/>
+                <path d="M-13 135Q-7 181-32 191L-36 200H36L32 191Q7 181 13 135Z" fill="url(#cupGold)"/>
+                <path d="M-73 30Q-73 144 0 151Q73 144 73 30Z" fill="url(#cupGold)"/>
+                <path d="M-68 78Q-37 116 48 104Q32 145 0 148Q-48 144-68 78Z" fill="#b44a0f" opacity=".18"/>
+                <ellipse cy="31" rx="76" ry="14" fill="url(#cupLip)"/>
+                <ellipse cy="29" rx="68" ry="8" fill="#b56821"/>
+                <path d="M-64 31Q0 20 64 31Q0 41-64 31" fill="#efab36"/>
+                <circle cy="88" r="33" fill="#c67218" opacity=".52"/>
+                <circle cy="86" r="32" fill="url(#cupLip)" stroke="#fff4ad" stroke-width="2"/>
+                <path d="m0 62 7 15 17 3-12 12 3 16-15-8-15 8 3-16-12-12 17-3Z" fill="#a85219"/>
+                <path d="m0 60 7 15 17 3-12 12 3 16-15-8-15 8 3-16-12-12 17-3Z" fill="#fff7bc"/>
+                <rect x="-42" y="191" width="84" height="11" rx="5" fill="url(#cupLip)"/>
+                <path d="M-53 201H53L62 233H-62Z" fill="url(#cupFoot)"/>
+                <rect x="-65" y="230" width="130" height="8" rx="4" fill="url(#cupGold)"/>
+                <rect x="-29" y="207" width="58" height="17" rx="4" fill="url(#cupLip)"/>
+                <path d="M-17 215H17" stroke="#ae6325" stroke-width="3" stroke-linecap="round"/>
+                <use href="#glint" transform="translate(-59 41) scale(1.45)"/>
+              </g>
+              <g transform="translate(98 141) rotate(-19)">
+                <path d="M5 0 84-5Q96-6 96 5V80Q96 88 88 92L75 99 0 12Z" fill="#9c1c36"/>
+                <path d="M-4 7 10-3 85-5Q97-6 91 1L75 12Z" fill="#ffa882"/>
+                <rect x="-9" y="5" width="90" height="94" rx="17" fill="url(#redDie)" stroke="#ff927b" stroke-width="2"/>
+                <g fill="#fff6e2">
+                  <circle cx="13" cy="28" r="7.6"/><circle cx="59" cy="28" r="7.6"/>
+                  <circle cx="36" cy="52" r="7.6"/><circle cx="13" cy="76" r="7.6"/><circle cx="59" cy="76" r="7.6"/>
+                </g>
+              </g>
+              <use href="#goldChip" transform="translate(348 230) rotate(-14) scale(1.22 .78)"/>
+              <use href="#goldChip" transform="translate(345 219) rotate(-14) scale(1.22 .78)"/>
+              <use href="#goldChip" transform="translate(339 208) rotate(-14) scale(1.22 .78)"/>
+              <use href="#goldChip" transform="translate(93 75) rotate(31) scale(.63 .85)"/>
+              <use href="#glint" transform="translate(400 52)"/>
+              <use href="#glint" transform="translate(60 158) scale(.72)"/>
+              <use href="#glint" transform="translate(423 198) scale(.9)"/>
+              <path d="m141 24 6 9m293 74 12-6M46 214l-9 5m235-205 5-10" stroke="#7cecd0" fill="none" stroke-linecap="round" stroke-width="5"/>
+            </svg>
+          </div>
+          <div class="home-heading">
+            <h3>我的游戏与阅读</h3>
+            <div class="segmented segmented-two" id="homeFilter" role="group" aria-label="首页筛选">
+              <button type="button" data-filter="all" class="is-active" aria-pressed="true">全部</button>
+              <button type="button" data-filter="recent" aria-pressed="false">最近打开</button>
+            </div>
+          </div>
+          <div class="library-list" id="libraryList"></div>
+        </section>
         <!-- 猜数字 -->
         <section class="view guess-view is-active" id="guessView" aria-labelledby="pageTitle">
           <div class="guess-layout">
@@ -356,7 +485,7 @@
                 <div class="orb" id="guessOrb" aria-hidden="true">
                   <span class="orb-label">我的猜测</span>
                   <span class="orb-number" id="guessNumber">?</span>
-                  <span class="orb-hint">1 — 100</span>
+                  <span class="orb-hint">1 – 300</span>
                 </div>
 
                 <div class="feedback" id="feedback" role="status" aria-live="polite">
@@ -455,7 +584,7 @@
                 </span>
                 <div>
                   <strong>二分法小提示</strong>
-                  <p>每次都猜范围的正中间，7 次以内几乎一定能猜中。</p>
+                  <p>每次猜剩余范围的中间数，最多 9 次就能猜中。</p>
                 </div>
               </section>
             </aside>
@@ -1002,6 +1131,19 @@
     </footer>
   </div>
 
+  <dialog class="appearance-sheet" id="appearanceSheet" aria-labelledby="appearanceTitle">
+    <form method="dialog">
+      <header><h3 id="appearanceTitle">外观</h3><button type="submit">完成</button></header>
+      <div class="appearance-choices" role="group" aria-label="色彩模式">
+        <button type="button" data-scheme-choice="light"><i></i>浅色</button>
+        <button type="button" data-scheme-choice="dark"><i></i>深色</button>
+        <button type="button" data-scheme-choice="auto"><i></i>跟随系统</button>
+      </div>
+      <label class="pref-toggle">精简侧栏<input type="checkbox" role="switch" id="compactOption"></label>
+      <label class="pref-toggle">减弱动态效果<input type="checkbox" role="switch" id="motionOption"></label>
+      <p>外观仅保存在本机。阅读页面可单独选择纸张、纯白或夜间模式。</p>
+    </form>
+  </dialog>
   <div class="modal-backdrop" id="helpModal" hidden>
     <section class="help-modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
       <button class="modal-close" id="closeHelp" type="button" aria-label="关闭玩法说明">

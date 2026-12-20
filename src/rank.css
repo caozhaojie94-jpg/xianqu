@@ -339,3 +339,24 @@
     gap: 2px;
   }
 }
+
+/* 顶栏账户与称号 */
+.header-actions .rank-pill, .header-actions .chip-pill {
+  height: 36px;
+  padding: 0 10px;
+  gap: 7px;
+  border: none;
+  box-shadow: none;
+  background: none;
+  color: var(--text-2);
+}
+.header-actions .rank-pill-copy small { display: none; }
+.header-actions .rank-pill-copy b, .header-actions .chip-pill b { font-size: 13px; font-weight: 650; color: var(--text); }
+.header-actions .rank-pill em { color: var(--text-2); font-size: 11px; }
+.header-actions .rank-pill-dot { color: #fff; background: linear-gradient(155deg, #ecb64a, #ba7213); }
+.header-actions .chip-pill-dot { width: 17px; height: 17px; border: 1px solid #cb902c; }
+.rank-modal .rank-row { border-radius: 15px; padding: 11px 14px; }
+.rank-modal .rank-row-copy strong, .rank-modal .rank-hard-item strong { font-size: 13px; }
+.rank-modal .rank-row-copy small { font-size: 11px; }
+.rank-modal .rank-row.is-current { border-color: var(--blue); background: var(--blue-soft); }
+.rank-modal .rank-row.is-current .rank-row-state { color: var(--blue); }

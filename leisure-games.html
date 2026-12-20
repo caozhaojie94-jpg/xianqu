@@ -8,6 +8,16 @@
   <meta name="theme-color" content="#f4f6fa">
   <title>闲趣 · 游戏与阅读</title>
   <script>
+    // 在首帧应用本机外观，避免深色窗口启动时闪白。
+    (function () {
+      let prefs = {};
+      try { prefs = JSON.parse(localStorage.getItem('xianqu.appearance.v1')) || {}; } catch {}
+      const root = document.documentElement;
+      root.dataset.scheme = ['light', 'dark'].includes(prefs.scheme) ? prefs.scheme
+        : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      root.classList.toggle('compact-nav', prefs.compact === true);
+      root.classList.toggle('less-motion', prefs.reduce === true);
+    })();
     if (window.chrome && window.chrome.webview) {
       document.documentElement.classList.add('desktop-app');
     }
@@ -76,8 +86,7 @@
     "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+:root[data-scheme=dark] {
     color-scheme: dark;
     --canvas: #08090b;
     --window-bg: rgba(29, 29, 32, 0.86);
@@ -118,7 +127,6 @@
       0 60px 120px -44px rgba(0, 0, 0, 0.9),
       0 25px 50px -34px rgba(0, 0, 0, 0.8),
       inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  }
 }
 
 *,
@@ -159,15 +167,13 @@ body {
   background-attachment: fixed;
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
+:where(html[data-scheme=dark]) body {
     background:
       radial-gradient(1100px 760px at 16% 6%, rgba(0, 88, 210, 0.24), transparent 58%),
       radial-gradient(980px 700px at 86% 94%, rgba(148, 42, 118, 0.2), transparent 60%),
       radial-gradient(760px 560px at 78% 2%, rgba(0, 125, 116, 0.12), transparent 64%),
       linear-gradient(145deg, #090a0d 0%, #0d0c12 52%, #080b0c 100%);
   }
-}
 
 body::before {
   content: "";
@@ -1007,22 +1013,20 @@ input:focus-visible {
     inset 0 -14px 32px rgba(36, 169, 75, 0.06);
 }
 
-@media (prefers-color-scheme: dark) {
-  .orb.is-low {
+:where(html[data-scheme=dark]) .orb.is-low {
     background:
       radial-gradient(circle at 36% 26%, #263942 0%, #1c3038 46%, #12242b 100%);
   }
 
-  .orb.is-high {
+:where(html[data-scheme=dark]) .orb.is-high {
     background:
       radial-gradient(circle at 36% 26%, #3c3228 0%, #2c241b 46%, #211b14 100%);
   }
 
-  .orb.is-correct {
+:where(html[data-scheme=dark]) .orb.is-correct {
     background:
       radial-gradient(circle at 36% 26%, #233a2b 0%, #1a2d21 46%, #13241a 100%);
   }
-}
 
 .orb-number {
   display: block;
@@ -1152,15 +1156,13 @@ input:focus-visible {
   background: rgba(255, 59, 48, 0.13);
 }
 
-@media (prefers-color-scheme: dark) {
-  .feedback.is-high .feedback-icon {
+:where(html[data-scheme=dark]) .feedback.is-high .feedback-icon {
     color: #ffb340;
   }
 
-  .feedback.is-low .feedback-icon {
+:where(html[data-scheme=dark]) .feedback.is-low .feedback-icon {
     color: #5bc8f5;
   }
-}
 
 .guess-form {
   display: flex;
@@ -1452,19 +1454,17 @@ input:focus-visible {
   background: var(--green);
 }
 
-@media (prefers-color-scheme: dark) {
-  .history-item.high .history-tag {
+:where(html[data-scheme=dark]) .history-item.high .history-tag {
     color: #ffb340;
   }
 
-  .history-item.low .history-tag {
+:where(html[data-scheme=dark]) .history-item.low .history-tag {
     color: #5bc8f5;
   }
 
-  .history-item.correct .history-tag {
+:where(html[data-scheme=dark]) .history-item.correct .history-tag {
     color: #55d97a;
   }
-}
 
 .empty-state {
   display: flex;
@@ -1561,11 +1561,9 @@ input:focus-visible {
   outline: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  .win-overlay {
+:where(html[data-scheme=dark]) .win-overlay {
     background: rgba(29, 29, 33, 0.86);
   }
-}
 
 .win-content {
   position: relative;
@@ -1785,13 +1783,11 @@ input:focus-visible {
   animation: chipIn 0.22s ease both;
 }
 
-@media (prefers-color-scheme: dark) {
-  .thinking-chip {
+:where(html[data-scheme=dark]) .thinking-chip {
     color: rgba(255, 248, 236, 0.86);
     border-color: rgba(255, 255, 255, 0.15);
     background: rgba(40, 34, 25, 0.74);
   }
-}
 
 .thinking-dots {
   display: inline-flex;
@@ -1837,13 +1833,11 @@ input:focus-visible {
   animation: bannerIn 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.08) both;
 }
 
-@media (prefers-color-scheme: dark) {
-  .board-banner {
+:where(html[data-scheme=dark]) .board-banner {
     border-color: rgba(255, 255, 255, 0.14);
     background: rgba(35, 31, 25, 0.86);
     box-shadow: 0 16px 34px -16px rgba(0, 0, 0, 0.7);
   }
-}
 
 .banner-symbol {
   display: grid;
@@ -1888,15 +1882,13 @@ input:focus-visible {
   line-height: 1.4;
 }
 
-@media (prefers-color-scheme: dark) {
-  .banner-copy strong {
+:where(html[data-scheme=dark]) .banner-copy strong {
     color: #f7f2e8;
   }
 
-  .banner-copy small {
+:where(html[data-scheme=dark]) .banner-copy small {
     color: rgba(247, 242, 232, 0.58);
   }
-}
 
 .mini-button {
   flex: 0 0 auto;
@@ -1968,12 +1960,10 @@ input:focus-visible {
   background: rgba(0, 113, 227, 0.06);
 }
 
-@media (prefers-color-scheme: dark) {
-  .player-row.is-active {
+:where(html[data-scheme=dark]) .player-row.is-active {
     border-color: rgba(10, 132, 255, 0.22);
     background: rgba(10, 132, 255, 0.1);
   }
-}
 
 .player-avatar {
   display: grid;
@@ -2121,19 +2111,17 @@ input:focus-visible {
   background: rgba(255, 149, 0, 0.12);
 }
 
-@media (prefers-color-scheme: dark) {
-  .result-badge.is-win {
+:where(html[data-scheme=dark]) .result-badge.is-win {
     color: #55d97a;
   }
 
-  .result-badge.is-loss {
+:where(html[data-scheme=dark]) .result-badge.is-loss {
     color: #ff8179;
   }
 
-  .result-badge.is-draw {
+:where(html[data-scheme=dark]) .result-badge.is-draw {
     color: #ffb340;
   }
-}
 
 .match-status {
   min-height: 34px;
@@ -2338,11 +2326,9 @@ input:focus-visible {
   transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.2, 0.9, 0.25, 1.05);
 }
 
-@media (prefers-color-scheme: dark) {
-  .toast {
+:where(html[data-scheme=dark]) .toast {
     color: #1c1c1e;
   }
-}
 
 .toast.is-visible {
   opacity: 1;
@@ -2362,11 +2348,9 @@ input:focus-visible {
   background: var(--green);
 }
 
-@media (prefers-color-scheme: dark) {
-  .toast-icon {
+:where(html[data-scheme=dark]) .toast-icon {
     color: #102314;
   }
-}
 
 .visually-hidden {
   position: absolute !important;
@@ -3370,43 +3354,40 @@ html.desktop-app .icon-button[data-desktop-only] {
   background: rgba(255, 255, 255, 0.52);
 }
 
-@media (prefers-color-scheme: dark) {
-  .mini-result {
+:where(html[data-scheme=dark]) .mini-result {
     border-color: rgba(255, 255, 255, 0.13);
     background: rgba(38, 35, 30, 0.9);
     box-shadow: 0 16px 34px -16px rgba(0, 0, 0, 0.72);
   }
 
-  .mini-result-copy strong {
+:where(html[data-scheme=dark]) .mini-result-copy strong {
     color: #f7f2e8;
   }
 
-  .mini-result-copy small {
+:where(html[data-scheme=dark]) .mini-result-copy small {
     color: rgba(247, 242, 232, 0.56);
   }
 
-  .mini-result-secondary {
+:where(html[data-scheme=dark]) .mini-result-secondary {
     color: #eae4d9;
     border-color: rgba(255, 255, 255, 0.13);
     background: rgba(255, 255, 255, 0.08);
   }
-}
 
-@media (prefers-color-scheme: dark) {
-  .tiles-board,
-  .mines-board,
-  .puzzle-board {
+:where(html[data-scheme=dark]) .tiles-board,
+:where(html[data-scheme=dark]) .mines-board,
+:where(html[data-scheme=dark]) .puzzle-board {
     background: linear-gradient(145deg, #3a342b 0%, #2b2722 100%);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.08),
       inset 0 -10px 24px rgba(0, 0, 0, 0.16);
   }
 
-  .tile-cell {
+:where(html[data-scheme=dark]) .tile-cell {
     background: rgba(255, 255, 255, 0.055);
   }
 
-  .tile {
+:where(html[data-scheme=dark]) .tile {
     background: linear-gradient(160deg, #4b453c 0%, #37322b 100%);
     color: #f5eee2;
     box-shadow:
@@ -3414,11 +3395,11 @@ html.desktop-app .icon-button[data-desktop-only] {
       0 2px 5px -3px rgba(0, 0, 0, 0.5);
   }
 
-  .tile.tile-4 {
+:where(html[data-scheme=dark]) .tile.tile-4 {
     background: linear-gradient(160deg, #544a3d 0%, #3d352b 100%);
   }
 
-  .mine-cell {
+:where(html[data-scheme=dark]) .mine-cell {
     border-color: rgba(255, 255, 255, 0.075);
     background: linear-gradient(160deg, #4b443a 0%, #37322b 100%);
     box-shadow:
@@ -3426,16 +3407,16 @@ html.desktop-app .icon-button[data-desktop-only] {
       inset 0 1px 0 rgba(255, 255, 255, 0.1);
   }
 
-  .mine-cell.revealed {
+:where(html[data-scheme=dark]) .mine-cell.revealed {
     background: rgba(255, 255, 255, 0.055);
   }
 
-  .mine-cell.flagged {
+:where(html[data-scheme=dark]) .mine-cell.flagged {
     color: #ff8e83;
     background: linear-gradient(160deg, #4a3b36 0%, #392e2a 100%);
   }
 
-  .puzzle-tile {
+:where(html[data-scheme=dark]) .puzzle-tile {
     color: #f3ebdf;
     border-color: rgba(255, 255, 255, 0.11);
     background: linear-gradient(160deg, #4c453b 0%, #37322b 100%);
@@ -3444,14 +3425,13 @@ html.desktop-app .icon-button[data-desktop-only] {
       inset 0 1px 0 rgba(255, 255, 255, 0.1);
   }
 
-  .puzzle-tile.is-placed {
+:where(html[data-scheme=dark]) .puzzle-tile.is-placed {
     color: #62e3cb;
   }
 
-  .puzzle-blank {
+:where(html[data-scheme=dark]) .puzzle-blank {
     background: rgba(0, 0, 0, 0.16);
   }
-}
 
 @media (max-width: 1120px) {
   .tiles-layout,
@@ -4949,6 +4929,603 @@ html.desktop-app .app-shell {
   }
 }
 
+/* v1.24 · 共用外观。背景、导航和浮层使用同一套明暗色。 */
+:root {
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  --canvas: #f2f3f7;
+  --text: #191b21;
+  --text-2: #555b68;
+  --text-3: #6c7280;
+  --blue: #0769d7;
+  --blue-soft: #0877ef15;
+  --card-bg: rgba(255,255,255,.9);
+  --card-border: #ffffffda;
+  --glass: rgba(255,255,255,.59);
+  --edge: rgba(255,255,255,.95);
+  --separator: rgba(53,65,86,.115);
+  --card-shadow: inset 0 1px 0 var(--edge), 0 1px 2px #203e6810, 0 8px 25px -18px #13345930;
+  --wallpaper: radial-gradient(ellipse at -8% -5%, #c8e2fc, transparent 50%),
+    radial-gradient(ellipse at 5% 108%, #c7ede6, transparent 42%),
+    radial-gradient(ellipse at 102% 10%, #f8e7d8, transparent 39%), var(--canvas);
+  --pane: clamp(182px, 18vw, 230px);
+  --pad: clamp(16px, 2.5vw, 40px);
+  --rail: clamp(232px, 23vw, 308px);
+  --press: cubic-bezier(.2,.8,.2,1);
+}
+:root[data-scheme=dark] {
+  --canvas: #101115;
+  --text: #f4f5f7;
+  --text-2: #c4cad2;
+  --text-3: #a5acb9;
+  --blue: #69b6ff;
+  --blue-soft: #459fff24;
+  --glass: rgba(45,50,62,.62);
+  --edge: #ffffff16;
+  --card-bg: rgba(35,38,46,.9);
+  --card-border: #ffffff0d;
+  --nav-active: #ffffff21;
+  --card-shadow: inset 0 1px 0 var(--edge), 0 5px 14px -9px #02081477;
+  --wallpaper: radial-gradient(ellipse at 0% -5%, #163551, transparent 50%),
+    radial-gradient(ellipse at 0% 110%, #113530, transparent 40%),
+    radial-gradient(ellipse at 100% 0, #33292a, transparent 40%), var(--canvas);
+}
+
+html body, html.desktop-app body {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--wallpaper);
+}
+body::before, .ambient { display: none; }
+html .app-shell, html.desktop-app .app-shell {
+  width: 100%;
+  max-width: 1600px;
+  height: 100dvh;
+  min-height: 0;
+  margin: 0 auto;
+  grid-template-columns: var(--pane) minmax(0, 1fr);
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  animation: none;
+}
+.sidebar {
+  margin: 12px 0 12px 12px;
+  padding: 15px 10px 12px;
+  border: 1px solid var(--card-border);
+  border-radius: 27px;
+  background: var(--glass);
+  backdrop-filter: blur(30px) saturate(145%);
+  box-shadow: inset 0 1px 1px var(--edge), inset 0 -1px 1px #55647a0c, 0 8px 28px -19px #20345060;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.sidebar > * { flex-shrink: 0; }
+.brand { gap: 10px; margin: 0 0 19px; padding: 2px 9px; }
+.brand-mark, .brand-mark svg { width: 37px; height: 37px; }
+.brand-copy h1 { font-weight: 750; font-size: 21px; letter-spacing: -.03em; }
+.brand-copy p, .nav-copy small, .nav-item .nav-chevron, .offline-card, .sound-text small { display: none; }
+.nav-label, .nav-label-reading {
+  margin: 15px 12px 5px;
+  padding: 0;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .03em;
+}
+.nav-divider { display: none; }
+.game-nav { gap: 3px; }
+.nav-item, .nav-item-reader {
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 11px;
+  min-height: 0;
+  height: clamp(41px, 6.25vh, 50px);
+  padding: 0 10px;
+  border: none;
+  border-radius: 15px;
+  margin: 0;
+}
+.nav-copy strong { font-size: 14px; font-weight: 550; }
+.nav-item.is-active {
+  background: var(--nav-active);
+  box-shadow: var(--card-shadow);
+}
+.nav-item.is-active .nav-copy strong { color: var(--blue); font-weight: 700; }
+.nav-icon {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: #fff;
+  box-shadow: inset 0 .8px 1px #ffffff77, inset 0 -1px 1px #0002, 0 2px 4px #161e3214;
+}
+.nav-icon svg { width: 65%; height: 65%; }
+.nav-icon-home { background: linear-gradient(160deg, #459eff, #1767e9); }
+.nav-icon-guess { background: linear-gradient(155deg, #56c0fd, #1662d8); }
+.nav-icon-gomoku { background: linear-gradient(155deg, #676b77, #191d28); }
+.nav-icon-tiles { background: linear-gradient(155deg, #ffc946, #fa7809); }
+.nav-icon-mines { background: linear-gradient(155deg, #ff8374, #eb334b); }
+.nav-icon-puzzle { background: linear-gradient(155deg, #38d7c0, #039f95); }
+.nav-icon-pool { background: linear-gradient(155deg, #44ca85, #167554); }
+.sidebar .nav-icon-casino, .library-list .nav-icon-casino { color: white; background: linear-gradient(155deg, #e8b753, #ad6519); }
+.nav-icon-reader { background: linear-gradient(155deg, #ffae54, #eb5b22); }
+.sidebar-spacer { min-height: 14px; }
+.sidebar-foot { border-top: 1px solid var(--separator); padding: 7px 0 0; margin: 0; }
+.appearance-row, .sound-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  background: none;
+  border: none;
+  border-radius: 13px;
+  padding: 0 11px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.appearance-row:hover, .sound-row:hover { background: var(--hover); }
+.appearance-row small { margin-left: auto; font-size: 11px; color: var(--text-3); }
+.appearance-row svg, .sound-icon { color: var(--text-2); background: none; width: 21px; height: 21px; }
+.sound-icon svg { width: 20px; height: 20px; }
+.sound-text strong { font-size: 13px; font-weight: 550; }
+.version { margin: 7px 0 0; font-size: 10px; text-align: center; }
+.stage { padding: clamp(16px, 3.6vh, 38px) var(--pad) 18px; }
+.stage-header { align-items: center; gap: 13px; margin-bottom: clamp(14px, 2.6vh, 28px); }
+.stage-title { flex: 1; }
+.stage-title h2 { font-size: clamp(27px, 2.6vw, 36px); font-weight: 750; margin: 0; letter-spacing: -.04em; line-height: 1.18; }
+.stage-title p { display: block; font-size: 12px; margin-top: 5px; }
+#eyebrow, .mini-label { display: none; }
+.header-actions { padding: 4px; gap: 3px; border-radius: 30px; background: var(--glass); box-shadow: var(--card-shadow); }
+.stage-header .icon-button {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  color: var(--blue);
+  background: none;
+  box-shadow: none;
+}
+.stage-header .icon-button svg { width: 21px; height: 21px; }
+#sidebarToggle { background: var(--glass); box-shadow: var(--card-shadow); width: 40px; height: 40px; }
+.header-actions button:hover, #sidebarToggle:hover { background: var(--nav-active); }
+.header-actions .meta-pill { border: 0; border-left: 1px solid var(--separator); border-radius: 0; background: none; box-shadow: none; padding: 0 11px; height: 20px; }
+html[data-view=home] .meta-pill { display: none; }
+.view { padding: 2px 3px 12px; scroll-padding: 12px; }
+.view.is-active { animation: content-enter .3s var(--press) both; }
+@keyframes content-enter { from { opacity: 0; transform: translateY(5px); } }
+.card { border-radius: 24px; }
+button { touch-action: manipulation; }
+button:not(:disabled):active { transform: scale(.975); }
+.primary-button, .secondary-button {
+  border: none;
+  border-radius: 99px;
+  min-height: 42px;
+  font-size: 14px;
+  transition: transform .18s var(--press), opacity .16s, background .18s;
+}
+.primary-button { color: white; background: #0874e6; box-shadow: inset 0 1px 1px #ffffff47, 0 3px 8px #026ae922; }
+.primary-button:hover:not(:disabled) { background: #0463ca; box-shadow: 0 2px 5px #076ccc23; }
+.secondary-button { background: var(--blue-soft); color: var(--blue); box-shadow: none; }
+.secondary-button:hover:not(:disabled) { background: color-mix(in srgb, var(--blue) 18%, transparent); }
+.segmented { padding: 3px; gap: 0; border-radius: 99px; background: var(--track); }
+.segmented button { font-size: 12px; color: var(--text-2); border-radius: 99px; height: 30px; }
+.segmented button.is-active { color: var(--text); background: var(--nav-active); box-shadow: 0 1px 5px #10243723, inset 0 1px 1px var(--edge); }
+:root[data-scheme=dark] .segmented button.is-active { background: #555961; }
+#difficultyControl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sidebar :focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid color-mix(in srgb, var(--blue) 60%, transparent); }
+
+/* 今天 */
+.home-view { max-width: 1200px; margin-inline: auto; }
+.home-spotlight {
+  position: relative;
+  display: flex;
+  align-items: center;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: clamp(200px, 32vh, 325px);
+  padding: 24px 5%;
+  border-radius: 27px;
+  background: radial-gradient(ellipse at 75% 115%, #24997e, transparent 64%),
+    linear-gradient(125deg, #123645 0%, #115259 58%, #0c6861);
+  box-shadow: inset 0 1px 1px #ffffff38, 0 14px 34px -25px #09392e70;
+  color: #fff;
+}
+.home-spotlight::before, .home-spotlight::after {
+  content: "";
+  position: absolute;
+  inset: auto -7% -64% auto;
+  width: 68%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #dfffea20;
+  box-shadow: 0 0 0 32px #dfffea06, 0 0 0 75px #dfffea07, 0 0 0 122px #dfffea06;
+  z-index: -1;
+}
+.home-spotlight::after { inset: 65% auto auto -25%; width: 60%; }
+.spotlight-copy { z-index: 1; }
+.spotlight-category { color: #b6f3d8; font-size: 12px; font-weight: 650; letter-spacing: .12em; }
+.spotlight-copy h3 { font-size: clamp(35px, 3.65vw, 54px); margin: 4px 0 6px; font-weight: 760; line-height: 1.22; letter-spacing: -.045em; }
+.spotlight-copy p { font-size: 14px; margin: 0; color: #dcf1ef; }
+.spotlight-button {
+  margin-top: clamp(16px, 2.7vh, 30px);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 39px;
+  padding: 0 20px;
+  border-radius: 99px;
+  background: #fff;
+  border: 0;
+  box-shadow: 0 4px 12px #10233625;
+  color: #0e4b48;
+  font-size: 14px;
+  font-weight: 680;
+}
+.spotlight-button:hover { background: #ebfff8; }
+.cup-art {
+  position: absolute;
+  width: 55%;
+  height: 100%;
+  right: 2%;
+  top: 0;
+  filter: drop-shadow(0 9px 10px #02261f38);
+  transition: transform .5s var(--press);
+}
+.home-spotlight:has(.spotlight-button:hover) .cup-art { transform: translateY(-3px) rotate(1.5deg); }
+.home-heading { display: flex; align-items: center; justify-content: space-between; margin: clamp(16px, 3vh, 32px) 3px 14px; gap: 14px; }
+.home-heading h3 { font-size: 20px; margin: 0; letter-spacing: -.025em; }
+#homeFilter { width: 165px; }
+.library-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 32px;
+  background: var(--card-bg);
+  border-radius: 24px;
+  box-shadow: var(--card-shadow);
+  padding: 0 20px;
+}
+.library-item {
+  position: relative;
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr 16px;
+  gap: 15px;
+  height: clamp(66px, 9.8vh, 94px);
+  padding: 0;
+  border: none;
+  text-align: left;
+  background: none;
+  transition: transform .25s var(--press);
+}
+.library-item:nth-child(n+3)::before {
+  position: absolute;
+  content: "";
+  inset: 0 0 auto 64px;
+  height: 1px;
+  background: var(--separator);
+}
+.library-item .nav-icon { width: clamp(42px, 6.3vh, 55px); height: auto; aspect-ratio: 1; border-radius: 28%; transition: transform .25s var(--press); }
+.library-item .nav-copy strong { font-size: 16px; font-weight: 650; }
+.library-item .nav-copy small { display: block; font-size: 12px; margin-top: 2px; }
+.library-item .nav-chevron { opacity: .58; transform: none; }
+.library-item:hover .nav-icon { transform: scale(1.06); }
+.library-item:hover .nav-copy strong, .library-item:hover .nav-chevron { opacity: 1; color: var(--blue); }
+.library-empty { grid-column: 1/-1; padding: 35px 0; text-align: center; color: var(--text-2); }
+
+/* 外观与对话框 */
+.appearance-sheet {
+  padding: 0;
+  color: var(--text);
+  width: min(400px, 92vw);
+  border: 1px solid var(--card-border);
+  border-radius: 28px;
+  background: var(--modal-bg);
+  box-shadow: 0 28px 60px -18px #0b1c3455, inset 0 1px 1px var(--edge);
+}
+.appearance-sheet[open] { animation: content-enter .23s var(--press); }
+.appearance-sheet::backdrop, .modal-backdrop, body .chip-modal-backdrop {
+  background: rgba(8,17,32,.28);
+  backdrop-filter: blur(14px) saturate(112%);
+}
+.appearance-sheet form { padding: 20px 22px; }
+.appearance-sheet header, .pref-toggle { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.appearance-sheet h3 { margin: 0; font-size: 22px; }
+.appearance-sheet button { border: 0; background: none; color: var(--blue); font-weight: 600; padding: 8px; }
+.appearance-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 18px 0; }
+.appearance-choices button { display: grid; justify-items: center; gap: 9px; color: var(--text-2); border-radius: 14px; font-size: 12px; }
+.appearance-choices button[aria-pressed=true] { color: var(--blue); background: var(--blue-soft); }
+.appearance-choices i {
+  display: block;
+  position: relative;
+  width: 62px;
+  height: 78px;
+  border-radius: 13px;
+  color: #b6c8d5;
+  background: #f2f6fc;
+  box-shadow: 0 0 0 1px var(--separator);
+}
+.appearance-choices i::before {
+  content: "";
+  position: absolute;
+  inset: 12px 9px auto;
+  height: 13px;
+  border-radius: 6px;
+  background: #0d82ee;
+  box-shadow: 0 21px currentColor, 0 41px currentColor;
+}
+.appearance-choices [data-scheme-choice=dark] i { background: #1c2330; color: #485361; }
+.appearance-choices [data-scheme-choice=auto] i { background: linear-gradient(90deg,#f2f6fc 50%,#1c2330 50%); color: #8a9fb6; }
+.appearance-choices [aria-pressed=true] i { box-shadow: 0 0 0 2px var(--blue); }
+.pref-toggle { padding: 13px 0; cursor: pointer; border-top: 1px solid var(--separator); }
+.pref-toggle input { appearance: none; margin: 0; width: 43px; height: 26px; padding: 3px; border-radius: 16px; background: #84899765; cursor: pointer; }
+.pref-toggle input::before { content: ""; display: block; width: 20px; height: 20px; background: white; border-radius: 50%; box-shadow: 0 1px 4px #0003; transition: transform .24s var(--press); }
+.pref-toggle input:checked { background: #2cbe5f; }
+.pref-toggle input:checked::before { transform: translateX(17px); }
+.appearance-sheet p { margin: 10px 0 0; color: var(--text-3); font-size: 12px; }
+.help-modal, body .chip-modal {
+  border-radius: 27px;
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  scrollbar-width: thin;
+  border: 1px solid var(--card-border);
+  background: var(--modal-bg);
+  box-shadow: inset 0 1px 0 var(--edge), 0 24px 68px -15px #132a4655;
+}
+.help-modal { width: min(520px, 90vw); }
+.help-modal .eyebrow { display: none; }
+.help-modal h3 { font-size: 24px; }
+.help-step strong { font-size: 15px; }
+.help-step p { white-space: pre-line; font-size: 13px; line-height: 1.65; }
+.modal-close, body .chip-modal-close { color: var(--text-2); background: var(--card-soft); border-radius: 50%; }
+.toast { font-size: 13px; border-radius: 99px; box-shadow: 0 4px 16px #0d16241f; }
+html.compact-nav { --pane: 83px; }
+.compact-nav .sidebar { padding-inline: 8px; }
+.compact-nav .sidebar :is(.brand-copy,.nav-label,.nav-copy,.sound-text,.version,.switch,.appearance-row span,.appearance-row small,.shortcut-hint) { display: none !important; }
+.compact-nav .brand { justify-content: center; margin-bottom: 15px; padding: 0; }
+.compact-nav .nav-item { display: grid; grid-template-columns: 1fr; place-items: center; padding: 0; margin-block: 1px; }
+.compact-nav .appearance-row, .compact-nav .sound-row { justify-content: center; padding: 0; }
+.compact-nav .sound-row[aria-pressed=false] .sound-icon { opacity: .4; }
+.compact-nav .nav-item.is-active { background: var(--blue-soft); box-shadow: inset 0 0 0 1px var(--blue); }
+@media (max-height: 795px) {
+  .sidebar { padding-block: 10px; margin-block: 9px; }
+  .brand { margin-bottom: 9px; }
+  .nav-label { margin-block: 8px 4px; }
+  .sidebar-spacer { min-height: 5px; }
+  .sidebar-foot { padding-top: 4px; }
+  .version { margin-top: 3px; }
+  .appearance-row, .sound-row { min-height: 33px; }
+  html.desktop-app .sidebar .shortcut-hint { display: none !important; }
+  .stage { padding-top: 17px; padding-bottom: 12px; }
+  .stage-header { margin-bottom: 13px; }
+}
+@media (max-height: 680px) {
+  .nav-item { height: 38px; }
+  .nav-label { margin-block: 6px 2px; font-size: 10px; }
+  .brand-mark, .brand-mark svg { width: 32px; height: 32px; }
+  .game-nav { gap: 2px; }
+  .home-spotlight { min-height: 176px; padding-block: 15px; }
+  .home-heading { margin: 12px 2px; }
+  .library-item { height: 61px; }
+  .library-item .nav-icon { width: 40px; }
+  .stage-title p { display: none; }
+  [data-view=home] .stage-title p { display: block; margin-top: 2px; }
+}
+@media (max-width: 1150px) {
+  .header-actions .meta-pill, .header-actions .rank-pill em { display: none; }
+  .library-list { gap: 0 16px; padding-inline: 15px; }
+  .library-item { gap: 10px; }
+  .library-item .nav-copy strong { font-size: 14px; }
+  .library-item .nav-copy small { font-size: 11px; }
+  .stage-title p { font-size: 11px; }
+  .sidebar .nav-item { gap: 8px; }
+}
+@media (max-width: 930px) {
+  .stage { padding-inline: 15px; }
+  .stage-title p { display: none; }
+  [data-view=home] .stage-title p { display: block; }
+  .library-item .nav-copy small { font-size: 10.5px; }
+  .header-actions .chip-pill > span:nth-child(2) { display: none; }
+}
+@media (max-width: 800px) {
+  html:not(.compact-nav) { --pane: 155px; }
+  .sidebar { margin-left: 7px; padding-inline: 6px; }
+  .sidebar .nav-item { padding-inline: 6px; }
+  .sidebar .nav-copy strong { font-size: 13px; }
+  .appearance-row small, .library-item .nav-copy small { display: none; }
+  .home-spotlight { padding-inline: 4%; }
+  .cup-art { width: 52%; right: 0; }
+  .spotlight-copy p { max-width: 200px; }
+}
+.less-motion *, .less-motion *::before, .less-motion *::after {
+  animation-duration: .001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .001ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* 游戏区与侧边控制 */
+.guess-layout, .gomoku-layout, .tiles-layout, .mines-layout, .puzzle-layout, .reader-layout {
+  grid-template-columns: minmax(0, 1fr) var(--rail);
+  gap: clamp(12px, 1.5vw, 22px);
+}
+.gomoku-layout, .tiles-layout, .mines-layout, .puzzle-layout {
+  min-height: auto;
+  max-width: 1090px;
+  margin: 0 auto;
+}
+.board-card { width: min(100%, max(325px, calc(100dvh - 229px))); padding: 14px; }
+.board-topline, .board-foot { padding-inline: 5px; }
+.board-tip, .tip-card p, .control-hint, .reader-note { font-size: 11.5px; line-height: 1.6; }
+.card-heading h3, .history-heading h3 { color: var(--text); font-size: 15px; letter-spacing: -.015em; }
+.card .result-badge, .turn-badge, .score-badge, .timer-badge, .move-badge { font-size: 12px; font-weight: 600; }
+.timer-badge, .score-badge, .move-badge { height: 27px; color: var(--text-2); padding-inline: 12px; }
+.tip-card { background: var(--glass); border-radius: 18px; }
+.tip-card strong, .difficulty-heading strong, .player-copy strong, .reader-last-read strong { font-size: 13px; }
+.stat-grid, .match-stats { gap: 8px; }
+.stat-block, .match-stats { border-radius: 16px; background: var(--card-soft); }
+.stat-block b, .match-stat b { color: var(--text); font-size: 25px; font-variant-numeric: tabular-nums; }
+.stat-block small, .match-stat small, .history-count, .player-copy small { font-size: 11px; }
+.player-row, .pool-player { border-radius: 16px; }
+.player-row.is-active, .pool-player.is-active { background: var(--blue-soft); border-color: transparent; }
+.player-avatar, .pool-avatar { border-radius: 50%; }
+.action-stack .full-button { min-height: 40px; height: 42px; border-radius: 99px; }
+.control-card .match-status { font-size: 12px; line-height: 1.6; }
+.board-frame { border-radius: 16px; box-shadow: 0 5px 13px #76461923, 0 2px 0 #bc9560; }
+.guess-card {
+  min-height: 464px;
+  background: radial-gradient(ellipse at 50% 30%, var(--blue-soft), transparent 60%), var(--card-bg);
+}
+.guess-card .orb {
+  --orb-ink: #0c7de8;
+  --orb-tint: #38c3f0;
+  width: clamp(155px, 25vh, 245px);
+  height: auto;
+  aspect-ratio: 1;
+  margin: 16px 0;
+  color: var(--text);
+  background: radial-gradient(ellipse at 43% 15%, var(--card-bg), transparent 75%), var(--glass);
+  border: 1px solid var(--edge);
+  box-shadow: inset 0 3px 6px var(--edge), inset 0 -6px 28px color-mix(in srgb, var(--orb-ink) 12%, transparent), 0 12px 30px #1c375511;
+}
+.guess-card .orb.is-high { --orb-ink: #ed6a1c; --orb-tint: #ffbd32; }
+.guess-card .orb.is-low { --orb-ink: #0387da; --orb-tint: #50d4e5; }
+.guess-card .orb.is-correct { --orb-ink: #18a866; --orb-tint: #5ed385; }
+.guess-card .orb::before {
+  inset: -13px;
+  border: 0;
+  background: conic-gradient(from 0deg, var(--orb-tint), var(--orb-ink) var(--remaining,100%), var(--track) var(--remaining,100%));
+  mask: radial-gradient(closest-side, transparent calc(100% - 9px), black calc(100% - 8px));
+}
+.guess-card .orb::after {
+  inset: -21px;
+  border: none;
+  background: repeating-conic-gradient(from 0deg, var(--text-3) 0deg .7deg, transparent .8deg 6deg);
+  mask: radial-gradient(closest-side, transparent calc(100% - 4px), black calc(100% - 3px));
+  opacity: .52;
+}
+.orb .orb-number, .orb .orb-number.is-question { color: var(--text); font-weight: 700; font-size: clamp(54px, 8vh, 84px); }
+.orb .orb-label, .orb .orb-hint { font-size: 12px; color: var(--text-2); letter-spacing: 0; }
+.guess-main { gap: 18px; }
+.status-pill, .round-info, .range-caption, .range-caption strong { font-size: 12px; }
+.range-caption strong { color: var(--blue); }
+.range-bar { height: 7px; }
+.guess-main .feedback { padding: 10px 16px; border-radius: 18px; background: var(--card-soft); }
+.feedback-copy strong { font-size: 14px; }
+.feedback-copy span { font-size: 12px; }
+.guess-form .number-field input { border-radius: 99px; padding-left: 19px; font-size: 16px; }
+.guess-form .number-field input:focus { outline: none; box-shadow: 0 0 0 3px var(--blue-soft); }
+.guess-form .guess-submit { min-height: 48px; }
+.ghost-icon-button { width: 32px; height: 32px; color: var(--blue); border-radius: 50%; background: var(--blue-soft); }
+.empty-state .empty-icon { width: 48px; height: 48px; border-radius: 15px; color: var(--blue); background: var(--blue-soft); }
+.history-item { font-size: 13px; border-radius: 13px; }
+.tiles-board { background: #e2ded9; box-shadow: inset 0 2px 5px #5b43281c; }
+.tiles-board .tile-cell { background: #afa09036; }
+.tiles-board .tile { box-shadow: 0 3px 5px #38220417, inset 0 1px 0 #fff8; border-radius: 14px; }
+.tiles-board .tile-2 { background: #fffcf6; color: #574735; }
+.tiles-board .tile-4 { background: #ffe0a3; color: #714120; }
+.tiles-board .tile-8 { background: #f29842; color: #4c260a; }
+.tiles-board .tile-16 { background: #e16c23; }
+.tiles-board .tile-32 { background: #e2463b; }
+.tiles-board .tile-64 { background: #be2641; }
+.tiles-board :is(.tile-128,.tile-256,.tile-512,.tile-1024,.tile-2048) { color: #4d310e; }
+.mines-board { background: #d8e3ef; box-shadow: inset 0 1px 4px #0835631a; }
+.mines-board .mine-cell:not(.revealed,.flagged,.exploded,.mine,.wrong) {
+  border: 1px solid #fff9;
+  background: linear-gradient(165deg, #fff, #e9f1fb);
+  box-shadow: 0 2px 0 #abc1d9, 0 3px 4px #16306112;
+}
+.mines-board .mine-cell.revealed:not(.exploded) { background: #adc1da3b; }
+.mines-board .mine-cell.exploded { background: #ed4a49; color: white; }
+.mines-board .mine-cell.flagged { background: #ffebdf; color: #cf3b2a; }
+.puzzle-board { background: #d2e6e4; box-shadow: inset 0 1px 5px #17373015; }
+.puzzle-board .puzzle-tile { background: linear-gradient(155deg,#fff,#f1faf8); color: #174d4c; box-shadow: 0 2px 0 #a2c8c4; }
+.puzzle-board .puzzle-tile.is-placed { background: #137563; color: white; border-color: #167058; }
+.puzzle-tile.is-placed::after { background: #bff4cd; opacity: 1; }
+[data-scheme=dark] .tiles-board { background: #302f32; }
+[data-scheme=dark] .mines-board, [data-scheme=dark] .puzzle-board { background: #191f28; }
+[data-scheme=dark] .mines-board .mine-cell:not(.revealed,.flagged,.exploded,.mine,.wrong),
+[data-scheme=dark] .puzzle-board .puzzle-tile:not(.is-placed) {
+  color: #edfaff;
+  background: linear-gradient(165deg,#49596d,#354359);
+  border-color: #ffffff1b;
+  box-shadow: 0 2px 0 #101625;
+}
+[data-scheme=dark] .mines-board .mine-cell.revealed:not(.exploded) { background: #28303a; }
+[data-scheme=dark] .mines-board :is(.mine,.n7,.n8) { color: #f3f6fa; }
+[data-scheme=dark] .mines-board .n1 { color: #7cbbff; }
+[data-scheme=dark] .mines-board .n2 { color: #83e4ae; }
+[data-scheme=dark] .mines-board .n3 { color: #ff928b; }
+[data-scheme=dark] .mines-board .n4 { color: #c5adff; }
+[data-scheme=dark] .mines-board .n5 { color: #ffd096; }
+[data-scheme=dark] .mines-board .n6 { color: #82e2f6; }
+.pool-card { padding: 16px 18px; }
+.pool-new, .pool-shoot { min-height: 36px; height: 36px; padding-inline: 16px; font-size: 13px; }
+.pool-card .pool-scoreboard { gap: 12px; margin: 12px 0; }
+.pool-score { font-size: 24px; color: var(--text); }
+.pool-player-copy strong, .pool-status { font-size: 13px; }
+.pool-player-copy small, .pool-power, .pool-power b { font-size: 11px; }
+.pool-controls { margin-top: 12px; gap: 16px; }
+.pool-power input { accent-color: var(--blue); }
+.pool-card .pool-table-wrap :is(#poolCanvas,#pool3dCanvas,#poolGuideCanvas) {
+  border-radius: 19px;
+  box-shadow: 0 3px 12px #08282124;
+}
+.reader-shelf-title .eyebrow { display: none; }
+.reader-shelf-title h3 { font-size: 22px; }
+.reader-shelf-title p { font-size: 12px; }
+.reader-import-button, .reader-empty .secondary-button { min-height: 38px; font-size: 13px; border-radius: 99px; }
+.reader-empty { border: 1px dashed var(--input-border); border-radius: 19px; background: radial-gradient(ellipse at 50% 42%, #ffb34513,transparent 65%); }
+.reader-empty .reader-empty-icon { background: linear-gradient(145deg,#ffad49,#ee5f21); color: white; box-shadow: 0 8px 18px #e06e2026,inset 0 1px 0 #fff8; }
+.reader-empty p, .reader-drop-hint { font-size: 12px; }
+.reader-metric { background: var(--card-soft); border-radius: 18px; }
+.reader-books { padding: 8px; gap: 24px 18px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.reader-book-cover { border-radius: 5px 13px 13px 5px; box-shadow: inset 4px 0 2px #ffffff25, inset 10px 0 6px #0b0d1733, 0 7px 13px #20304225; }
+.reader-book-cover strong { font-size: 18px; }
+.reader-toolbar, .reader-footer { padding-inline: 24px; }
+.reader-tool, .reader-page-button, .reader-panel-close { background: color-mix(in srgb, var(--reader-text) 6%, transparent); border-radius: 99px; min-height: 36px; font-size: 13px; }
+.reader-settings, .reader-toc { margin: 10px; border-radius: 20px; box-shadow: 0 10px 36px #141d3021; overflow: auto; }
+.reader-toc-item { font-size: 13px; border-radius: 13px; }
+.reader-chapter-heading { font-size: 1.55em; font-weight: 700; letter-spacing: 0; }
+.reader-setting input { accent-color: var(--reader-text); }
+@media (max-height: 790px) {
+  .board-card { width: min(100%, max(325px, calc(100dvh - 198px))); }
+  .game-side .control-card, .players-card, .gomoku-side .control-card { padding: 14px; }
+  .card-heading h3, .history-heading h3 { font-size: 14px; }
+  .pool-card { padding: 12px 16px; }
+  .pool-card .pool-scoreboard, .pool-card .pool-controls { margin: 6px 0; }
+}
+@media (max-height: 680px) {
+  .guess-main { gap: 12px; padding-block: 7px; }
+  .guess-main .orb { width: 136px; margin-block: 20px; }
+  .guess-main .feedback { min-height: 44px; padding: 7px 12px; }
+  .guess-card { padding: 13px 18px; }
+  .board-card { width: min(100%, max(325px, calc(100dvh - 181px))); padding: 11px; }
+  .board-tip, .tip-card p, .control-hint { font-size: 10.5px; }
+  .players-card, .gomoku-side .control-card { padding: 10px 13px; }
+  .action-stack .full-button { min-height: 33px; height: 34px; }
+  .match-stat b { font-size: 21px; }
+  .pool-player { padding: 4px 10px; }
+  .pool-controls { margin: 0; }
+}
+@media (max-width: 950px) {
+  :root { --rail: 225px; }
+  .game-side .control-card, .reader-info-card, .stats-card { padding: 14px; }
+  .control-card .match-status { font-size: 11px; }
+  .player-row { padding-inline: 5px; }
+  .segmented button { font-size: 11px; }
+  .guess-submit { min-width: 96px; padding-inline: 12px; }
+  .field-suffix { display: none; }
+  .pool-controls { gap: 9px; }
+  .reader-shelf-card { padding: 16px; }
+  .reader-empty p { font-size: 11px; }
+  .reader-shelf-title h3 { font-size: 20px; }
+}
+
   </style>
   <style>
 /* ==========================================================================
@@ -4993,16 +5570,14 @@ html.desktop-app .app-shell {
   font-variant-numeric: tabular-nums;
 }
 
-@media (prefers-color-scheme: dark) {
-  .chip-pill {
+:where(html[data-scheme=dark]) .chip-pill {
     border-color: rgba(255, 255, 255, 0.1);
     background: linear-gradient(135deg, rgba(83, 65, 35, 0.88), rgba(51, 43, 29, 0.9));
     color: #f1ce88;
   }
-  .chip-pill b {
+:where(html[data-scheme=dark]) .chip-pill b {
     color: #ffe9b2;
   }
-}
 
 .nav-icon-casino {
   color: #9a6a1f;
@@ -8160,6 +8735,189 @@ html.desktop-app .app-shell {
   .event-medals > div { gap: 6px; }
 }
 
+/* 牌桌和钱包 */
+.casino-lobby { gap: 16px; }
+.casino-hero {
+  align-items: center;
+  padding: clamp(22px, 4vh, 40px) 4%;
+  background: radial-gradient(ellipse at 94% -25%, #246b79, transparent 70%), linear-gradient(135deg,#142939,#115353);
+  box-shadow: 0 12px 28px -23px #05262e79, inset 0 1px 0 #ffffff45;
+}
+.casino-hero::after { right: 24%; bottom: -230px; opacity: .54; }
+.casino-hero .chip-wallet {
+  flex: 1;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  backdrop-filter: none;
+}
+.chip-wallet-label, .chip-wallet-debt, .chip-wallet-profit, .casino-hero-copy p { font-size: 12.5px; color: #ddedeccc; }
+.chip-wallet-value { margin: 3px 0 9px; color: white; font-size: clamp(30px, 3.6vw, 52px); letter-spacing: -.04em; }
+.chip-wallet-debt b, .chip-wallet-profit b { color: #fff; }
+.casino-hero-copy { width: 49%; }
+.wallet-credit { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; }
+.wallet-credit strong { font-size: 16px; color: #ffe5aa; }
+.casino-hero-copy progress { width: 100%; height: 7px; margin: 10px 0 2px; appearance: none; }
+.casino-hero-copy progress::-webkit-progress-bar { border-radius: 8px; background: #ffffff2a; }
+.casino-hero-copy progress::-webkit-progress-value { border-radius: 8px; background: #ffdf97; }
+.casino-hero-copy .chip-wallet-actions { margin-top: 16px; gap: 6px; }
+.chip-wallet-actions .chip-wallet-button {
+  padding: 0 14px;
+  border: 0;
+  border-radius: 24px;
+  background: #fff2;
+  color: white;
+  min-height: 34px;
+  font-size: 12px;
+}
+.chip-wallet-actions .chip-wallet-button[data-action=daily] { background: #ffdf97; color: #392807; }
+.chip-wallet-button:not(:disabled):hover { filter: brightness(1.1); }
+.casino-section-head h3 { font-size: 20px; }
+.casino-fair-note { font-size: 12px; }
+.casino-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.casino-grid .casino-card {
+  min-height: clamp(87px, 12.8vh, 120px);
+  border-radius: 21px;
+  padding: 14px 18px;
+  gap: 15px;
+}
+.casino-card::after { display: none; }
+.casino-card-icon { border-radius: 28%; }
+.casino-card-body strong { font-size: 17px; }
+.casino-card-body small { font-size: 12px; }
+.casino-card .casino-card-arrow {
+  position: static;
+  margin-left: auto;
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--text-3);
+  border-top: 2px solid var(--text-3);
+  border-radius: 1px;
+  opacity: .6;
+  font-size: 0;
+  transform: rotate(45deg);
+}
+.casino-card:hover .casino-card-arrow { transform: translateX(2px) rotate(45deg); }
+.casino-game-bar { min-height: 38px; }
+.casino-game-view { gap: 12px; }
+.casino-game-title .casino-kicker, .event-board .casino-kicker { color: var(--blue); letter-spacing: .06em; font-size: 11px; }
+.casino-back, .casino-mini-wallet {
+  border: 0;
+  min-height: 34px;
+  padding: 8px 14px;
+  font-size: 12px;
+  border-radius: 20px;
+  background: var(--glass);
+  box-shadow: var(--card-shadow);
+}
+.casino-back { color: var(--blue); }
+.casino-mini-wallet b { font-size: 13px; }
+.casino-start {
+  max-width: 820px;
+  width: 100%;
+  margin: 0 auto;
+  grid-template-columns: auto minmax(0,1fr);
+  gap: 16px;
+  align-items: center;
+}
+.casino-start-copy h3 { font-size: 21px; margin: 0 0 3px; }
+.casino-start-copy p { font-size: 13px; }
+.casino-start .casino-start-note { font-size: 12px !important; }
+.casino-start-actions { grid-column: 1/-1; border: none; background: none; padding: 0; gap: 14px; }
+.table-tier-tabs, .chip-modal-tabs { display: flex; padding: 4px; gap: 3px; margin: 0; background: var(--track); border-radius: 99px; }
+.table-tier-button, .chip-modal-tabs button {
+  flex: 1;
+  border: none;
+  border-radius: 99px;
+  color: var(--text-2);
+  min-height: 33px;
+  font-size: 13px;
+}
+.table-tier-button.is-active, .chip-modal-tabs button.is-active {
+  background: var(--nav-active);
+  color: var(--text);
+  font-weight: 650;
+  box-shadow: var(--card-shadow);
+}
+.table-tier-button:disabled { opacity: .66; }
+.bet-label { font-size: 13px; }
+.bet-label b { font-size: 20px; font-variant-numeric: tabular-nums; margin: 0 4px; }
+.bet-options { gap: 7px; }
+.bet-chip { font-size: 13px; min-width: 55px; flex: 1; min-height: 39px; border-radius: 13px; color: var(--text); background: var(--card-soft); }
+.bet-chip.is-active { background: #0874e6; color: white; }
+.bet-chip-allin { color: #915912; background: #ffb53025; white-space: nowrap; }
+[data-scheme=dark] .bet-chip-allin:not(.is-active) { color: #ffda8c; }
+.bet-chip-allin.is-active { color: white; background: #9b641f; }
+.bet-allin-note, .casino-start-hint { margin: 0; font-size: 12px; line-height: 1.55; }
+.casino-entry-row { display: flex; margin-top: 6px; gap: 12px; }
+.casino-entry-row .casino-start-button { flex: 1; min-height: 43px; font-size: 15px; }
+.casino-entry-row .casino-start-loan { width: auto; min-width: 105px; }
+.casino-actionbar, .mj-actionbar {
+  padding: 10px 12px;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
+  border-radius: 19px;
+}
+.casino-actionbar .primary-button, .casino-actionbar .secondary-button { min-height: 35px; font-size: 13px; border-radius: 23px; }
+.casino-bet-note, .casino-thinking { font-size: 12px; }
+.bj-felt, .tc-felt, .sb-felt, .ddz-table, .mj-table {
+  background: radial-gradient(ellipse at 45% -10%, #215e50, transparent 75%), linear-gradient(140deg, #11473e, #0a2927);
+}
+.bj-side-label, .tc-message, .tc-seat-name, .sb-message { font-size: 12px; color: #d3e8e0; }
+.tc-seat small, .tc-seat-name, .bj-hand-note, .tc-vs { font-size: 12px; }
+.tc-player { align-items: center; }
+.tc-message { text-align: center; }
+.ddz-table .ddz-avatar, .mj-table .mj-avatar { border-radius: 50%; }
+.ddz-seat-copy small, .mj-seat-copy small { color: #c2ded4; }
+.ddz-seat-copy strong, .mj-seat-copy strong { font-size: 12px; }
+.ddz-actionbar, .mj-table .mj-actionbar { background: #ffffff12; border-color: #ffffff1f; box-shadow: none; }
+.ddz-actionbar .secondary-button, .mj-actionbar .secondary-button { color: #f5f7ff; background: #ffffff21; }
+.ddz-actionbar .casino-bet-note, .mj-actionbar .casino-bet-note, .mj-actionbar .casino-bet-note b { color: #dce7e3; }
+.chip-modal-body .chip-bank-rule, .chip-credit-line { background: var(--blue-soft); border: none; border-radius: 14px; }
+.chip-modal .chip-bank-rule b, .chip-modal .chip-credit-line b { color: var(--blue); }
+.chip-modal .chip-auto-toggle.is-on { background: #167858; color: white; border: 0; }
+.chip-modal .chip-modal-head .casino-kicker { display: none; }
+.chip-modal .chip-modal-head h3 { margin-top: 0; font-size: 24px; }
+.chip-modal .chip-modal-summary b { font-size: 16px; }
+.chip-modal .chip-modal-summary span, .chip-modal .chip-bank-rule span, .chip-modal .chip-input-label,
+.chip-modal .chip-modal-note, .chip-modal .chip-credit-line, .chip-modal .chip-credit-progress { font-size: 12px; }
+.chip-modal .chip-loan-presets button, .chip-modal .chip-repay-presets button { min-height: 32px; padding-inline: 10px; border-radius: 14px; font-size: 12px; }
+.chip-modal .chip-input-row input { border-radius: 13px; font-size: 15px; }
+.event-board .event-cup { border-radius: 20px; }
+.event-board .event-cup li, .event-board h4 { letter-spacing: 0; }
+.event-medals > div { padding: 7px 0; }
+@media (max-width: 1024px) {
+  .casino-grid .casino-card { gap: 12px; padding: 12px; }
+  .casino-grid .casino-card-icon { width: 46px; height: 46px; font-size: 19px; }
+  .casino-card-body small { font-size: 11.5px; }
+  .chip-wallet-actions .chip-wallet-button { padding: 0 10px; }
+  .casino-actionbar .primary-button, .casino-actionbar .secondary-button { padding: 0 11px; font-size: 12px; }
+}
+@media (max-height: 710px) {
+  .casino-lobby { gap: 11px; }
+  .casino-hero { padding: 17px 22px; }
+  .casino-hero-copy .chip-wallet-actions { margin-top: 10px; }
+  .casino-grid { gap: 10px; }
+  .casino-grid .casino-card { min-height: 82px; }
+  .casino-start { padding: 17px; gap: 12px; }
+  .casino-start-actions { gap: 9px; }
+  .casino-start-copy .casino-start-note { margin-top: 1px !important; }
+  .casino-game-view { gap: 8px; }
+  .chip-modal .chip-modal-head p, .chip-modal .chip-modal-foot { display: none; }
+  .sb-table .sb-felt { padding: 10px 14px; }
+  .sb-table .sb-tray { padding: 6px 12px; }
+  .sb-die { width: 44px; height: 44px; padding: 6px; }
+  .sb-die > i { width: 7px; height: 7px; }
+  .sb-areas { margin-top: 9px; }
+  .sb-table .sb-area { min-height: 58px; padding: 6px 10px; }
+  .sb-table .sb-result { padding: 8px 11px; margin-top: 8px; }
+  .sb-table .sb-message { margin-top: 5px; font-size: 11px; }
+}
+
   </style>
   <style>
 /* 玩家称号与挑战进度 */
@@ -8504,6 +9262,27 @@ html.desktop-app .app-shell {
   }
 }
 
+/* 顶栏账户与称号 */
+.header-actions .rank-pill, .header-actions .chip-pill {
+  height: 36px;
+  padding: 0 10px;
+  gap: 7px;
+  border: none;
+  box-shadow: none;
+  background: none;
+  color: var(--text-2);
+}
+.header-actions .rank-pill-copy small { display: none; }
+.header-actions .rank-pill-copy b, .header-actions .chip-pill b { font-size: 13px; font-weight: 650; color: var(--text); }
+.header-actions .rank-pill em { color: var(--text-2); font-size: 11px; }
+.header-actions .rank-pill-dot { color: #fff; background: linear-gradient(155deg, #ecb64a, #ba7213); }
+.header-actions .chip-pill-dot { width: 17px; height: 17px; border: 1px solid #cb902c; }
+.rank-modal .rank-row { border-radius: 15px; padding: 11px 14px; }
+.rank-modal .rank-row-copy strong, .rank-modal .rank-hard-item strong { font-size: 13px; }
+.rank-modal .rank-row-copy small { font-size: 11px; }
+.rank-modal .rank-row.is-current { border-color: var(--blue); background: var(--blue-soft); }
+.rank-modal .rank-row.is-current .rank-row-state { color: var(--blue); }
+
   </style>
 </head>
 <body>
@@ -8592,6 +9371,14 @@ html.desktop-app .app-shell {
         </div>
       </div>
 
+      <button class="nav-item nav-today" type="button" data-game="home" aria-pressed="false">
+        <span class="nav-icon nav-icon-home" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+            <path d="M3 10.4 12 3l9 7.4v9.2a1.4 1.4 0 0 1-1.4 1.4h-5v-7.2H9.4V21h-5A1.4 1.4 0 0 1 3 19.6Z" fill="currentColor" fill-opacity=".21"/>
+          </svg>
+        </span>
+        <span class="nav-copy"><strong>今天</strong></span>
+      </button>
       <p class="nav-label">游戏</p>
       <nav class="game-nav" aria-label="选择游戏">
         <button class="nav-item is-active" type="button" data-game="guess" aria-pressed="true">
@@ -8682,10 +9469,12 @@ html.desktop-app .app-shell {
         <button class="nav-item" type="button" data-game="pool" aria-pressed="false">
           <span class="nav-icon nav-icon-pool" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="7.3" fill="currentColor"/>
-              <circle cx="12" cy="12" r="3.1" fill="rgba(255,255,255,.94)"/>
-              <path d="M10.5 9.3h3v1.3h-1.8v.8h1.5v1.2h-1.5v.9h1.9v1.3h-3.1z" fill="#24352d"/>
-              <path d="M3.4 20.6l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>
+              <circle cx="12" cy="12" r="10" fill="#172c31"/>
+              <circle cx="12" cy="12" r="6.9" fill="#fcfffd"/>
+              <g stroke="#172c31" stroke-width="1.65">
+                <ellipse cx="12" cy="9.8" rx="2.2" ry="2"/>
+                <ellipse cx="12" cy="14" rx="2.65" ry="2.2"/>
+              </g>
             </svg>
           </span>
           <span class="nav-copy">
@@ -8701,8 +9490,7 @@ html.desktop-app .app-shell {
             <svg viewBox="0 0 24 24" fill="none">
               <rect x="4.2" y="6.2" width="10.6" height="14" rx="2.2" fill="currentColor" opacity=".3" transform="rotate(-10 9.5 13.2)"/>
               <rect x="8.4" y="4.6" width="10.6" height="14" rx="2.2" fill="currentColor" opacity=".92" transform="rotate(7 13.7 11.6)"/>
-              <circle cx="13.8" cy="11.8" r="3" fill="rgba(255,255,255,.92)"/>
-              <path d="M12.4 11.8h2.8M13.8 10.4v2.8" stroke="#24352d" stroke-width="1.1" stroke-linecap="round"/>
+              <path d="m14.2 8.2 2.5 3.5-3.4 3.9-2.4-4.2Z" fill="#b92e32"/>
             </svg>
           </span>
           <span class="nav-copy">
@@ -8745,6 +9533,12 @@ html.desktop-app .app-shell {
       </div>
 
       <footer class="sidebar-foot">
+        <button class="appearance-row" id="appearanceButton" type="button" aria-label="外观设置" title="外观设置">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/>
+          </svg>
+          <span>外观</span><small id="appearanceValue">跟随系统</small>
+        </button>
         <button class="sound-row" id="soundToggle" type="button" aria-pressed="true">
           <span class="sound-label">
             <span class="sound-icon" id="soundIcon" aria-hidden="true">
@@ -8770,6 +9564,11 @@ html.desktop-app .app-shell {
 
     <section class="stage">
       <header class="stage-header">
+        <button class="icon-button" id="sidebarToggle" type="button" aria-label="收起侧栏" title="收起侧栏">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <rect x="2.5" y="4" width="19" height="16" rx="4"/><path d="M9 4v16M5.5 8h.5m-.5 4H6"/>
+          </svg>
+        </button>
         <div class="stage-title" id="stageTitle">
           <span class="eyebrow" id="eyebrow">NUMBER GUESSING</span>
           <h2 id="pageTitle">猜数字</h2>
@@ -8777,7 +9576,11 @@ html.desktop-app .app-shell {
         </div>
         <div class="header-actions">
           <button class="rank-pill" id="rankCard" type="button" title="查看玩家称号与挑战进度">
-            <span class="rank-pill-dot" aria-hidden="true">冠</span>
+            <span class="rank-pill-dot" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m3 7 5.2 4 3.8-7 3.8 7L21 7l-2 10H5ZM6 20h12"/>
+              </svg>
+            </span>
             <span class="rank-pill-copy"><small>称号</small><b id="rankTitle">初入闲趣</b></span>
             <em id="rankScore">0 分</em>
           </button>
@@ -8810,6 +9613,101 @@ html.desktop-app .app-shell {
       </header>
 
       <div class="views">
+        <section class="view home-view" id="homeView" aria-labelledby="pageTitle" hidden>
+          <div class="home-spotlight">
+            <div class="spotlight-copy">
+              <span class="spotlight-category">本机赛事</span>
+              <h3>闲趣杯</h3>
+              <p id="cupSummary">21 点、骰宝、炸金花，连闯三关。</p>
+              <button type="button" class="spotlight-button" id="homeCup">查看挑战
+                <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg>
+              </button>
+            </div>
+            <svg class="cup-art" viewBox="0 0 490 275" aria-hidden="true">
+              <defs>
+                <linearGradient id="cupGold">
+                  <stop stop-color="#c96b17"/><stop offset=".09" stop-color="#ffe590"/><stop offset=".21" stop-color="#fffbc8"/>
+                  <stop offset=".42" stop-color="#ffcf52"/><stop offset=".68" stop-color="#f2a124"/>
+                  <stop offset=".88" stop-color="#ac541a"/><stop offset=".98" stop-color="#ffdf6b"/>
+                </linearGradient>
+                <linearGradient id="cupLip" x2="0" y2="1">
+                  <stop stop-color="#fffcca"/><stop offset=".45" stop-color="#ffd963"/><stop offset="1" stop-color="#d77914"/>
+                </linearGradient>
+                <linearGradient id="cupFoot">
+                  <stop stop-color="#172643"/><stop offset=".2" stop-color="#466077"/><stop offset=".62" stop-color="#203353"/><stop offset="1" stop-color="#101c35"/>
+                </linearGradient>
+                <linearGradient id="cardFace" x1=".15" y1="0" x2=".8" y2="1">
+                  <stop stop-color="#fff"/><stop offset=".7" stop-color="#fff5da"/><stop offset="1" stop-color="#e3cdaa"/>
+                </linearGradient>
+                <radialGradient id="redDie" cx=".24" cy=".16" r=".98">
+                  <stop stop-color="#ff916d"/><stop offset=".5" stop-color="#fa5645"/><stop offset="1" stop-color="#b41830"/>
+                </radialGradient>
+                <g id="goldChip">
+                  <circle r="30" fill="#bf661e"/><circle cy="-4" r="30" fill="url(#cupLip)" stroke="#ffe792" stroke-width="1.6"/>
+                  <circle cy="-4" r="26" fill="none" stroke="#ffffd8" stroke-width="6" stroke-dasharray="10 10.42"/>
+                  <circle cy="-4" r="19" fill="#f4a329" stroke="#ffeaa4" stroke-width="2"/>
+                  <path d="m0-18 10 14L0 10-10-4Z" fill="#fff3ac"/>
+                </g>
+                <path id="glint" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12Z" fill="#fffac6"/>
+                <path id="heart" d="M0 20C-4 16-22 4-22-8C-22-22-6-24 0-13C6-24 22-22 22-8C22 4 4 16 0 20Z" fill="#e6484a"/>
+              </defs>
+              <ellipse cx="255" cy="245" rx="167" ry="13" fill="#062b39" opacity=".19"/>
+              <g transform="translate(355 128) rotate(24)">
+                <rect x="-49" y="-69" width="103" height="146" rx="13" fill="#c89f68"/>
+                <rect x="-51" y="-72" width="103" height="146" rx="13" fill="url(#cardFace)" stroke="#fff"/>
+                <text x="-42" y="-44" font-size="23" font-weight="800" fill="#d63844">A</text>
+                <use href="#heart" transform="translate(-34 -31) scale(.36)"/>
+                <use href="#heart" transform="scale(1.22)"/>
+                <use href="#heart" transform="translate(34 51) rotate(180) scale(.38)"/>
+              </g>
+              <g transform="translate(250 11) rotate(-7 0 125)">
+                <path d="M-61 49H-103Q-105 111-45 118M61 49H103Q105 111 45 118" fill="none" stroke="#be6b23" stroke-linejoin="round" stroke-width="15"/>
+                <path d="M-61 46H-103Q-105 108-45 115M61 46H103Q105 108 45 115" fill="none" stroke="url(#cupLip)" stroke-linejoin="round" stroke-width="11"/>
+                <path d="M-13 135Q-7 181-32 191L-36 200H36L32 191Q7 181 13 135Z" fill="url(#cupGold)"/>
+                <path d="M-73 30Q-73 144 0 151Q73 144 73 30Z" fill="url(#cupGold)"/>
+                <path d="M-68 78Q-37 116 48 104Q32 145 0 148Q-48 144-68 78Z" fill="#b44a0f" opacity=".18"/>
+                <ellipse cy="31" rx="76" ry="14" fill="url(#cupLip)"/>
+                <ellipse cy="29" rx="68" ry="8" fill="#b56821"/>
+                <path d="M-64 31Q0 20 64 31Q0 41-64 31" fill="#efab36"/>
+                <circle cy="88" r="33" fill="#c67218" opacity=".52"/>
+                <circle cy="86" r="32" fill="url(#cupLip)" stroke="#fff4ad" stroke-width="2"/>
+                <path d="m0 62 7 15 17 3-12 12 3 16-15-8-15 8 3-16-12-12 17-3Z" fill="#a85219"/>
+                <path d="m0 60 7 15 17 3-12 12 3 16-15-8-15 8 3-16-12-12 17-3Z" fill="#fff7bc"/>
+                <rect x="-42" y="191" width="84" height="11" rx="5" fill="url(#cupLip)"/>
+                <path d="M-53 201H53L62 233H-62Z" fill="url(#cupFoot)"/>
+                <rect x="-65" y="230" width="130" height="8" rx="4" fill="url(#cupGold)"/>
+                <rect x="-29" y="207" width="58" height="17" rx="4" fill="url(#cupLip)"/>
+                <path d="M-17 215H17" stroke="#ae6325" stroke-width="3" stroke-linecap="round"/>
+                <use href="#glint" transform="translate(-59 41) scale(1.45)"/>
+              </g>
+              <g transform="translate(98 141) rotate(-19)">
+                <path d="M5 0 84-5Q96-6 96 5V80Q96 88 88 92L75 99 0 12Z" fill="#9c1c36"/>
+                <path d="M-4 7 10-3 85-5Q97-6 91 1L75 12Z" fill="#ffa882"/>
+                <rect x="-9" y="5" width="90" height="94" rx="17" fill="url(#redDie)" stroke="#ff927b" stroke-width="2"/>
+                <g fill="#fff6e2">
+                  <circle cx="13" cy="28" r="7.6"/><circle cx="59" cy="28" r="7.6"/>
+                  <circle cx="36" cy="52" r="7.6"/><circle cx="13" cy="76" r="7.6"/><circle cx="59" cy="76" r="7.6"/>
+                </g>
+              </g>
+              <use href="#goldChip" transform="translate(348 230) rotate(-14) scale(1.22 .78)"/>
+              <use href="#goldChip" transform="translate(345 219) rotate(-14) scale(1.22 .78)"/>
+              <use href="#goldChip" transform="translate(339 208) rotate(-14) scale(1.22 .78)"/>
+              <use href="#goldChip" transform="translate(93 75) rotate(31) scale(.63 .85)"/>
+              <use href="#glint" transform="translate(400 52)"/>
+              <use href="#glint" transform="translate(60 158) scale(.72)"/>
+              <use href="#glint" transform="translate(423 198) scale(.9)"/>
+              <path d="m141 24 6 9m293 74 12-6M46 214l-9 5m235-205 5-10" stroke="#7cecd0" fill="none" stroke-linecap="round" stroke-width="5"/>
+            </svg>
+          </div>
+          <div class="home-heading">
+            <h3>我的游戏与阅读</h3>
+            <div class="segmented segmented-two" id="homeFilter" role="group" aria-label="首页筛选">
+              <button type="button" data-filter="all" class="is-active" aria-pressed="true">全部</button>
+              <button type="button" data-filter="recent" aria-pressed="false">最近打开</button>
+            </div>
+          </div>
+          <div class="library-list" id="libraryList"></div>
+        </section>
         <!-- 猜数字 -->
         <section class="view guess-view is-active" id="guessView" aria-labelledby="pageTitle">
           <div class="guess-layout">
@@ -8834,7 +9732,7 @@ html.desktop-app .app-shell {
                 <div class="orb" id="guessOrb" aria-hidden="true">
                   <span class="orb-label">我的猜测</span>
                   <span class="orb-number" id="guessNumber">?</span>
-                  <span class="orb-hint">1 — 100</span>
+                  <span class="orb-hint">1 – 300</span>
                 </div>
 
                 <div class="feedback" id="feedback" role="status" aria-live="polite">
@@ -8933,7 +9831,7 @@ html.desktop-app .app-shell {
                 </span>
                 <div>
                   <strong>二分法小提示</strong>
-                  <p>每次都猜范围的正中间，7 次以内几乎一定能猜中。</p>
+                  <p>每次猜剩余范围的中间数，最多 9 次就能猜中。</p>
                 </div>
               </section>
             </aside>
@@ -9480,6 +10378,19 @@ html.desktop-app .app-shell {
     </footer>
   </div>
 
+  <dialog class="appearance-sheet" id="appearanceSheet" aria-labelledby="appearanceTitle">
+    <form method="dialog">
+      <header><h3 id="appearanceTitle">外观</h3><button type="submit">完成</button></header>
+      <div class="appearance-choices" role="group" aria-label="色彩模式">
+        <button type="button" data-scheme-choice="light"><i></i>浅色</button>
+        <button type="button" data-scheme-choice="dark"><i></i>深色</button>
+        <button type="button" data-scheme-choice="auto"><i></i>跟随系统</button>
+      </div>
+      <label class="pref-toggle">精简侧栏<input type="checkbox" role="switch" id="compactOption"></label>
+      <label class="pref-toggle">减弱动态效果<input type="checkbox" role="switch" id="motionOption"></label>
+      <p>外观仅保存在本机。阅读页面可单独选择纸张、纯白或夜间模式。</p>
+    </form>
+  </dialog>
   <div class="modal-backdrop" id="helpModal" hidden>
     <section class="help-modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
       <button class="modal-close" id="closeHelp" type="button" aria-label="关闭玩法说明">
@@ -14875,7 +15786,7 @@ html.desktop-app .app-shell {
       kicker: 'ZHA JIN HUA · 三张牌',
       icon: '炸',
       tone: 'gold',
-      desc: '四人局，迎战稳守、激进和诈唬型对手。',
+      desc: '四人局，闷跟或看牌比大小。',
       note: '特殊235只吃豹子。'
     },
     sicbo: {
@@ -14968,6 +15879,9 @@ html.desktop-app .app-shell {
     chipModal.hidden = true;
     chipModal.addEventListener('click', handleChipModalClick);
     chipModal.addEventListener('input', handleChipModalInput);
+    chipModal.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closeChipModal();
+    });
     document.body.appendChild(chipModal);
     return chipModal;
   }
@@ -14976,13 +15890,17 @@ html.desktop-app .app-shell {
     if (events.session) return;
     ensureChipModal();
     chipModal.dataset.tab = tab || 'loan';
+    chipModal.dataset.trigger = tab || 'loan';
     chipModal.hidden = false;
+    document.querySelector('.app-shell').inert = true;
     renderChipModal(chipModal.dataset.tab);
   }
 
   function closeChipModal() {
     if (chipModal) chipModal.hidden = true;
+    document.querySelector('.app-shell').inert = false;
     refreshScreen();
+    root.querySelector(`[data-action="${chipModal.dataset.trigger}"]`)?.focus({ preventScroll: true });
   }
 
   function refreshScreen() {
@@ -15080,6 +15998,7 @@ html.desktop-app .app-shell {
 
   function renderChipModal(tab) {
     if (!chipModal) return;
+    const focused = document.activeElement;
     const debt = wallet.debt || 0;
     const net = wallet.netWorth();
     const profit = wallet.profit();
@@ -15230,6 +16149,9 @@ html.desktop-app .app-shell {
       ${body}
       <p class="chip-modal-foot">仅本机虚拟数据。</p>
     </section>`;
+    const previous = focused.dataset.chipAction;
+    const focusTarget = previous ? chipModal.querySelector(`[data-chip-action="${previous}"]:enabled`) : null;
+    (focusTarget || chipModal.querySelector(`[data-chip-tab="${activeTab}"]`)).focus({ preventScroll: true });
   }
 
   function cardHtml(card, hidden, extraClass) {
@@ -15426,6 +16348,7 @@ html.desktop-app .app-shell {
     const allInValue = Math.min(chips(), maxBet);
     return `<div class="bet-options" role="group" aria-label="底注">
       ${chipValues
+        .filter(value => value <= maxBet && value >= tier.minBet)
         .map(
           (value) =>
             `<button class="bet-chip ${
@@ -15452,32 +16375,31 @@ html.desktop-app .app-shell {
     const maxBet = limit.maxBet || 20000;
     const minBet = tier.minBet || 50;
     const canStart = chips() >= currentBet && currentBet >= minBet && currentBet <= maxBet;
-    const lockedHint =
-      currentTier === 'normal' ? '' : tierUnlocked(currentTier) ? '' : `${tier.name}需要 ${tierRequirement(currentTier)}`;
     return `<section class="casino-start">
       <div class="casino-start-icon tone-${meta.tone}">${meta.icon}</div>
       <div class="casino-start-copy">
-        <span class="casino-kicker">${meta.kicker}</span>
-        <h3>${meta.title}</h3>
+        <h3>选择底注</h3>
         <p>${meta.desc}</p>
+        <p class="casino-start-note">${meta.note}</p>
         ${extraHtml || ''}
       </div>
       <div class="casino-start-actions">
         ${events.session ? '' : tierTabsHtml()}
-        <div class="table-tier-note">${lockedHint || `${tier.name} · ${money(minBet)}–${money(maxBet)} 筹码`}</div>
         <div class="bet-label">本局底注 <b>${currentBet}</b> 筹码 · 余额 <span data-chip-balance>${money(chips())}</span></div>
         ${betButtons(gameKey)}
+        <div class="casino-entry-row">
         <button class="primary-button casino-start-button" type="button" data-action="${gameKey}-start" ${
           canStart ? '' : 'disabled'
         }>开始牌局</button>
         ${events.session ? '' : '<button class="secondary-button casino-start-loan" type="button" data-action="loan">借贷</button>'}
+        </div>
         <p class="casino-start-hint">${
           events.session ? '使用独立筹码，净赢一局即可过关。'
             : chips() < minBet
-            ? `最少需要 ${money(minBet)} 筹码，当前 ${money(chips())}。可以先回牌桌领取补给。`
+              ? `最少需要 ${money(minBet)} 筹码，当前 ${money(chips())}。可以先回牌桌领取补给。`
             : chips() < currentBet || currentBet < minBet || currentBet > maxBet
               ? `本桌底注范围 ${money(minBet)}–${money(maxBet)}。`
-              : '仅本机筹码，不涉及现金。'
+              : '开局后可还款，新增借款须等本局结束。'
         }</p>
       </div>
     </section>`;
@@ -15505,7 +16427,7 @@ html.desktop-app .app-shell {
       <div class="casino-game-bar">
         <button class="casino-back" type="button" data-action="back">← ${session ? '返回挑战' : '返回牌桌'}</button>
         <div class="casino-game-title">
-          <span class="casino-kicker">${session ? mode : kicker}</span>
+          ${session ? `<span class="casino-kicker">${mode}</span>` : ''}
           <h3>${title}</h3>
         </div>
         <div class="casino-mini-wallet">${session ? (cup ? '杯赛' : '练习') : ''}筹码 <b data-chip-balance>${money(chips())}</b></div>
@@ -15518,13 +16440,16 @@ html.desktop-app .app-shell {
 
   function renderLobby() {
     if (!root) return;
+    const credit = wallet.creditProgress();
+    const progressText = credit.next
+      ? `距${credit.next.name}还需还本 ${money(credit.target - credit.repaid)}` : '已达最高信用等级';
+    const progress = credit.next ? (credit.repaid - credit.level.min) / (credit.target - credit.level.min) : 1;
     const cards = Object.keys(GAME_META)
       .map((key) => {
         const meta = GAME_META[key];
         return `<button class="casino-card tone-${meta.tone}" type="button" data-casino="${key}">
-          <span class="casino-card-icon">${meta.icon}</span>
+          <span class="casino-card-icon" aria-hidden="true">${meta.icon}</span>
           <span class="casino-card-body">
-            <span class="casino-kicker">${meta.kicker}</span>
             <strong>${meta.title}</strong>
             <small>${meta.desc}</small>
           </span>
@@ -15535,12 +16460,6 @@ html.desktop-app .app-shell {
 
     root.innerHTML = `<div class="casino-lobby">
       <section class="casino-hero">
-        <div class="casino-hero-copy">
-          <span class="casino-kicker">THE CARD ROOM</span>
-          <h2>牌桌</h2>
-          <p>五张桌子，随时开一局。</p>
-          <div class="casino-hero-tags"><span>单机 AI</span><span>筹码仅本机</span><span>无需联网</span></div>
-        </div>
         <div class="chip-wallet">
           <span class="chip-wallet-label">我的筹码</span>
           <b class="chip-wallet-value" data-chip-balance>${money(chips())}</b>
@@ -15552,12 +16471,15 @@ html.desktop-app .app-shell {
           <div class="chip-wallet-profit">当前盈亏 <b data-chip-profit>${wallet.profit() >= 0 ? '+' : '-'}${money(
             Math.abs(wallet.profit())
           )}</b></div>
+        </div>
+        <div class="casino-hero-copy">
+          <div class="wallet-credit"><strong>${wallet.creditLevel()}信用</strong><span>可借本金 ${money(wallet.maxBorrowFace())}</span></div>
+          <progress value="${progress}" max="1" aria-label="信用升级进度"></progress>
+          <p>${progressText}</p>
           <div class="chip-wallet-actions">
             <button class="chip-wallet-button" type="button" data-action="loan">借款</button>
             <button class="chip-wallet-button is-ghost" type="button" data-action="repay">还款</button>
             <button class="chip-wallet-button is-ghost" type="button" data-action="ledger">流水</button>
-          </div>
-          <div class="chip-wallet-actions chip-wallet-daily">
             <button class="chip-wallet-button" type="button" data-action="daily">${
               wallet.dailyAvailable() ? '每日 2,000' : '今日已领'
             }</button>
@@ -15565,24 +16487,26 @@ html.desktop-app .app-shell {
               wallet.rescueAvailable() ? '' : 'hidden'
             }>救济 1,000</button>
           </div>
-          <small>信用 ${wallet.creditLevel()} · 可借 ${money(wallet.maxBorrowFace())} · 九出十三归</small>
         </div>
       </section>
       <div class="casino-section-head">
-        <div><span class="casino-kicker">CHOOSE A TABLE</span><h3>选一张桌子</h3></div>
-        <span class="casino-fair-note">单机 · 不涉及现金</span>
+        <h3>游戏与赛事</h3>
+        <span class="casino-fair-note">每日补给 2,000 · 低于 500 可领救济</span>
       </div>
       <div class="casino-grid">${cards}
-        <button class="casino-card tone-gold event-card" type="button" data-action="events">
-          <span class="casino-card-icon" aria-hidden="true">杯</span>
-          <span class="casino-card-body"><span class="casino-kicker">CHALLENGES</span>
+        <button class="casino-card event-card" type="button" data-action="events">
+          <span class="casino-card-icon" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M8 5h16c0 11-3 16-8 16S8 16 8 5ZM8 8H4q0 9 7 9m13-9h4q0 9-7 9M16 21v5m-5 1h10"/>
+            </svg>
+          </span>
+          <span class="casino-card-body">
             <strong>挑战与闲趣杯</strong>
             <small>${events.data.cup ? `继续第 ${events.data.cup.stage + 1} 关` : '每日挑战 · 月度目标 · 徽章'}</small>
           </span>
           <span class="casino-card-arrow">↗</span>
         </button>
       </div>
-      <p class="casino-footnote">筹码仅本机娱乐。每日 2,000 · 救济 1,000。</p>
     </div>`;
     updateChips();
   }
@@ -15702,9 +16626,9 @@ html.desktop-app .app-shell {
       eventMenu = false;
       renderLobby();
     }
-    if (lastFocus && typeof lastFocus.focus === 'function') {
-      lastFocus.focus({ preventScroll: true });
-    }
+    const lastKey = lastFocus?.dataset.casino;
+    const focus = lastKey ? root.querySelector(`[data-casino="${lastKey}"]`) : root.querySelector('[data-action="back"]');
+    focus?.focus({ preventScroll: true });
   }
 
   /* ------------------------------------------------------------------ */
@@ -16708,6 +17632,15 @@ html.desktop-app .app-shell {
 
   global.LeisureCasino = {
     init,
+    eventStatus() {
+      return events.status();
+    },
+    showEvents() {
+      if (events.session) return;
+      if (wallet.round) return toast('当前牌局尚未结束，结算或离桌后可查看挑战');
+      if (activeGame) backToLobby();
+      renderEvents();
+    },
     enter() {
       if (!root) return;
       refreshScreen();
@@ -17397,6 +18330,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
   const STORAGE = {
+    appearance: 'xianqu.appearance.v1',
+    recent: 'xianqu.recent.v1',
     best: 'leisure.guess.best.v1',
     sound: 'leisure.guess.sound.v1',
     wins: 'leisure.gomoku.wins.v1',
@@ -17565,6 +18500,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     rankModal.addEventListener('click', (event) => {
       if (event.target === rankModal || event.target.closest('[data-rank-close]')) {
         rankModal.hidden = true;
+        $('.app-shell').inert = false;
+        $('#rankCard').focus({ preventScroll: true });
       }
     });
     document.body.appendChild(rankModal);
@@ -17574,6 +18511,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     ensureRankModal();
     rankModal.hidden = false;
     renderRankModal();
+    $('.app-shell').inert = true;
+    $('[data-rank-close]', rankModal).focus();
   }
 
   function renderRankModal() {
@@ -17633,7 +18572,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
 
   function prefersReducedMotion() {
-    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return document.documentElement.classList.contains('less-motion') ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   function formatAttempts(count) {
@@ -18020,7 +18960,105 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       : '10,000';
   }
 
+  const library = {
+    guess: '缩小范围，找出 1 到 300 中的答案',
+    gomoku: '15 路棋盘，四档难度',
+    tiles: '滑动数字，合成更大的方块',
+    mines: '三种尺寸，首格安全',
+    puzzle: '从 3 × 3 到 6 × 6',
+    pool: '中八、九球与斯诺克',
+    casino: '五张牌桌与闲趣杯',
+    reader: '导入 TXT，离线阅读'
+  };
+  let recent = readJsonStorage(STORAGE.recent, []);
+  recent = Array.isArray(recent) ? [...new Set(recent.filter(key => Object.hasOwn(library, key)))] : [];
+  let recentOnly = false;
+
+  function renderHome() {
+    const list = $('#libraryList');
+    list.replaceChildren();
+    const keys = recentOnly ? recent : Object.keys(library);
+    const details = {
+      guess: bestScore ? `最佳 ${bestScore} 次` : '',
+      tiles: tilesBestScore ? `最高 ${tilesBestScore.toLocaleString('zh-CN')} 分` : '',
+      gomoku: winRecord.count ? `今天已赢 ${winRecord.count} 局` : '',
+      reader: readerBooks.length ? `书架中有 ${readerBooks.length} 本书` : ''
+    };
+    keys.forEach(key => {
+      const nav = $(`.nav-item[data-game="${key}"]`);
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'library-item';
+      item.dataset.launch = key;
+      const copy = $('.nav-copy', nav).cloneNode(true);
+      $('small', copy).textContent = details[key] || library[key];
+      item.append($('.nav-icon', nav).cloneNode(true), copy, $('.nav-chevron', nav).cloneNode(true));
+      list.append(item);
+    });
+    if (!keys.length) {
+      list.innerHTML = '<div class="library-empty">还没有打开记录。选一款游戏或导入一本书，就会出现在这里。</div>';
+    }
+    const status = window.LeisureCasino.eventStatus();
+    $('#cupSummary').textContent = status.cup
+      ? `第 ${status.cup.stage + 1} 关 · 杯赛筹码 ${status.cup.balance.toLocaleString('zh-CN')}`
+      : '21 点、骰宝、炸金花，连闯三关。';
+  }
+
+  function bindAppearance() {
+    const root = document.documentElement;
+    const sheet = $('#appearanceSheet');
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const saved = readJsonStorage(STORAGE.appearance, {});
+    const prefs = {
+      scheme: ['light', 'dark'].includes(saved.scheme) ? saved.scheme : 'auto',
+      compact: saved.compact === true,
+      reduce: saved.reduce === true
+    };
+    function apply() {
+      root.dataset.scheme = prefs.scheme === 'auto' ? (media.matches ? 'dark' : 'light') : prefs.scheme;
+      root.classList.toggle('compact-nav', prefs.compact);
+      root.classList.toggle('less-motion', prefs.reduce);
+      $('#compactOption').checked = prefs.compact;
+      $('#motionOption').checked = prefs.reduce;
+      const toggle = $('#sidebarToggle');
+      toggle.title = prefs.compact ? '展开侧栏' : '收起侧栏';
+      toggle.setAttribute('aria-label', toggle.title);
+      toggle.setAttribute('aria-expanded', String(!prefs.compact));
+      $$('[data-scheme-choice]').forEach(button => {
+        const selected = button.dataset.schemeChoice === prefs.scheme;
+        button.setAttribute('aria-pressed', String(selected));
+        if (selected) $('#appearanceValue').textContent = button.textContent;
+      });
+      scheduleResize();
+      if (poolActive) window.requestAnimationFrame(resizePoolCanvas);
+    }
+    function change(key, value) {
+      prefs[key] = value;
+      writeStorage(STORAGE.appearance, JSON.stringify(prefs));
+      apply();
+    }
+    $$('.nav-item').forEach(item => {
+      item.title = $('.nav-copy strong', item).textContent;
+      item.setAttribute('aria-label', item.title);
+    });
+    $('#appearanceButton').addEventListener('click', () => sheet.showModal());
+    $('#sidebarToggle').addEventListener('click', () => change('compact', !prefs.compact));
+    $('#compactOption').addEventListener('change', e => change('compact', e.target.checked));
+    $('#motionOption').addEventListener('change', e => change('reduce', e.target.checked));
+    sheet.addEventListener('click', e => {
+      const choice = e.target.closest('[data-scheme-choice]');
+      if (choice) change('scheme', choice.dataset.schemeChoice);
+      if (e.target === sheet) sheet.close();
+    });
+    media.addEventListener('change', apply);
+    apply();
+  }
+
   function updateHeaderBadge() {
+    if (activeGame === 'home') {
+      headerBadgeText.textContent = '11 款游戏 · 本机书架';
+      return;
+    }
     if (activeGame === 'guess') {
       headerBadgeText.textContent = bestScore === null ? '等待首次挑战' : `最佳 ${bestScore} 次`;
     } else if (activeGame === 'gomoku') {
@@ -18045,52 +19083,58 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function setActiveGame(nextGame, options) {
     const settings = options || {};
     const meta = {
+      home: {
+        eyebrow: '',
+        title: '今天',
+        subtitle: new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }),
+        documentTitle: '闲趣 · 今天'
+      },
       guess: {
         eyebrow: 'NUMBER GUESSING',
         title: '猜数字',
-        subtitle: '1 到 300 之间，藏着一个只属于本局的小秘密。',
+        subtitle: '在 1 到 300 之间，用尽量少的次数猜中答案',
         documentTitle: '闲趣 · 猜数字'
       },
       gomoku: {
         eyebrow: 'GOMOKU · FIVE IN A ROW',
         title: '五子棋',
-        subtitle: '你执黑先行，和「小白」来一局安静的桌面对弈。',
+        subtitle: '你执黑先行，率先连成五子获胜',
         documentTitle: '闲趣 · 五子棋'
       },
       tiles: {
         eyebrow: '2048 · SLIDE & MERGE',
         title: '2048',
-        subtitle: '滑动、合并，在十六个格子里慢慢把数字养大。',
+        subtitle: '用方向键或 WASD 移动，合并相同数字',
         documentTitle: '闲趣 · 2048'
       },
       mines: {
         eyebrow: 'MINESWEEPER',
         title: '扫雷',
-        subtitle: '冷静推理，标出地雷，把整块安全区翻出来。',
+        subtitle: '左键翻开，右键插旗，首格安全',
         documentTitle: '闲趣 · 扫雷'
       },
       puzzle: {
         eyebrow: 'SLIDING PUZZLE',
         title: '数字华容道',
-        subtitle: '移动空格，把打乱的数字重新排回顺序。',
+        subtitle: '点击空格旁的数字，按顺序排列方块',
         documentTitle: '闲趣 · 数字华容道'
       },
       pool: {
         eyebrow: 'BILLIARDS · SOLO',
         title: '台球',
-        subtitle: '中八、九球、斯诺克，一个人也能打完一局。',
+        subtitle: '移动瞄准，按住左键蓄力，松开击球',
         documentTitle: '闲趣 · 台球'
       },
       casino: {
         eyebrow: 'THE CARD ROOM',
         title: '牌桌',
-        subtitle: '麻将 · 斗地主 · 炸金花 · 骰宝',
+        subtitle: '本机虚拟筹码 · 无充值或提现',
         documentTitle: '闲趣 · 牌桌'
       },
       reader: {
         eyebrow: 'LOCAL READER',
         title: '小说阅读',
-        subtitle: '导入本机 TXT，在书架里留一段安静的阅读时间。',
+        subtitle: '本地书架 · 自动记录阅读位置',
         documentTitle: '闲趣 · 小说阅读'
       }
     }[nextGame];
@@ -18098,6 +19142,12 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if (!meta) return;
     const previousGame = activeGame;
     activeGame = nextGame;
+    document.documentElement.dataset.view = nextGame;
+    if (nextGame === 'home') renderHome();
+    else {
+      recent = [nextGame, ...recent.filter(key => key !== nextGame)];
+      writeStorage(STORAGE.recent, JSON.stringify(recent));
+    }
 
     $$('.nav-item').forEach((item) => {
       const isActive = item.dataset.game === nextGame;
@@ -18106,6 +19156,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     });
 
     const views = {
+      home: $('#homeView'),
       guess: guessView,
       gomoku: gomokuView,
       tiles: tilesView,
@@ -18257,6 +19308,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const left = ((low - guessGame.min) / span) * 100;
     const width = ((high - low + 1) / span) * 100;
     rangeLabel.textContent = `${low} – ${high}`;
+    $('.orb-hint', guessOrb).textContent = `还剩 ${high - low + 1} 个数`;
+    guessOrb.style.setProperty('--remaining', `${width}%`);
     rangeSuffix.textContent = `${low} – ${high}`;
     rangeFill.style.left = `${left}%`;
     rangeFill.style.width = `${Math.max(0, Math.min(100, width))}%`;
@@ -20275,6 +21328,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       readerBooks = await getAllReaderBooks();
       readerBooks.sort((a, b) => (b.lastReadAt || 0) - (a.lastReadAt || 0));
       renderReaderShelf();
+      if (activeGame === 'home') renderHome();
     } catch (error) {
       console.error(error);
       showToast('本地书架暂时不可用');
@@ -21547,7 +22601,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   /* 键盘 ------------------------------------------------------------------ */
 
   function handleGameKeys(event) {
-    if (helpModal && !helpModal.hidden) return;
+    if (!helpModal.hidden || $('#appearanceSheet').open || (rankModal && !rankModal.hidden)) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const target = event.target;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
@@ -21586,6 +22640,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   /* ------------------------------------------------------------------ */
 
   const HELP_CONTENT = {
+    home: [
+      { title: '快速打开', text: '在首页或左侧栏选择游戏和书架。最近打开按访问顺序排列，点击标题旁的侧栏图标可以腾出更多空间。' },
+      { title: '挑战与徽章', text: '从闲趣杯进入每日挑战、月度目标与三关杯赛。牌局尚未结束时，先返回当前牌局。' },
+      { title: '外观和数据', text: '从侧栏打开外观，选择浅色、深色或跟随系统。游戏战绩、筹码、书籍和偏好仅保存在本机。' }
+    ],
     guess: [
       {
         title: '生成一个秘密数字',
@@ -21749,6 +22808,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   };
 
   const HELP_TITLES = {
+    home: '使用闲趣',
     guess: '猜数字',
     gomoku: '五子棋',
     tiles: '2048',
@@ -21782,12 +22842,14 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     }
 
     helpModal.hidden = false;
+    $('.app-shell').inert = true;
     window.setTimeout(() => closeHelpButton.focus(), 30);
   }
 
   function closeHelpModal() {
     if (helpModal.hidden) return;
     helpModal.hidden = true;
+    $('.app-shell').inert = false;
     if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
       lastFocusedElement.focus({ preventScroll: true });
     }
@@ -21798,6 +22860,25 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   /* ------------------------------------------------------------------ */
 
   function bindEvents() {
+    bindAppearance();
+    $('#homeFilter').addEventListener('click', event => {
+      const choice = event.target.closest('[data-filter]');
+      if (!choice) return;
+      recentOnly = choice.dataset.filter === 'recent';
+      $$('#homeFilter button').forEach(button => {
+        button.classList.toggle('is-active', choice === button);
+        button.setAttribute('aria-pressed', String(choice === button));
+      });
+      renderHome();
+    });
+    $('#libraryList').addEventListener('click', event => {
+      const item = event.target.closest('[data-launch]');
+      if (item) setActiveGame(item.dataset.launch);
+    });
+    $('#homeCup').addEventListener('click', () => {
+      setActiveGame('casino');
+      window.LeisureCasino.showEvents();
+    });
     $$('.nav-item').forEach((item) => {
       item.addEventListener('click', () => {
         if (item.dataset.game === activeGame) return;
@@ -22095,6 +23176,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     document.addEventListener('keydown', handleGameKeys);
 
     document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && rankModal && !rankModal.hidden) {
+        $('[data-rank-close]', rankModal).click();
+        return;
+      }
       if (event.key === 'Escape' && !helpModal.hidden) {
         closeHelpModal();
         return;
@@ -22156,9 +23241,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     loadReaderBooks();
 
     const hash = window.location.hash.replace('#', '');
-    const initialGame = ['gomoku', 'tiles', 'mines', 'puzzle', 'pool', 'casino', 'reader'].includes(hash)
+    const initialGame = Object.hasOwn(library, hash)
       ? hash
-      : 'guess';
+      : 'home';
     setActiveGame(initialGame, { keepFocus: true });
     scheduleResize();
 

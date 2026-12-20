@@ -11,6 +11,8 @@
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
   const STORAGE = {
+    appearance: 'xianqu.appearance.v1',
+    recent: 'xianqu.recent.v1',
     best: 'leisure.guess.best.v1',
     sound: 'leisure.guess.sound.v1',
     wins: 'leisure.gomoku.wins.v1',
@@ -179,6 +181,8 @@
     rankModal.addEventListener('click', (event) => {
       if (event.target === rankModal || event.target.closest('[data-rank-close]')) {
         rankModal.hidden = true;
+        $('.app-shell').inert = false;
+        $('#rankCard').focus({ preventScroll: true });
       }
     });
     document.body.appendChild(rankModal);
@@ -188,6 +192,8 @@
     ensureRankModal();
     rankModal.hidden = false;
     renderRankModal();
+    $('.app-shell').inert = true;
+    $('[data-rank-close]', rankModal).focus();
   }
 
   function renderRankModal() {
@@ -247,7 +253,8 @@
   }
 
   function prefersReducedMotion() {
-    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return document.documentElement.classList.contains('less-motion') ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   function formatAttempts(count) {
@@ -634,7 +641,105 @@
       : '10,000';
   }
 
+  const library = {
+    guess: '缩小范围，找出 1 到 300 中的答案',
+    gomoku: '15 路棋盘，四档难度',
+    tiles: '滑动数字，合成更大的方块',
+    mines: '三种尺寸，首格安全',
+    puzzle: '从 3 × 3 到 6 × 6',
+    pool: '中八、九球与斯诺克',
+    casino: '五张牌桌与闲趣杯',
+    reader: '导入 TXT，离线阅读'
+  };
+  let recent = readJsonStorage(STORAGE.recent, []);
+  recent = Array.isArray(recent) ? [...new Set(recent.filter(key => Object.hasOwn(library, key)))] : [];
+  let recentOnly = false;
+
+  function renderHome() {
+    const list = $('#libraryList');
+    list.replaceChildren();
+    const keys = recentOnly ? recent : Object.keys(library);
+    const details = {
+      guess: bestScore ? `最佳 ${bestScore} 次` : '',
+      tiles: tilesBestScore ? `最高 ${tilesBestScore.toLocaleString('zh-CN')} 分` : '',
+      gomoku: winRecord.count ? `今天已赢 ${winRecord.count} 局` : '',
+      reader: readerBooks.length ? `书架中有 ${readerBooks.length} 本书` : ''
+    };
+    keys.forEach(key => {
+      const nav = $(`.nav-item[data-game="${key}"]`);
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'library-item';
+      item.dataset.launch = key;
+      const copy = $('.nav-copy', nav).cloneNode(true);
+      $('small', copy).textContent = details[key] || library[key];
+      item.append($('.nav-icon', nav).cloneNode(true), copy, $('.nav-chevron', nav).cloneNode(true));
+      list.append(item);
+    });
+    if (!keys.length) {
+      list.innerHTML = '<div class="library-empty">还没有打开记录。选一款游戏或导入一本书，就会出现在这里。</div>';
+    }
+    const status = window.LeisureCasino.eventStatus();
+    $('#cupSummary').textContent = status.cup
+      ? `第 ${status.cup.stage + 1} 关 · 杯赛筹码 ${status.cup.balance.toLocaleString('zh-CN')}`
+      : '21 点、骰宝、炸金花，连闯三关。';
+  }
+
+  function bindAppearance() {
+    const root = document.documentElement;
+    const sheet = $('#appearanceSheet');
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const saved = readJsonStorage(STORAGE.appearance, {});
+    const prefs = {
+      scheme: ['light', 'dark'].includes(saved.scheme) ? saved.scheme : 'auto',
+      compact: saved.compact === true,
+      reduce: saved.reduce === true
+    };
+    function apply() {
+      root.dataset.scheme = prefs.scheme === 'auto' ? (media.matches ? 'dark' : 'light') : prefs.scheme;
+      root.classList.toggle('compact-nav', prefs.compact);
+      root.classList.toggle('less-motion', prefs.reduce);
+      $('#compactOption').checked = prefs.compact;
+      $('#motionOption').checked = prefs.reduce;
+      const toggle = $('#sidebarToggle');
+      toggle.title = prefs.compact ? '展开侧栏' : '收起侧栏';
+      toggle.setAttribute('aria-label', toggle.title);
+      toggle.setAttribute('aria-expanded', String(!prefs.compact));
+      $$('[data-scheme-choice]').forEach(button => {
+        const selected = button.dataset.schemeChoice === prefs.scheme;
+        button.setAttribute('aria-pressed', String(selected));
+        if (selected) $('#appearanceValue').textContent = button.textContent;
+      });
+      scheduleResize();
+      if (poolActive) window.requestAnimationFrame(resizePoolCanvas);
+    }
+    function change(key, value) {
+      prefs[key] = value;
+      writeStorage(STORAGE.appearance, JSON.stringify(prefs));
+      apply();
+    }
+    $$('.nav-item').forEach(item => {
+      item.title = $('.nav-copy strong', item).textContent;
+      item.setAttribute('aria-label', item.title);
+    });
+    $('#appearanceButton').addEventListener('click', () => sheet.showModal());
+    $('#sidebarToggle').addEventListener('click', () => change('compact', !prefs.compact));
+    $('#compactOption').addEventListener('change', e => change('compact', e.target.checked));
+    $('#motionOption').addEventListener('change', e => change('reduce', e.target.checked));
+    sheet.addEventListener('click', e => {
+      const choice = e.target.closest('[data-scheme-choice]');
+      if (choice) change('scheme', choice.dataset.schemeChoice);
+      if (e.target === sheet) sheet.close();
+    });
+    media.addEventListener('change', apply);
+    apply();
+  }
+
   function updateHeaderBadge() {
+    if (activeGame === 'home') {
+      headerBadgeText.textContent = '11 款游戏 · 本机书架';
+      return;
+    }
     if (activeGame === 'guess') {
       headerBadgeText.textContent = bestScore === null ? '等待首次挑战' : `最佳 ${bestScore} 次`;
     } else if (activeGame === 'gomoku') {
@@ -659,52 +764,58 @@
   function setActiveGame(nextGame, options) {
     const settings = options || {};
     const meta = {
+      home: {
+        eyebrow: '',
+        title: '今天',
+        subtitle: new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }),
+        documentTitle: '闲趣 · 今天'
+      },
       guess: {
         eyebrow: 'NUMBER GUESSING',
         title: '猜数字',
-        subtitle: '1 到 300 之间，藏着一个只属于本局的小秘密。',
+        subtitle: '在 1 到 300 之间，用尽量少的次数猜中答案',
         documentTitle: '闲趣 · 猜数字'
       },
       gomoku: {
         eyebrow: 'GOMOKU · FIVE IN A ROW',
         title: '五子棋',
-        subtitle: '你执黑先行，和「小白」来一局安静的桌面对弈。',
+        subtitle: '你执黑先行，率先连成五子获胜',
         documentTitle: '闲趣 · 五子棋'
       },
       tiles: {
         eyebrow: '2048 · SLIDE & MERGE',
         title: '2048',
-        subtitle: '滑动、合并，在十六个格子里慢慢把数字养大。',
+        subtitle: '用方向键或 WASD 移动，合并相同数字',
         documentTitle: '闲趣 · 2048'
       },
       mines: {
         eyebrow: 'MINESWEEPER',
         title: '扫雷',
-        subtitle: '冷静推理，标出地雷，把整块安全区翻出来。',
+        subtitle: '左键翻开，右键插旗，首格安全',
         documentTitle: '闲趣 · 扫雷'
       },
       puzzle: {
         eyebrow: 'SLIDING PUZZLE',
         title: '数字华容道',
-        subtitle: '移动空格，把打乱的数字重新排回顺序。',
+        subtitle: '点击空格旁的数字，按顺序排列方块',
         documentTitle: '闲趣 · 数字华容道'
       },
       pool: {
         eyebrow: 'BILLIARDS · SOLO',
         title: '台球',
-        subtitle: '中八、九球、斯诺克，一个人也能打完一局。',
+        subtitle: '移动瞄准，按住左键蓄力，松开击球',
         documentTitle: '闲趣 · 台球'
       },
       casino: {
         eyebrow: 'THE CARD ROOM',
         title: '牌桌',
-        subtitle: '麻将 · 斗地主 · 炸金花 · 骰宝',
+        subtitle: '本机虚拟筹码 · 无充值或提现',
         documentTitle: '闲趣 · 牌桌'
       },
       reader: {
         eyebrow: 'LOCAL READER',
         title: '小说阅读',
-        subtitle: '导入本机 TXT，在书架里留一段安静的阅读时间。',
+        subtitle: '本地书架 · 自动记录阅读位置',
         documentTitle: '闲趣 · 小说阅读'
       }
     }[nextGame];
@@ -712,6 +823,12 @@
     if (!meta) return;
     const previousGame = activeGame;
     activeGame = nextGame;
+    document.documentElement.dataset.view = nextGame;
+    if (nextGame === 'home') renderHome();
+    else {
+      recent = [nextGame, ...recent.filter(key => key !== nextGame)];
+      writeStorage(STORAGE.recent, JSON.stringify(recent));
+    }
 
     $$('.nav-item').forEach((item) => {
       const isActive = item.dataset.game === nextGame;
@@ -720,6 +837,7 @@
     });
 
     const views = {
+      home: $('#homeView'),
       guess: guessView,
       gomoku: gomokuView,
       tiles: tilesView,
@@ -871,6 +989,8 @@
     const left = ((low - guessGame.min) / span) * 100;
     const width = ((high - low + 1) / span) * 100;
     rangeLabel.textContent = `${low} – ${high}`;
+    $('.orb-hint', guessOrb).textContent = `还剩 ${high - low + 1} 个数`;
+    guessOrb.style.setProperty('--remaining', `${width}%`);
     rangeSuffix.textContent = `${low} – ${high}`;
     rangeFill.style.left = `${left}%`;
     rangeFill.style.width = `${Math.max(0, Math.min(100, width))}%`;
@@ -2889,6 +3009,7 @@
       readerBooks = await getAllReaderBooks();
       readerBooks.sort((a, b) => (b.lastReadAt || 0) - (a.lastReadAt || 0));
       renderReaderShelf();
+      if (activeGame === 'home') renderHome();
     } catch (error) {
       console.error(error);
       showToast('本地书架暂时不可用');
@@ -4161,7 +4282,7 @@
   /* 键盘 ------------------------------------------------------------------ */
 
   function handleGameKeys(event) {
-    if (helpModal && !helpModal.hidden) return;
+    if (!helpModal.hidden || $('#appearanceSheet').open || (rankModal && !rankModal.hidden)) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const target = event.target;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
@@ -4200,6 +4321,11 @@
   /* ------------------------------------------------------------------ */
 
   const HELP_CONTENT = {
+    home: [
+      { title: '快速打开', text: '在首页或左侧栏选择游戏和书架。最近打开按访问顺序排列，点击标题旁的侧栏图标可以腾出更多空间。' },
+      { title: '挑战与徽章', text: '从闲趣杯进入每日挑战、月度目标与三关杯赛。牌局尚未结束时，先返回当前牌局。' },
+      { title: '外观和数据', text: '从侧栏打开外观，选择浅色、深色或跟随系统。游戏战绩、筹码、书籍和偏好仅保存在本机。' }
+    ],
     guess: [
       {
         title: '生成一个秘密数字',
@@ -4363,6 +4489,7 @@
   };
 
   const HELP_TITLES = {
+    home: '使用闲趣',
     guess: '猜数字',
     gomoku: '五子棋',
     tiles: '2048',
@@ -4396,12 +4523,14 @@
     }
 
     helpModal.hidden = false;
+    $('.app-shell').inert = true;
     window.setTimeout(() => closeHelpButton.focus(), 30);
   }
 
   function closeHelpModal() {
     if (helpModal.hidden) return;
     helpModal.hidden = true;
+    $('.app-shell').inert = false;
     if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
       lastFocusedElement.focus({ preventScroll: true });
     }
@@ -4412,6 +4541,25 @@
   /* ------------------------------------------------------------------ */
 
   function bindEvents() {
+    bindAppearance();
+    $('#homeFilter').addEventListener('click', event => {
+      const choice = event.target.closest('[data-filter]');
+      if (!choice) return;
+      recentOnly = choice.dataset.filter === 'recent';
+      $$('#homeFilter button').forEach(button => {
+        button.classList.toggle('is-active', choice === button);
+        button.setAttribute('aria-pressed', String(choice === button));
+      });
+      renderHome();
+    });
+    $('#libraryList').addEventListener('click', event => {
+      const item = event.target.closest('[data-launch]');
+      if (item) setActiveGame(item.dataset.launch);
+    });
+    $('#homeCup').addEventListener('click', () => {
+      setActiveGame('casino');
+      window.LeisureCasino.showEvents();
+    });
     $$('.nav-item').forEach((item) => {
       item.addEventListener('click', () => {
         if (item.dataset.game === activeGame) return;
@@ -4709,6 +4857,10 @@
     document.addEventListener('keydown', handleGameKeys);
 
     document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && rankModal && !rankModal.hidden) {
+        $('[data-rank-close]', rankModal).click();
+        return;
+      }
       if (event.key === 'Escape' && !helpModal.hidden) {
         closeHelpModal();
         return;
@@ -4770,9 +4922,9 @@
     loadReaderBooks();
 
     const hash = window.location.hash.replace('#', '');
-    const initialGame = ['gomoku', 'tiles', 'mines', 'puzzle', 'pool', 'casino', 'reader'].includes(hash)
+    const initialGame = Object.hasOwn(library, hash)
       ? hash
-      : 'guess';
+      : 'home';
     setActiveGame(initialGame, { keepFocus: true });
     scheduleResize();
 

@@ -1066,3 +1066,186 @@
   .event-cup ol { margin: 8px 0; }
   .event-medals > div { gap: 6px; }
 }
+
+/* 牌桌和钱包 */
+.casino-lobby { gap: 16px; }
+.casino-hero {
+  align-items: center;
+  padding: clamp(22px, 4vh, 40px) 4%;
+  background: radial-gradient(ellipse at 94% -25%, #246b79, transparent 70%), linear-gradient(135deg,#142939,#115353);
+  box-shadow: 0 12px 28px -23px #05262e79, inset 0 1px 0 #ffffff45;
+}
+.casino-hero::after { right: 24%; bottom: -230px; opacity: .54; }
+.casino-hero .chip-wallet {
+  flex: 1;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  backdrop-filter: none;
+}
+.chip-wallet-label, .chip-wallet-debt, .chip-wallet-profit, .casino-hero-copy p { font-size: 12.5px; color: #ddedeccc; }
+.chip-wallet-value { margin: 3px 0 9px; color: white; font-size: clamp(30px, 3.6vw, 52px); letter-spacing: -.04em; }
+.chip-wallet-debt b, .chip-wallet-profit b { color: #fff; }
+.casino-hero-copy { width: 49%; }
+.wallet-credit { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; }
+.wallet-credit strong { font-size: 16px; color: #ffe5aa; }
+.casino-hero-copy progress { width: 100%; height: 7px; margin: 10px 0 2px; appearance: none; }
+.casino-hero-copy progress::-webkit-progress-bar { border-radius: 8px; background: #ffffff2a; }
+.casino-hero-copy progress::-webkit-progress-value { border-radius: 8px; background: #ffdf97; }
+.casino-hero-copy .chip-wallet-actions { margin-top: 16px; gap: 6px; }
+.chip-wallet-actions .chip-wallet-button {
+  padding: 0 14px;
+  border: 0;
+  border-radius: 24px;
+  background: #fff2;
+  color: white;
+  min-height: 34px;
+  font-size: 12px;
+}
+.chip-wallet-actions .chip-wallet-button[data-action=daily] { background: #ffdf97; color: #392807; }
+.chip-wallet-button:not(:disabled):hover { filter: brightness(1.1); }
+.casino-section-head h3 { font-size: 20px; }
+.casino-fair-note { font-size: 12px; }
+.casino-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.casino-grid .casino-card {
+  min-height: clamp(87px, 12.8vh, 120px);
+  border-radius: 21px;
+  padding: 14px 18px;
+  gap: 15px;
+}
+.casino-card::after { display: none; }
+.casino-card-icon { border-radius: 28%; }
+.casino-card-body strong { font-size: 17px; }
+.casino-card-body small { font-size: 12px; }
+.casino-card .casino-card-arrow {
+  position: static;
+  margin-left: auto;
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--text-3);
+  border-top: 2px solid var(--text-3);
+  border-radius: 1px;
+  opacity: .6;
+  font-size: 0;
+  transform: rotate(45deg);
+}
+.casino-card:hover .casino-card-arrow { transform: translateX(2px) rotate(45deg); }
+.casino-game-bar { min-height: 38px; }
+.casino-game-view { gap: 12px; }
+.casino-game-title .casino-kicker, .event-board .casino-kicker { color: var(--blue); letter-spacing: .06em; font-size: 11px; }
+.casino-back, .casino-mini-wallet {
+  border: 0;
+  min-height: 34px;
+  padding: 8px 14px;
+  font-size: 12px;
+  border-radius: 20px;
+  background: var(--glass);
+  box-shadow: var(--card-shadow);
+}
+.casino-back { color: var(--blue); }
+.casino-mini-wallet b { font-size: 13px; }
+.casino-start {
+  max-width: 820px;
+  width: 100%;
+  margin: 0 auto;
+  grid-template-columns: auto minmax(0,1fr);
+  gap: 16px;
+  align-items: center;
+}
+.casino-start-copy h3 { font-size: 21px; margin: 0 0 3px; }
+.casino-start-copy p { font-size: 13px; }
+.casino-start .casino-start-note { font-size: 12px !important; }
+.casino-start-actions { grid-column: 1/-1; border: none; background: none; padding: 0; gap: 14px; }
+.table-tier-tabs, .chip-modal-tabs { display: flex; padding: 4px; gap: 3px; margin: 0; background: var(--track); border-radius: 99px; }
+.table-tier-button, .chip-modal-tabs button {
+  flex: 1;
+  border: none;
+  border-radius: 99px;
+  color: var(--text-2);
+  min-height: 33px;
+  font-size: 13px;
+}
+.table-tier-button.is-active, .chip-modal-tabs button.is-active {
+  background: var(--nav-active);
+  color: var(--text);
+  font-weight: 650;
+  box-shadow: var(--card-shadow);
+}
+.table-tier-button:disabled { opacity: .66; }
+.bet-label { font-size: 13px; }
+.bet-label b { font-size: 20px; font-variant-numeric: tabular-nums; margin: 0 4px; }
+.bet-options { gap: 7px; }
+.bet-chip { font-size: 13px; min-width: 55px; flex: 1; min-height: 39px; border-radius: 13px; color: var(--text); background: var(--card-soft); }
+.bet-chip.is-active { background: #0874e6; color: white; }
+.bet-chip-allin { color: #915912; background: #ffb53025; white-space: nowrap; }
+[data-scheme=dark] .bet-chip-allin:not(.is-active) { color: #ffda8c; }
+.bet-chip-allin.is-active { color: white; background: #9b641f; }
+.bet-allin-note, .casino-start-hint { margin: 0; font-size: 12px; line-height: 1.55; }
+.casino-entry-row { display: flex; margin-top: 6px; gap: 12px; }
+.casino-entry-row .casino-start-button { flex: 1; min-height: 43px; font-size: 15px; }
+.casino-entry-row .casino-start-loan { width: auto; min-width: 105px; }
+.casino-actionbar, .mj-actionbar {
+  padding: 10px 12px;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
+  border-radius: 19px;
+}
+.casino-actionbar .primary-button, .casino-actionbar .secondary-button { min-height: 35px; font-size: 13px; border-radius: 23px; }
+.casino-bet-note, .casino-thinking { font-size: 12px; }
+.bj-felt, .tc-felt, .sb-felt, .ddz-table, .mj-table {
+  background: radial-gradient(ellipse at 45% -10%, #215e50, transparent 75%), linear-gradient(140deg, #11473e, #0a2927);
+}
+.bj-side-label, .tc-message, .tc-seat-name, .sb-message { font-size: 12px; color: #d3e8e0; }
+.tc-seat small, .tc-seat-name, .bj-hand-note, .tc-vs { font-size: 12px; }
+.tc-player { align-items: center; }
+.tc-message { text-align: center; }
+.ddz-table .ddz-avatar, .mj-table .mj-avatar { border-radius: 50%; }
+.ddz-seat-copy small, .mj-seat-copy small { color: #c2ded4; }
+.ddz-seat-copy strong, .mj-seat-copy strong { font-size: 12px; }
+.ddz-actionbar, .mj-table .mj-actionbar { background: #ffffff12; border-color: #ffffff1f; box-shadow: none; }
+.ddz-actionbar .secondary-button, .mj-actionbar .secondary-button { color: #f5f7ff; background: #ffffff21; }
+.ddz-actionbar .casino-bet-note, .mj-actionbar .casino-bet-note, .mj-actionbar .casino-bet-note b { color: #dce7e3; }
+.chip-modal-body .chip-bank-rule, .chip-credit-line { background: var(--blue-soft); border: none; border-radius: 14px; }
+.chip-modal .chip-bank-rule b, .chip-modal .chip-credit-line b { color: var(--blue); }
+.chip-modal .chip-auto-toggle.is-on { background: #167858; color: white; border: 0; }
+.chip-modal .chip-modal-head .casino-kicker { display: none; }
+.chip-modal .chip-modal-head h3 { margin-top: 0; font-size: 24px; }
+.chip-modal .chip-modal-summary b { font-size: 16px; }
+.chip-modal .chip-modal-summary span, .chip-modal .chip-bank-rule span, .chip-modal .chip-input-label,
+.chip-modal .chip-modal-note, .chip-modal .chip-credit-line, .chip-modal .chip-credit-progress { font-size: 12px; }
+.chip-modal .chip-loan-presets button, .chip-modal .chip-repay-presets button { min-height: 32px; padding-inline: 10px; border-radius: 14px; font-size: 12px; }
+.chip-modal .chip-input-row input { border-radius: 13px; font-size: 15px; }
+.event-board .event-cup { border-radius: 20px; }
+.event-board .event-cup li, .event-board h4 { letter-spacing: 0; }
+.event-medals > div { padding: 7px 0; }
+@media (max-width: 1024px) {
+  .casino-grid .casino-card { gap: 12px; padding: 12px; }
+  .casino-grid .casino-card-icon { width: 46px; height: 46px; font-size: 19px; }
+  .casino-card-body small { font-size: 11.5px; }
+  .chip-wallet-actions .chip-wallet-button { padding: 0 10px; }
+  .casino-actionbar .primary-button, .casino-actionbar .secondary-button { padding: 0 11px; font-size: 12px; }
+}
+@media (max-height: 710px) {
+  .casino-lobby { gap: 11px; }
+  .casino-hero { padding: 17px 22px; }
+  .casino-hero-copy .chip-wallet-actions { margin-top: 10px; }
+  .casino-grid { gap: 10px; }
+  .casino-grid .casino-card { min-height: 82px; }
+  .casino-start { padding: 17px; gap: 12px; }
+  .casino-start-actions { gap: 9px; }
+  .casino-start-copy .casino-start-note { margin-top: 1px !important; }
+  .casino-game-view { gap: 8px; }
+  .chip-modal .chip-modal-head p, .chip-modal .chip-modal-foot { display: none; }
+  .sb-table .sb-felt { padding: 10px 14px; }
+  .sb-table .sb-tray { padding: 6px 12px; }
+  .sb-die { width: 44px; height: 44px; padding: 6px; }
+  .sb-die > i { width: 7px; height: 7px; }
+  .sb-areas { margin-top: 9px; }
+  .sb-table .sb-area { min-height: 58px; padding: 6px 10px; }
+  .sb-table .sb-result { padding: 8px 11px; margin-top: 8px; }
+  .sb-table .sb-message { margin-top: 5px; font-size: 11px; }
+}
