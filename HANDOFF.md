@@ -4,28 +4,21 @@
 
 ## 1. 当前状态
 
-- 当前版本：**v1.21.1**
-- 最新发布：https://github.com/caozhaojie94-jpg/xianqu/releases/tag/v1.21.1
+- 当前版本 **v1.24.0**
+- [最新发布](https://github.com/caozhaojie94-jpg/xianqu/releases/tag/v1.24.0)
 - 仓库：https://github.com/caozhaojie94-jpg/xianqu
 - 本地项目目录：
   `C:\Users\60177\Documents\deepseek-harness\default-workspace\leisure-games`
 - 已安装桌面程序：
-  `C:\Users\60177\Desktop\闲趣 v1.21.1\闲趣.exe`
+  `C:\Users\60177\Desktop\闲趣 v1.24.0\闲趣.exe`
 - 桌面快捷方式：`C:\Users\60177\Desktop\闲趣.lnk`
 - 最新桌面压缩包：`leisure-games\闲趣桌面版-Windows.zip`
 
-v1.21.1 是**完整可玩的稳定版**，不是最终全部功能版。截至本文件更新时：
+v1.24.0 合并交付原 v1.22 至 v1.24 的三个阶段。各阶段独立提交，统一发布一个版本。
 
-- 已完成：本金制信用、累计还本升级、三档桌型、自动还款、v1.21.1 的放宽门槛/提高桌限。
-- 尚未开发：21 点分牌/保险/多手牌、骰宝单双/点数区、炸金花四人桌、高额桌 AI 强化、每日挑战/徽章、闲趣杯三关、月度挑战。
-
-后续阶段规划（设计已基本确定，尚未写代码）：
-
-- v1.22.0：21 点分牌、保险、多手牌；牌局中禁止新增借款。
-- v1.23.0：骰宝单双/点数区；炸金花四人桌；高额桌 AI 强化。
-- v1.24.0：每日挑战、徽章、闲趣杯三关、月度挑战。
-
-版本号可能根据实际拆分调整，但未实现的功能不要当成已发布。
+- 已完成 21 点多手和保险、局中借款限制、骰宝 17 区、四人炸金花、高额桌 AI、每日挑战、月度徽章和可续赛的三关闲趣杯。
+- 默认入口为「今天」，保留旧页面的哈希链接。参考 iOS 更新了侧栏、各游戏、牌桌、账户、称号、外观和阅读界面。
+- v1.21.1 放宽的信用升级门槛、额度、桌限和「或」解锁条件全部沿用。后续调整应保持这一体验。
 
 ## 2. 项目结构
 
@@ -38,6 +31,8 @@ leisure-games/
     casino-core.js      筹码钱包、借贷、扑克/骰宝/斗地主/麻将核心
     casino-app.js       牌桌界面、桌型、还款界面、游戏交互
     casino.css / casino-v2.css / casino-v3.css
+    styles.css / rank.css  外观、侧栏、各游戏、阅读器与称号
+    tests/casino.test.js  Node 内置测试，使用隔离存档
     pool3d.js           台球 WebGL 渲染
     vendor/three.min.js  Three.js r160（MIT，离线内联）
   build-web.js          把 src 内联成 leisure-games.html
@@ -58,10 +53,15 @@ leisure-games/
 
 ## 3. 构建与测试
 
-Node 路径：
+在项目根目录用 PowerShell 执行语法和逻辑检查。
 
-```text
-C:\Users\60177\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe
+```powershell
+$node = 'C:\Users\60177\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe'
+foreach ($file in Get-ChildItem -Path '.\src\*.js','.\src\tests\*.js','.\build-web.js') {
+  & $node --check $file.FullName
+  if ($LASTEXITCODE -ne 0) { throw $file.Name }
+}
+& $node --test .\src\tests\casino.test.js
 ```
 
 构建网页：
@@ -87,7 +87,8 @@ C:\Users\60177\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.
 - `node --check` 检查修改过的 JS。
 - 用 Node 配合假 `window.localStorage` 直接测试 `casino-core.js` 的借贷、还本、层级和桌限。
 - 可用 Edge 无头模式 + CDP 测试界面；测试浏览器使用独立用户数据目录，不要覆盖真实桌面数据。
-- 当前代码没有独立测试框架，也没有 npm 构建。
+- 无需 npm 安装。v1.24.0 已通过 15 组 Node 测试，包括骰宝全部 216 种开骰与 17 个区域、跨月徽章、重复通关与存储失败。
+- 本次使用隔离 Edge 在 1240×810、900×600 检查各入口、明暗外观、键盘弹窗、书架导入与重载，并在牌局中验证保险、四手、信用或称号独立解锁、三关逐关重载和 WebGL 3D。使用模拟存档，不读取玩家数据。
 
 ## 4. 当前关键规则
 
@@ -107,7 +108,7 @@ C:\Users\60177\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.
 - 只有一笔借款全部还清后，该笔本金才计入 `repaidPrincipalTotal`；部分还款不计入升级。
 - 信用不降级，没有免费免债。
 - 自动还款默认关闭；开启后，整手净盈利的 10% 自动还款。
-- 当前 v1.21.1 牌局中仍可打开借贷入口；v1.22 计划加入“牌局进行中禁止新增借款”，不要误以为已经完成。
+- 五张常规桌从开局至结算或离桌均禁止新增借款，仍可还款、切换自动还款和查看流水。`wallet.round` 仅存在于内存。`settleRound` 按总赔付减总投入计算净盈利，避免把手动还款算入牌局。
 
 ### 桌型（v1.21.1 数值）
 
@@ -142,6 +143,8 @@ C:\Users\60177\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.
   - `loanLots`（每笔 `{id, face, debtAdded, debtRemaining, createdAt}`）
   - `autoRepay`
   - `lastDaily`、`lastRescue`、`ledger`
+  - `events` 包含 `days`、`badges`、`cup` 和 `cupWins`。报名费、首通奖励与赛事记录在同一个存档内写入。`cup.round` 存放未完成的杯赛局面，包含牌堆、操作轮次或可撤回的骰注。
+- `xianqu.appearance.v1` 保存主题、减少动态效果和紧凑侧栏。`xianqu.recent.v1` 保存最近打开的入口。
 - `xianqu.progress.v1`：称号、积分、高难度挑战、游戏记录。
 - `xianqu.data.version`：写入版本号，不用于清空数据。
 
@@ -172,11 +175,11 @@ C:\Users\60177\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.
 6. 使用 GitHub CLI 创建 Release：
    `C:\Program Files\GitHub CLI\gh.exe release create ...`
    GitHub 令牌从本机 `git credential fill` 获取，不要写入文件。
-7. 在桌面创建新版本文件夹，复制 exe 和 `使用说明.txt`；确认旧版本文件夹只有旧 exe 和说明时才删除；更新 `闲趣.lnk` 快捷方式；启动确认版本号后关闭。
+7. 在桌面新版本文件夹内放入 exe 和 `使用说明.txt`，更新 `闲趣.lnk`，用独立 WebView2 测试目录验证启动并关闭。此次保留原版本文件夹备用。
 
 注意：此前直接 `git push` 不太稳定，采用 GitHub Git Data API 推送（blob、tree、commit、PATCH ref）。创建 tree 前如果刚上传 blob，建议等 1–2 秒再建 tree，避免偶发“sha is not a valid blob”。GitHub 的连通性和本机凭据属于这台机器，接手者需要自己的访问权限时请让用户重新授权，不要索取或保存明文 token。
 
-## 7. 下一步开发提示
+## 7. 已实现的规则与回归要点
 
 ### v1.22：21 点分牌与保险
 
@@ -191,12 +194,13 @@ C:\Users\60177\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.
 - 牌局中禁止新增借款；
 - 多手牌逐手操作、逐手结算，所有手牌完成后统一结算并触发自动还款。
 
-现有 `casino-core.js` 的 `BlackjackGame` 目前只有单手下注/要牌/停牌/加倍；需要扩展状态，不要只改界面文案。
+`BlackjackGame` 按点值判断分牌，10、J、Q、K 互相可分。庄家明牌为 10 点值时立即检查黑杰克，亮 A 时等待保险选择。分牌与保险共享一次整局结算。
 
 ### v1.23：骰宝、四人炸金花、AI
 
 - 骰宝：单/双 1 赔 1（豹子通吃）；点数 1–6 按出现 1/2/3 次分别 1:1/2:1/3:1；分区域上限。
-- 炸金花：玩家 + 3 AI，三种性格（稳守/激进/诈唬/平衡中选），AI 不读取暗牌，不改变发牌概率。
+- 炸金花包含稳守、激进、诈唬三名对手。AI 根据自己已看的牌和公开行动决策，不读取对手暗牌。
+- 骰宝单双上限同整局桌限，单个点数区上限按普通、高额、豪客依次为 25,000、50,000、125,000。
 - 高额桌/豪客桌 AI 只增强决策，不改变随机结果。
 
 ### v1.24：挑战与杯赛
@@ -205,7 +209,8 @@ C:\Users\60177\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.
 - 徽章独立于原称号，不改变称号条件；
 - 闲趣杯：报名费 1,000，独立杯赛筹码 10,000，三关，首次通关 2,000 + 徽章，可重玩但不再给筹码；
 - 杯赛不能借款、不能领每日补给、不能提现；关闭后可继续；
-- 月度挑战只给徽章，无付费通行证、无付费奖励。
+- `TableEvents` 用本地日期按每月第几天轮换每日挑战，按日去重，同月完成 5 天只给徽章。杯赛依次为 21 点、骰宝、四人炸金花，每关净赢一局晋级，余额不足 50 出局。报名写入失败会回滚扣费，比赛中写入失败会提示玩家。
+- 版本更新后优先回归三关的中途重载、自动还款一次性和首次奖励幂等性。保持桌面虚拟域名 `xianqu.local` 与数据目录不变。
 
 ## 8. 交接后如何继续
 
