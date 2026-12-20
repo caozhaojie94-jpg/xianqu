@@ -7782,7 +7782,7 @@ html.desktop-app .app-shell {
 
 .sb-areas {
   display: grid;
-  grid-template-columns: 1fr 1fr 1.15fr;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(108px, 1.2fr);
   gap: 9px;
   margin-top: 14px;
 }
@@ -7899,6 +7899,7 @@ html.desktop-app .app-shell {
   font-weight: 650;
 }
 
+.sb-area.is-bet,
 .sb-triple-cell.is-bet {
   border-color: #e2b865;
   color: #ffe7ae;
@@ -8022,6 +8023,18 @@ html.desktop-app .app-shell {
   flex-wrap: wrap;
   gap: 8px;
   width: 100%;
+}
+.tc-ai-row .tc-seat { align-items: center; }
+.tc-ai-row .tc-seat-name, .tc-ai-row .tc-seat small { font-size: 11px; color: #eee2c8; }
+.sb-table .sb-felt { padding: 14px 16px; }
+.sb-table .sb-tray { padding: 10px 14px; }
+.sb-table .sb-area { padding: 8px 10px; min-height: 65px; }
+.sb-table .sb-triples-head { margin: 10px 0 5px; }
+.sb-table .sb-triples-head small, .sb-area small, .sb-triple-cell small { color: #c5d8cd; font-size: 10px; }
+@media (max-width: 1080px) {
+  .tc-ai-row .pcard + .pcard { margin-left: -17px; }
+  .sb-table .sb-area { padding: 6px; }
+  .sb-table .sb-area-title { font-size: 16px; }
 }
 
 .bj-hand {
@@ -11925,6 +11938,8 @@ html.desktop-app .app-shell {
         sicbo: {
           maxBet: 50000,
           maxTotal: 50000,
+          maxParity: 50000,
+          maxFace: 25000,
           maxAnyTriple: 10000,
           maxSpecificTriple: 5000,
           label: '骰宝'
@@ -11944,6 +11959,8 @@ html.desktop-app .app-shell {
         sicbo: {
           maxBet: 100000,
           maxTotal: 100000,
+          maxParity: 100000,
+          maxFace: 50000,
           maxAnyTriple: 20000,
           maxSpecificTriple: 10000,
           label: '骰宝'
@@ -11963,6 +11980,8 @@ html.desktop-app .app-shell {
         sicbo: {
           maxBet: 250000,
           maxTotal: 250000,
+          maxParity: 250000,
+          maxFace: 125000,
           maxAnyTriple: 50000,
           maxSpecificTriple: 20000,
           label: '骰宝'
@@ -12782,11 +12801,22 @@ html.desktop-app .app-shell {
     return 0;
   }
 
+  const THREE_STYLES = [
+    { name: '稳守', raise: 0.78, bluff: 0.03, callHigh: 13 },
+    { name: '激进', raise: 1.28, bluff: 0.11, callHigh: 11 },
+    { name: '诈唬', raise: 1, bluff: 0.21, callHigh: 12 }
+  ];
+
+  function tableStrength(tier) {
+    return tier === 'whale' ? 2 : tier === 'high' ? 1 : 0;
+  }
+
   class ThreeCardGame {
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
       this.maxStake = Math.min(250000, Math.max(1, Math.floor(Number(opts.maxStake) || 50000)));
+      this.strength = tableStrength(opts.tier);
       this.bet = Math.min(this.maxStake, Math.max(1, Math.floor(opts.bet || 500)));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.players = [];
@@ -12811,16 +12841,13 @@ html.desktop-app .app-shell {
       this.stake = this.bet;
       this.humanPaid = this.bet;
       this.currentStake = this.bet;
-      this.pot = this.bet * 3;
       const deck = shuffle(makeDeck(), this.random);
-      this.players = [
-        { name: '你', cards: [drawCard(deck), drawCard(deck), drawCard(deck)], human: true, folded: false, seen: false },
-        { name: '阿岚', cards: [drawCard(deck), drawCard(deck), drawCard(deck)], folded: false, seen: true },
-        { name: '小满', cards: [drawCard(deck), drawCard(deck), drawCard(deck)], folded: false, seen: true }
-      ];
-      this.players.forEach((player) => {
-        player.hand = evaluateThree(player.cards);
+      this.players = ['你', '阿岚', '小满', '老周'].map((name, index) => {
+        const cards = [drawCard(deck), drawCard(deck), drawCard(deck)];
+        return { name, cards, hand: evaluateThree(cards), human: index === 0, folded: false,
+          seen: index !== 0, style: THREE_STYLES[index - 1], raises: 0 };
       });
+      this.pot = this.bet * this.players.length;
       this.phase = 'betting';
       this.result = null;
       this.message = '发牌完成。你可以闷牌跟注、看牌、加倍、比牌或弃牌。';
@@ -12893,6 +12920,7 @@ html.desktop-app .app-shell {
       }
       if (!this.pay(index, cost)) return { ok: false, message: '筹码不足，无法加倍' };
       this.currentStake = cost;
+      this.players[index].raises += 1;
       this.message = `${this.players[index].name}加倍到 ${cost}`;
       this.actionDone(index);
       return { ok: true, state: this.state() };
@@ -12927,7 +12955,7 @@ html.desktop-app .app-shell {
       if (!this.canCompare()) {
         return { ok: false, message: '至少打到第 5 手，或只剩两家时才能比牌' };
       }
-      if (target === index || this.players[target].folded) {
+      if (!Number.isInteger(target) || target === index || !this.players[target] || this.players[target].folded) {
         return { ok: false, message: '比牌对象不可用' };
       }
       const cost = this.currentStake * 2;
@@ -12951,7 +12979,7 @@ html.desktop-app .app-shell {
         this.showdown();
         return;
       }
-      if (this.acted.size >= active.length) {
+      if (active.every((item) => this.acted.has(item.index))) {
         this.round += 1;
         this.acted.clear();
         if (this.round > this.maxRounds) {
@@ -12995,34 +13023,31 @@ html.desktop-app .app-shell {
       const index = this.current;
       const player = this.players[index];
       const active = this.activePlayers();
-      const target = active.find((item) => item.index !== index);
-      if (!target) return this.showdown();
-
+      // 只按自己的牌、对手公开的看牌/加倍记录和底池决策。比牌由规则层执行。
+      const opponents = active.filter((item) => item.index !== index);
+      if (!opponents.length) return this.showdown();
+      const style = player.style;
       const hand = player.hand;
       const high = hand.values[0];
+      const pressure = Math.log2(this.currentStake / this.bet);
+      const strong = hand.category >= 2 || (hand.category === 1 && hand.kickers[0] >= 10);
       if (this.canCompare()) {
-        const compareChance =
-          hand.category >= 4 ? 0.72 : hand.category >= 2 ? 0.55 : hand.category >= 1 ? 0.4 : 0.18;
-        if (this.random() < compareChance) return this.compareWith(index, target.index);
+        const chance = hand.category >= 4 ? 0.72 : hand.category >= 2 ? 0.55 : hand.category >= 1 ? 0.4 : 0.18;
+        if (this.random() < chance + this.strength * (strong ? 0.1 : -0.06)) {
+          const signals = (item) => item.player.raises * 2 + Number(item.player.seen);
+          if (this.strength) opponents.sort((a, b) => (strong ? -1 : 1) * (signals(a) - signals(b)));
+          const target = this.strength ? opponents[0] : opponents[Math.floor(this.random() * opponents.length)];
+          return this.compareWith(index, target.index);
+        }
       }
-      if (
-        hand.category >= 4 ||
-        (hand.category === 3 && this.random() < 0.9) ||
-        (hand.category === 2 && this.random() < 0.65) ||
-        (hand.category === 1 && this.random() < 0.45)
-      ) {
-        const raised = this.raise(index);
-        if (raised.ok) return raised;
-        return this.call(index);
-      }
-      if (hand.category >= 1 || (high >= 12 && hand.values[1] >= 9)) {
-        return this.call(index);
-      }
-      if (this.random() < 0.08) {
-        const bluff = this.raise(index);
-        if (bluff.ok) return bluff;
-        return this.call(index);
-      }
+      const bluff = style.bluff / (1 + this.strength * (pressure + opponents.length - 1));
+      const base = [bluff, 0.45, 0.65, 0.9, 1, 1][hand.category];
+      const adjust = strong ? 0.08 : hand.category === 1 ? -0.08 * pressure : 0;
+      if (this.currentStake * 2 <= this.maxStake && this.random() < base * style.raise + adjust * this.strength)
+        return this.raise(index);
+      const price = this.currentStake / this.pot;
+      const highCard = high >= style.callHigh && hand.values[1] >= 9;
+      if (hand.category >= 1 || (highCard && (!this.strength || price < 0.36 / this.strength))) return this.call(index);
       return this.fold(index);
     }
 
@@ -13032,8 +13057,10 @@ html.desktop-app .app-shell {
         phase: this.phase,
         players: this.players.map((player, index) => ({
           name: player.name,
-          cards: player.cards,
-          hand: player.hand,
+          style: player.style?.name,
+          cards: !player.folded && (this.phase === 'over' || (index === 0 && this.humanSeen))
+            ? player.cards.slice() : [null, null, null],
+          hand: !player.folded && (this.phase === 'over' || (index === 0 && this.humanSeen)) ? player.hand : null,
           folded: player.folded,
           human: Boolean(player.human),
           seen: Boolean(player.seen)
@@ -13362,13 +13389,35 @@ html.desktop-app .app-shell {
     return moves;
   }
 
-  function chooseDdzMove(hand, lastPattern, randomFn) {
+  function chooseDdzMove(hand, lastPattern, randomFn, strategy) {
     const random = typeof randomFn === 'function' ? randomFn : Math.random;
     let moves = generateDdzMoves(hand).filter((move) => ddzBeats(move.pattern, lastPattern));
     if (!moves.length) return null;
 
     const allIn = moves.filter((move) => move.cards.length === hand.length);
     if (allIn.length) return allIn[0];
+
+    if (strategy?.strength) {
+      const counts = ddzCounts(hand);
+      const score = (move) => {
+        const spent = ddzCounts(move.cards);
+        const { type, rank } = move.pattern;
+        const bomb = type === 'bomb' || type === 'rocket';
+        let cost = rank - move.cards.length * 3;
+        for (const value of Object.keys(spent)) {
+          if (spent[value] < counts[value]) cost += counts[value] === 4 ? 42 : 5 * strategy.strength;
+        }
+        if (bomb) cost += strategy.danger ? 8 : 42;
+        // 对手只剩一张时，尽量不领单。必须接单时用大牌拦截。
+        if (strategy.danger && type === 'single') cost += (lastPattern ? 0 : 55) - rank * 2;
+        if (strategy.strength === 2) {
+          const left = hand.filter(card => !move.cards.includes(card));
+          if (classifyDdz(left)) cost -= 50;
+        }
+        return cost;
+      };
+      return moves.map(move => ({ move, cost: score(move) })).sort((a, b) => a.cost - b.cost)[0].move;
+    }
 
     if (lastPattern) {
       const safe = moves.filter((move) => move.pattern.type !== 'bomb' && move.pattern.type !== 'rocket');
@@ -13391,6 +13440,7 @@ html.desktop-app .app-shell {
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
+      this.strength = tableStrength(opts.tier);
       this.maxBet = Math.min(80000, Math.max(1, Math.floor(Number(opts.maxBet) || 10000)));
       this.bet = Math.min(this.maxBet, Math.max(1, Math.floor(opts.bet || 500)));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
@@ -13594,7 +13644,11 @@ html.desktop-app .app-shell {
         }
         return this.pass(index);
       }
-      const move = chooseDdzMove(this.hands[index], this.lastPlay ? this.lastPlay.pattern : null, this.random);
+      const danger = this.hands.some((hand, seat) =>
+        (seat === this.landlord) !== (index === this.landlord) && hand.length === 1);
+      const move = chooseDdzMove(this.hands[index], this.lastPlay?.pattern, this.random, {
+        strength: this.strength, danger
+      });
       if (move) return this.play(index, move.cards);
       return this.pass(index);
     }
@@ -13887,7 +13941,7 @@ html.desktop-app .app-shell {
     return best;
   }
 
-  function chooseMjDiscard(hand, meldCount) {
+  function chooseMjDiscard(hand, meldCount, visible) {
     if (!hand.length) return null;
     const counts = new Array(34).fill(0);
     hand.forEach((tile) => {
@@ -13923,6 +13977,29 @@ html.desktop-app .app-shell {
         bestKind = kind;
       }
     });
+    if (visible) {
+      // 相同向听数下，扣除手牌、牌河和明刻后，优先保留剩余进张更多的打法。
+      const remaining = counts.map(count => 4 - count);
+      visible.forEach(tile => { remaining[tile.kind] -= 1; });
+      let bestOuts = -1;
+      for (const kind of uniqueKinds) {
+        counts[kind] -= 1;
+        if (mjShanten(counts, meldCount) === bestShanten) {
+          let outs = 0;
+          for (let draw = 0; draw < 34; draw += 1) {
+            if (remaining[draw] <= 0) continue;
+            counts[draw] += 1;
+            if (mjShanten(counts, meldCount) < bestShanten) outs += remaining[draw];
+            counts[draw] -= 1;
+          }
+          if (outs > bestOuts || (outs === bestOuts && keepValue[kind] < keepValue[bestKind])) {
+            bestOuts = outs;
+            bestKind = kind;
+          }
+        }
+        counts[kind] += 1;
+      }
+    }
     return hand.find((tile) => tile.kind === bestKind) || hand[0];
   }
 
@@ -13930,6 +14007,7 @@ html.desktop-app .app-shell {
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
+      this.strength = tableStrength(opts.tier);
       this.maxBet = Math.min(80000, Math.max(1, Math.floor(Number(opts.maxBet) || 10000)));
       this.bet = Math.min(this.maxBet, Math.max(1, Math.floor(opts.bet || 500)));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
@@ -14244,7 +14322,8 @@ html.desktop-app .app-shell {
     aiDiscard() {
       if (this.phase !== 'discard' || this.current === 0) return null;
       const index = this.current;
-      const tile = chooseMjDiscard(this.hands[index], this.melds[index].length);
+      const visible = this.strength ? this.discards.map(d => d.tile).concat(this.melds.flat(2)) : null;
+      const tile = chooseMjDiscard(this.hands[index], this.melds[index].length, visible);
       if (!tile) return null;
       return this.discard(index, tile.id);
     }
@@ -14288,12 +14367,15 @@ html.desktop-app .app-shell {
   }
 
   /* ------------------------------------------------------------------ */
-  /* 骰宝：三颗骰子猜大小 / 豹子                                       */
+  /* 骰宝：大小、单双、点数和豹子                                       */
   /* ------------------------------------------------------------------ */
 
   const SICBO_TYPES = {
     small: { label: '小', odds: 1 },
     big: { label: '大', odds: 1 },
+    odd: { label: '单', odds: 1 },
+    even: { label: '双', odds: 1 },
+    ...Object.fromEntries([1, 2, 3, 4, 5, 6].map(n => [`face${n}`, { label: `${n} 点`, face: n }])),
     triple: { label: '任意豹子', odds: 24 },
     triple1: { label: '一豹', odds: 150 },
     triple2: { label: '二豹', odds: 150 },
@@ -14326,7 +14408,7 @@ html.desktop-app .app-shell {
       this.triple = false;
       this.payout = 0;
       this.result = null;
-      this.message = '选大小或豹子下注，至少下一注后摇骰子。';
+      this.message = '选择下注区，可重复押注，开骰前可撤回。';
     }
 
     start() {
@@ -14342,23 +14424,22 @@ html.desktop-app .app-shell {
       this.triple = false;
       this.payout = 0;
       this.result = null;
-      this.message = '选大小或豹子下注，至少下一注后摇骰子。';
+      this.message = '选择下注区，可重复押注，开骰前可撤回。';
       return { ok: true, state: this.state() };
     }
 
     placeBet(type, amount) {
       if (this.phase !== 'betting') return { ok: false, message: '本局已经开骰，下一局再下注' };
       const meta = SICBO_TYPES[type];
-      if (!meta) return { ok: false, message: '没有这个下注区域' };
+      if (!Object.hasOwn(SICBO_TYPES, type)) return { ok: false, message: '没有这个下注区域' };
       const value = Math.floor(Number(amount));
       if (!Number.isFinite(value) || value < 1) return { ok: false, message: '下注金额至少为 1 筹码' };
       const limits = this.limits;
-      const areaMax =
-        type === 'triple'
-          ? limits.maxAnyTriple
-          : type.indexOf('triple') === 0
-            ? limits.maxSpecificTriple
-            : limits.maxBet;
+      let areaMax = limits.maxBet;
+      if (meta.face) areaMax = limits.maxFace;
+      else if (type === 'odd' || type === 'even') areaMax = limits.maxParity;
+      else if (type === 'triple') areaMax = limits.maxAnyTriple;
+      else if (type.startsWith('triple')) areaMax = limits.maxSpecificTriple;
       if (this.bets[type] + value > areaMax) {
         return { ok: false, message: `本区上限 ${areaMax} 筹码` };
       }
@@ -14394,21 +14475,24 @@ html.desktop-app .app-shell {
       this.triple = this.dice[0] === this.dice[1] && this.dice[1] === this.dice[2];
       let payout = 0;
       const wins = [];
-      const all = ['small', 'big', 'triple', 'triple1', 'triple2', 'triple3', 'triple4', 'triple5', 'triple6'];
-      all.forEach((type) => {
+      Object.keys(SICBO_TYPES).forEach((type) => {
         const amount = this.bets[type] || 0;
         if (!amount) return;
         const meta = SICBO_TYPES[type];
+        const odds = meta.face ? this.dice.filter(die => die === meta.face).length : meta.odds;
         let win = false;
         if (type === 'small') win = !this.triple && this.total <= 10;
         else if (type === 'big') win = !this.triple && this.total >= 11;
+        else if (type === 'odd') win = !this.triple && this.total % 2 === 1;
+        else if (type === 'even') win = !this.triple && this.total % 2 === 0;
+        else if (meta.face) win = odds > 0;
         else if (type === 'triple') win = this.triple;
         else if (type.indexOf('triple') === 0) {
           win = this.triple && this.dice[0] === Number(type.slice(6));
         }
         if (win) {
-          payout += amount * (meta.odds + 1);
-          wins.push(`${meta.label} +${amount * meta.odds}`);
+          payout += amount * (odds + 1);
+          wins.push(`${meta.label} +${amount * odds}`);
         }
       });
       this.payout = payout;
@@ -14531,7 +14615,7 @@ html.desktop-app .app-shell {
       kicker: 'ZHA JIN HUA · 三张牌',
       icon: '炸',
       tone: 'gold',
-      desc: '闷牌、看牌、下注、比牌。',
+      desc: '四人局，迎战稳守、激进和诈唬型对手。',
       note: '特殊235只吃豹子。'
     },
     sicbo: {
@@ -14539,7 +14623,7 @@ html.desktop-app .app-shell {
       kicker: 'SIC BO · 三颗骰子',
       icon: '骰',
       tone: 'coral',
-      desc: '猜大小、押豹子。',
+      desc: '猜大小、单双，押点数或豹子。',
       note: '任意豹子 1赔24；指定豹子 1赔150。'
     }
   };
@@ -15365,7 +15449,7 @@ html.desktop-app .app-shell {
         const visible = showdown && !player.folded;
         const label = player.folded ? '已弃牌' : visible ? player.hand.name : '暗牌';
         return `<div class="tc-seat">
-          <span class="tc-seat-name">${escapeHtml(player.name)}${player.folded ? ' · 已弃牌' : ''}</span>
+          <span class="tc-seat-name">${escapeHtml(player.name)} · ${player.style}</span>
           <div class="pcard-row is-compact">${player.cards
             .map((card) => cardHtml(card, !visible))
             .join('')}</div>
@@ -15383,13 +15467,10 @@ html.desktop-app .app-shell {
         status = `第 ${state.round} 手 · ${state.players[state.current].name}思考中…`;
       }
     }
-    const target = state.players.findIndex((item, index) => index !== 0 && !item.folded);
-    const compareButton =
-      isTurn && state.canCompare && target > 0
-        ? `<button class="secondary-button" type="button" data-action="tc-compare" ${
-            chips() < compareCost ? 'disabled' : ''
-          }>比牌 ${compareCost}</button>`
-        : '';
+    const compareButton = isTurn && state.canCompare ? state.players.map((item, index) =>
+      index && !item.folded ? `<button class="secondary-button" type="button" data-action="tc-compare" data-target="${index}"
+        ${chips() < compareCost ? 'disabled' : ''}>比${item.name} ${money(compareCost)}</button>` : ''
+    ).join('') : '';
     root.innerHTML = shell(
       '炸金花',
       GAME_META.threecard.kicker,
@@ -15416,7 +15497,7 @@ html.desktop-app .app-shell {
                   chips() < callCost ? 'disabled' : ''
                 }>${state.humanSeen ? '跟注' : '闷跟'} ${callCost}</button>
                  <button class="secondary-button" type="button" data-action="tc-raise" ${
-                   chips() < raiseCost ? 'disabled' : ''
+                   chips() < raiseCost || raiseCost > tc.maxStake ? 'disabled' : ''
                  }>加倍 ${raiseCost}</button>
                  ${compareButton}
                  <button class="secondary-button" type="button" data-action="tc-fold">弃牌</button>`
@@ -15453,6 +15534,7 @@ html.desktop-app .app-shell {
   function startThreeCard() {
     tc = new Core.ThreeCardGame(wallet, {
       bet: currentBet,
+      tier: currentTier,
       maxStake: tableLimit('threecard').maxStake
     });
     const result = tc.start();
@@ -15508,7 +15590,7 @@ html.desktop-app .app-shell {
     const dieClass = rolling ? 'is-rolling' : '';
     const area = (type, title, sub, odds, cls) => {
       const amount = state.bets[type] || 0;
-      return `<button class="sb-area ${cls}" type="button" data-action="sicbo-place" data-bet="${type}" ${
+      return `<button class="sb-area ${cls} ${amount ? 'is-bet' : ''}" type="button" data-action="sicbo-place" data-bet="${type}" ${
         canBet ? '' : 'disabled'
       }>
         <span class="sb-area-title">${title}</span>
@@ -15516,21 +15598,22 @@ html.desktop-app .app-shell {
         <em>${amount ? '已押 ' + money(amount) : odds}</em>
       </button>`;
     };
-    const triples = [1, 2, 3, 4, 5, 6]
+    const limits = sicbo.limits;
+    const cells = (group) => [1, 2, 3, 4, 5, 6]
       .map((n) => {
-        const type = `triple${n}`;
+        const type = group + n;
         const amount = state.bets[type] || 0;
         return `<button class="sb-triple-cell ${amount ? 'is-bet' : ''}" type="button" data-action="sicbo-place" data-bet="${type}" ${
           canBet ? '' : 'disabled'
         }>
-          <b>${n}豹</b>
-          <small>${amount ? '已押 ' + money(amount) : '1赔150'}</small>
+          <b>${n}${group === 'face' ? ' 点' : ' 豹'}</b>
+          <small>${amount ? '已押 ' + money(amount) : group === 'face' ? '1赔1–3' : '1赔150'}</small>
         </button>`;
       })
       .join('');
     const result = phase === 'over'
       ? `<div class="sb-result ${state.result}">
-          <span>${state.triple ? '豹子通吃' : state.total >= 11 ? '大' : '小'} · 总点数 <b>${state.total}</b></span>
+          <span>${state.triple ? '豹子 · 大小单双通吃' : (state.total >= 11 ? '大' : '小') + (state.total % 2 ? '单' : '双')} · 总点数 <b>${state.total}</b></span>
           <strong>${state.net >= 0 ? '+' : '-'}${money(Math.abs(state.net))} 筹码</strong>
         </div>`
       : `<div class="sb-result is-waiting">
@@ -15556,16 +15639,20 @@ html.desktop-app .app-shell {
             <div class="sb-tray-total">
               <span>${phase === 'over' ? '开骰结果' : rolling ? '摇骰中' : '等待下注'}</span>
               <b>${phase === 'over' ? state.total + ' 点' : rolling ? '…' : '3 颗骰子'}</b>
-              <small>${phase === 'over' ? state.triple ? '豹子 · 大小通吃' : state.total >= 11 ? '大 · 11–17' : '小 · 4–10' : '大 11–17 · 小 4–10'}</small>
+              <small>总限额 ${money(limits.maxTotal)} · 豹子吃大小和单双</small>
             </div>
           </div>
           <div class="sb-areas">
-            ${area('small', '小', '4–10 点 · 1赔1', '1赔1', 'is-small')}
-            ${area('big', '大', '11–17 点 · 1赔1', '1赔1', 'is-big')}
-            ${area('triple', '任意豹子', '三颗点数相同 · 1赔24', '1赔24', 'is-triple')}
+            ${area('small', '小', '4–10 点', '1赔1', 'is-small')}
+            ${area('big', '大', '11–17 点', '1赔1', 'is-big')}
+            ${area('odd', '单', '总点数为奇数', '1赔1', 'is-small')}
+            ${area('even', '双', '总点数为偶数', '1赔1', 'is-big')}
+            ${area('triple', '任意豹子', '限 ' + money(limits.maxAnyTriple), '1赔24', 'is-triple')}
           </div>
-          <div class="sb-triples-head"><span>指定豹子</span><small>三颗都是指定点数 · 1赔150</small></div>
-          <div class="sb-triples">${triples}</div>
+          <div class="sb-triples-head"><span>点数</span><small>出现几次赔几倍 · 每区限 ${money(limits.maxFace)}</small></div>
+          <div class="sb-triples">${cells('face')}</div>
+          <div class="sb-triples-head"><span>指定豹子</span><small>三颗都是指定点数 · 每区限 ${money(limits.maxSpecificTriple)}</small></div>
+          <div class="sb-triples">${cells('triple')}</div>
           ${result}
           <div class="sb-message">${escapeHtml(state.message)}</div>
         </div>
@@ -15576,7 +15663,6 @@ html.desktop-app .app-shell {
             chips()
           )}</b></span>
         </div>
-        <p class="sb-note">小 4–10 · 大 11–17 · 任意豹子 24 倍 · 指定豹子 150 倍</p>
       </section>`
     );
     updateChips();
@@ -15598,7 +15684,7 @@ html.desktop-app .app-shell {
     if (!sicbo || sicboRolling) return;
     if (sicbo.state().phase !== 'betting') return;
     if (sicbo.state().stake <= 0) {
-      toast('先选大小或豹子下注');
+      toast('先选一个区域下注');
       sound('error');
       return;
     }
@@ -15747,6 +15833,7 @@ html.desktop-app .app-shell {
   function startDdz() {
     ddz = new Core.DouDizhuGame(wallet, {
       bet: currentBet,
+      tier: currentTier,
       maxBet: tableLimit('doudizhu').maxBet
     });
     const result = ddz.start();
@@ -15897,6 +15984,7 @@ html.desktop-app .app-shell {
   function startMahjong() {
     mj = new Core.MahjongGame(wallet, {
       bet: currentBet,
+      tier: currentTier,
       maxBet: tableLimit('mahjong').maxBet
     });
     const result = mj.start();
@@ -16081,7 +16169,7 @@ html.desktop-app .app-shell {
         return scheduleTcAi();
       }
       if (action === 'tc-compare') {
-        const target = tc.state().players.findIndex((player, index) => index !== 0 && !player.folded);
+        const target = Number(actionElement.dataset.target);
         if (target < 0) return toast('没有可比的玩家');
         const result = tc.compareWith(0, target);
         if (!result.ok) return toast(result.message);
@@ -21271,7 +21359,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       },
       {
         title: '炸金花',
-        text: '每人三张牌。可以先闷牌不看，闷跟只付明牌的一半；也可以看牌后跟注、加倍、比牌或弃牌。牌型从大到小为豹子、顺金、金花、拖拉机、对子、单张；特殊235只吃豹子。'
+        text: '与稳守、激进、诈唬三位对手同桌。闷跟只付明牌的一半，也可看牌后跟注、加倍或弃牌。第 5 轮起或只剩两家时，付两倍单注选择对手比牌。牌型从大到小为豹子、顺金、金花、拖拉机、对子、单张。特殊 235 只吃豹子。高额桌和豪客桌的 AI 会参考公开行动调整策略，发牌概率不变。'
       },
       {
         title: '斗地主 / 麻将',
@@ -21279,7 +21367,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       },
       {
         title: '骰宝',
-        text: '三颗骰子猜大小或押豹子。小 4–10、大 11–17 均 1 赔 1；开豹子时大小通吃；任意豹子 1 赔 24，指定 1–6 豹 1 赔 150。对局中可点「借贷」按九出十三归借筹码。'
+        text: '三颗骰子总点数决定大小和单双。小 4–10、大 11–17，大小和单双都 1 赔 1，开豹子全输。押单个点数，出现几次就赔几倍，豹子也计。任意豹子 1 赔 24，指定豹子 1 赔 150。每区和整局均有上限。'
       }
     ]
   };

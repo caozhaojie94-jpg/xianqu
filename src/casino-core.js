@@ -37,6 +37,8 @@
         sicbo: {
           maxBet: 50000,
           maxTotal: 50000,
+          maxParity: 50000,
+          maxFace: 25000,
           maxAnyTriple: 10000,
           maxSpecificTriple: 5000,
           label: '骰宝'
@@ -56,6 +58,8 @@
         sicbo: {
           maxBet: 100000,
           maxTotal: 100000,
+          maxParity: 100000,
+          maxFace: 50000,
           maxAnyTriple: 20000,
           maxSpecificTriple: 10000,
           label: '骰宝'
@@ -75,6 +79,8 @@
         sicbo: {
           maxBet: 250000,
           maxTotal: 250000,
+          maxParity: 250000,
+          maxFace: 125000,
           maxAnyTriple: 50000,
           maxSpecificTriple: 20000,
           label: '骰宝'
@@ -894,11 +900,22 @@
     return 0;
   }
 
+  const THREE_STYLES = [
+    { name: '稳守', raise: 0.78, bluff: 0.03, callHigh: 13 },
+    { name: '激进', raise: 1.28, bluff: 0.11, callHigh: 11 },
+    { name: '诈唬', raise: 1, bluff: 0.21, callHigh: 12 }
+  ];
+
+  function tableStrength(tier) {
+    return tier === 'whale' ? 2 : tier === 'high' ? 1 : 0;
+  }
+
   class ThreeCardGame {
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
       this.maxStake = Math.min(250000, Math.max(1, Math.floor(Number(opts.maxStake) || 50000)));
+      this.strength = tableStrength(opts.tier);
       this.bet = Math.min(this.maxStake, Math.max(1, Math.floor(opts.bet || 500)));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.players = [];
@@ -923,16 +940,13 @@
       this.stake = this.bet;
       this.humanPaid = this.bet;
       this.currentStake = this.bet;
-      this.pot = this.bet * 3;
       const deck = shuffle(makeDeck(), this.random);
-      this.players = [
-        { name: '你', cards: [drawCard(deck), drawCard(deck), drawCard(deck)], human: true, folded: false, seen: false },
-        { name: '阿岚', cards: [drawCard(deck), drawCard(deck), drawCard(deck)], folded: false, seen: true },
-        { name: '小满', cards: [drawCard(deck), drawCard(deck), drawCard(deck)], folded: false, seen: true }
-      ];
-      this.players.forEach((player) => {
-        player.hand = evaluateThree(player.cards);
+      this.players = ['你', '阿岚', '小满', '老周'].map((name, index) => {
+        const cards = [drawCard(deck), drawCard(deck), drawCard(deck)];
+        return { name, cards, hand: evaluateThree(cards), human: index === 0, folded: false,
+          seen: index !== 0, style: THREE_STYLES[index - 1], raises: 0 };
       });
+      this.pot = this.bet * this.players.length;
       this.phase = 'betting';
       this.result = null;
       this.message = '发牌完成。你可以闷牌跟注、看牌、加倍、比牌或弃牌。';
@@ -1005,6 +1019,7 @@
       }
       if (!this.pay(index, cost)) return { ok: false, message: '筹码不足，无法加倍' };
       this.currentStake = cost;
+      this.players[index].raises += 1;
       this.message = `${this.players[index].name}加倍到 ${cost}`;
       this.actionDone(index);
       return { ok: true, state: this.state() };
@@ -1039,7 +1054,7 @@
       if (!this.canCompare()) {
         return { ok: false, message: '至少打到第 5 手，或只剩两家时才能比牌' };
       }
-      if (target === index || this.players[target].folded) {
+      if (!Number.isInteger(target) || target === index || !this.players[target] || this.players[target].folded) {
         return { ok: false, message: '比牌对象不可用' };
       }
       const cost = this.currentStake * 2;
@@ -1063,7 +1078,7 @@
         this.showdown();
         return;
       }
-      if (this.acted.size >= active.length) {
+      if (active.every((item) => this.acted.has(item.index))) {
         this.round += 1;
         this.acted.clear();
         if (this.round > this.maxRounds) {
@@ -1107,34 +1122,31 @@
       const index = this.current;
       const player = this.players[index];
       const active = this.activePlayers();
-      const target = active.find((item) => item.index !== index);
-      if (!target) return this.showdown();
-
+      // 只按自己的牌、对手公开的看牌/加倍记录和底池决策。比牌由规则层执行。
+      const opponents = active.filter((item) => item.index !== index);
+      if (!opponents.length) return this.showdown();
+      const style = player.style;
       const hand = player.hand;
       const high = hand.values[0];
+      const pressure = Math.log2(this.currentStake / this.bet);
+      const strong = hand.category >= 2 || (hand.category === 1 && hand.kickers[0] >= 10);
       if (this.canCompare()) {
-        const compareChance =
-          hand.category >= 4 ? 0.72 : hand.category >= 2 ? 0.55 : hand.category >= 1 ? 0.4 : 0.18;
-        if (this.random() < compareChance) return this.compareWith(index, target.index);
+        const chance = hand.category >= 4 ? 0.72 : hand.category >= 2 ? 0.55 : hand.category >= 1 ? 0.4 : 0.18;
+        if (this.random() < chance + this.strength * (strong ? 0.1 : -0.06)) {
+          const signals = (item) => item.player.raises * 2 + Number(item.player.seen);
+          if (this.strength) opponents.sort((a, b) => (strong ? -1 : 1) * (signals(a) - signals(b)));
+          const target = this.strength ? opponents[0] : opponents[Math.floor(this.random() * opponents.length)];
+          return this.compareWith(index, target.index);
+        }
       }
-      if (
-        hand.category >= 4 ||
-        (hand.category === 3 && this.random() < 0.9) ||
-        (hand.category === 2 && this.random() < 0.65) ||
-        (hand.category === 1 && this.random() < 0.45)
-      ) {
-        const raised = this.raise(index);
-        if (raised.ok) return raised;
-        return this.call(index);
-      }
-      if (hand.category >= 1 || (high >= 12 && hand.values[1] >= 9)) {
-        return this.call(index);
-      }
-      if (this.random() < 0.08) {
-        const bluff = this.raise(index);
-        if (bluff.ok) return bluff;
-        return this.call(index);
-      }
+      const bluff = style.bluff / (1 + this.strength * (pressure + opponents.length - 1));
+      const base = [bluff, 0.45, 0.65, 0.9, 1, 1][hand.category];
+      const adjust = strong ? 0.08 : hand.category === 1 ? -0.08 * pressure : 0;
+      if (this.currentStake * 2 <= this.maxStake && this.random() < base * style.raise + adjust * this.strength)
+        return this.raise(index);
+      const price = this.currentStake / this.pot;
+      const highCard = high >= style.callHigh && hand.values[1] >= 9;
+      if (hand.category >= 1 || (highCard && (!this.strength || price < 0.36 / this.strength))) return this.call(index);
       return this.fold(index);
     }
 
@@ -1144,8 +1156,10 @@
         phase: this.phase,
         players: this.players.map((player, index) => ({
           name: player.name,
-          cards: player.cards,
-          hand: player.hand,
+          style: player.style?.name,
+          cards: !player.folded && (this.phase === 'over' || (index === 0 && this.humanSeen))
+            ? player.cards.slice() : [null, null, null],
+          hand: !player.folded && (this.phase === 'over' || (index === 0 && this.humanSeen)) ? player.hand : null,
           folded: player.folded,
           human: Boolean(player.human),
           seen: Boolean(player.seen)
@@ -1474,13 +1488,35 @@
     return moves;
   }
 
-  function chooseDdzMove(hand, lastPattern, randomFn) {
+  function chooseDdzMove(hand, lastPattern, randomFn, strategy) {
     const random = typeof randomFn === 'function' ? randomFn : Math.random;
     let moves = generateDdzMoves(hand).filter((move) => ddzBeats(move.pattern, lastPattern));
     if (!moves.length) return null;
 
     const allIn = moves.filter((move) => move.cards.length === hand.length);
     if (allIn.length) return allIn[0];
+
+    if (strategy?.strength) {
+      const counts = ddzCounts(hand);
+      const score = (move) => {
+        const spent = ddzCounts(move.cards);
+        const { type, rank } = move.pattern;
+        const bomb = type === 'bomb' || type === 'rocket';
+        let cost = rank - move.cards.length * 3;
+        for (const value of Object.keys(spent)) {
+          if (spent[value] < counts[value]) cost += counts[value] === 4 ? 42 : 5 * strategy.strength;
+        }
+        if (bomb) cost += strategy.danger ? 8 : 42;
+        // 对手只剩一张时，尽量不领单。必须接单时用大牌拦截。
+        if (strategy.danger && type === 'single') cost += (lastPattern ? 0 : 55) - rank * 2;
+        if (strategy.strength === 2) {
+          const left = hand.filter(card => !move.cards.includes(card));
+          if (classifyDdz(left)) cost -= 50;
+        }
+        return cost;
+      };
+      return moves.map(move => ({ move, cost: score(move) })).sort((a, b) => a.cost - b.cost)[0].move;
+    }
 
     if (lastPattern) {
       const safe = moves.filter((move) => move.pattern.type !== 'bomb' && move.pattern.type !== 'rocket');
@@ -1503,6 +1539,7 @@
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
+      this.strength = tableStrength(opts.tier);
       this.maxBet = Math.min(80000, Math.max(1, Math.floor(Number(opts.maxBet) || 10000)));
       this.bet = Math.min(this.maxBet, Math.max(1, Math.floor(opts.bet || 500)));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
@@ -1706,7 +1743,11 @@
         }
         return this.pass(index);
       }
-      const move = chooseDdzMove(this.hands[index], this.lastPlay ? this.lastPlay.pattern : null, this.random);
+      const danger = this.hands.some((hand, seat) =>
+        (seat === this.landlord) !== (index === this.landlord) && hand.length === 1);
+      const move = chooseDdzMove(this.hands[index], this.lastPlay?.pattern, this.random, {
+        strength: this.strength, danger
+      });
       if (move) return this.play(index, move.cards);
       return this.pass(index);
     }
@@ -1999,7 +2040,7 @@
     return best;
   }
 
-  function chooseMjDiscard(hand, meldCount) {
+  function chooseMjDiscard(hand, meldCount, visible) {
     if (!hand.length) return null;
     const counts = new Array(34).fill(0);
     hand.forEach((tile) => {
@@ -2035,6 +2076,29 @@
         bestKind = kind;
       }
     });
+    if (visible) {
+      // 相同向听数下，扣除手牌、牌河和明刻后，优先保留剩余进张更多的打法。
+      const remaining = counts.map(count => 4 - count);
+      visible.forEach(tile => { remaining[tile.kind] -= 1; });
+      let bestOuts = -1;
+      for (const kind of uniqueKinds) {
+        counts[kind] -= 1;
+        if (mjShanten(counts, meldCount) === bestShanten) {
+          let outs = 0;
+          for (let draw = 0; draw < 34; draw += 1) {
+            if (remaining[draw] <= 0) continue;
+            counts[draw] += 1;
+            if (mjShanten(counts, meldCount) < bestShanten) outs += remaining[draw];
+            counts[draw] -= 1;
+          }
+          if (outs > bestOuts || (outs === bestOuts && keepValue[kind] < keepValue[bestKind])) {
+            bestOuts = outs;
+            bestKind = kind;
+          }
+        }
+        counts[kind] += 1;
+      }
+    }
     return hand.find((tile) => tile.kind === bestKind) || hand[0];
   }
 
@@ -2042,6 +2106,7 @@
     constructor(wallet, options) {
       const opts = options || {};
       this.wallet = wallet;
+      this.strength = tableStrength(opts.tier);
       this.maxBet = Math.min(80000, Math.max(1, Math.floor(Number(opts.maxBet) || 10000)));
       this.bet = Math.min(this.maxBet, Math.max(1, Math.floor(opts.bet || 500)));
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
@@ -2356,7 +2421,8 @@
     aiDiscard() {
       if (this.phase !== 'discard' || this.current === 0) return null;
       const index = this.current;
-      const tile = chooseMjDiscard(this.hands[index], this.melds[index].length);
+      const visible = this.strength ? this.discards.map(d => d.tile).concat(this.melds.flat(2)) : null;
+      const tile = chooseMjDiscard(this.hands[index], this.melds[index].length, visible);
       if (!tile) return null;
       return this.discard(index, tile.id);
     }
@@ -2400,12 +2466,15 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* 骰宝：三颗骰子猜大小 / 豹子                                       */
+  /* 骰宝：大小、单双、点数和豹子                                       */
   /* ------------------------------------------------------------------ */
 
   const SICBO_TYPES = {
     small: { label: '小', odds: 1 },
     big: { label: '大', odds: 1 },
+    odd: { label: '单', odds: 1 },
+    even: { label: '双', odds: 1 },
+    ...Object.fromEntries([1, 2, 3, 4, 5, 6].map(n => [`face${n}`, { label: `${n} 点`, face: n }])),
     triple: { label: '任意豹子', odds: 24 },
     triple1: { label: '一豹', odds: 150 },
     triple2: { label: '二豹', odds: 150 },
@@ -2438,7 +2507,7 @@
       this.triple = false;
       this.payout = 0;
       this.result = null;
-      this.message = '选大小或豹子下注，至少下一注后摇骰子。';
+      this.message = '选择下注区，可重复押注，开骰前可撤回。';
     }
 
     start() {
@@ -2454,23 +2523,22 @@
       this.triple = false;
       this.payout = 0;
       this.result = null;
-      this.message = '选大小或豹子下注，至少下一注后摇骰子。';
+      this.message = '选择下注区，可重复押注，开骰前可撤回。';
       return { ok: true, state: this.state() };
     }
 
     placeBet(type, amount) {
       if (this.phase !== 'betting') return { ok: false, message: '本局已经开骰，下一局再下注' };
       const meta = SICBO_TYPES[type];
-      if (!meta) return { ok: false, message: '没有这个下注区域' };
+      if (!Object.hasOwn(SICBO_TYPES, type)) return { ok: false, message: '没有这个下注区域' };
       const value = Math.floor(Number(amount));
       if (!Number.isFinite(value) || value < 1) return { ok: false, message: '下注金额至少为 1 筹码' };
       const limits = this.limits;
-      const areaMax =
-        type === 'triple'
-          ? limits.maxAnyTriple
-          : type.indexOf('triple') === 0
-            ? limits.maxSpecificTriple
-            : limits.maxBet;
+      let areaMax = limits.maxBet;
+      if (meta.face) areaMax = limits.maxFace;
+      else if (type === 'odd' || type === 'even') areaMax = limits.maxParity;
+      else if (type === 'triple') areaMax = limits.maxAnyTriple;
+      else if (type.startsWith('triple')) areaMax = limits.maxSpecificTriple;
       if (this.bets[type] + value > areaMax) {
         return { ok: false, message: `本区上限 ${areaMax} 筹码` };
       }
@@ -2506,21 +2574,24 @@
       this.triple = this.dice[0] === this.dice[1] && this.dice[1] === this.dice[2];
       let payout = 0;
       const wins = [];
-      const all = ['small', 'big', 'triple', 'triple1', 'triple2', 'triple3', 'triple4', 'triple5', 'triple6'];
-      all.forEach((type) => {
+      Object.keys(SICBO_TYPES).forEach((type) => {
         const amount = this.bets[type] || 0;
         if (!amount) return;
         const meta = SICBO_TYPES[type];
+        const odds = meta.face ? this.dice.filter(die => die === meta.face).length : meta.odds;
         let win = false;
         if (type === 'small') win = !this.triple && this.total <= 10;
         else if (type === 'big') win = !this.triple && this.total >= 11;
+        else if (type === 'odd') win = !this.triple && this.total % 2 === 1;
+        else if (type === 'even') win = !this.triple && this.total % 2 === 0;
+        else if (meta.face) win = odds > 0;
         else if (type === 'triple') win = this.triple;
         else if (type.indexOf('triple') === 0) {
           win = this.triple && this.dice[0] === Number(type.slice(6));
         }
         if (win) {
-          payout += amount * (meta.odds + 1);
-          wins.push(`${meta.label} +${amount * meta.odds}`);
+          payout += amount * (odds + 1);
+          wins.push(`${meta.label} +${amount * odds}`);
         }
       });
       this.payout = payout;

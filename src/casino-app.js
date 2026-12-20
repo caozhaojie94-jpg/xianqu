@@ -58,7 +58,7 @@
       kicker: 'ZHA JIN HUA · 三张牌',
       icon: '炸',
       tone: 'gold',
-      desc: '闷牌、看牌、下注、比牌。',
+      desc: '四人局，迎战稳守、激进和诈唬型对手。',
       note: '特殊235只吃豹子。'
     },
     sicbo: {
@@ -66,7 +66,7 @@
       kicker: 'SIC BO · 三颗骰子',
       icon: '骰',
       tone: 'coral',
-      desc: '猜大小、押豹子。',
+      desc: '猜大小、单双，押点数或豹子。',
       note: '任意豹子 1赔24；指定豹子 1赔150。'
     }
   };
@@ -892,7 +892,7 @@
         const visible = showdown && !player.folded;
         const label = player.folded ? '已弃牌' : visible ? player.hand.name : '暗牌';
         return `<div class="tc-seat">
-          <span class="tc-seat-name">${escapeHtml(player.name)}${player.folded ? ' · 已弃牌' : ''}</span>
+          <span class="tc-seat-name">${escapeHtml(player.name)} · ${player.style}</span>
           <div class="pcard-row is-compact">${player.cards
             .map((card) => cardHtml(card, !visible))
             .join('')}</div>
@@ -910,13 +910,10 @@
         status = `第 ${state.round} 手 · ${state.players[state.current].name}思考中…`;
       }
     }
-    const target = state.players.findIndex((item, index) => index !== 0 && !item.folded);
-    const compareButton =
-      isTurn && state.canCompare && target > 0
-        ? `<button class="secondary-button" type="button" data-action="tc-compare" ${
-            chips() < compareCost ? 'disabled' : ''
-          }>比牌 ${compareCost}</button>`
-        : '';
+    const compareButton = isTurn && state.canCompare ? state.players.map((item, index) =>
+      index && !item.folded ? `<button class="secondary-button" type="button" data-action="tc-compare" data-target="${index}"
+        ${chips() < compareCost ? 'disabled' : ''}>比${item.name} ${money(compareCost)}</button>` : ''
+    ).join('') : '';
     root.innerHTML = shell(
       '炸金花',
       GAME_META.threecard.kicker,
@@ -943,7 +940,7 @@
                   chips() < callCost ? 'disabled' : ''
                 }>${state.humanSeen ? '跟注' : '闷跟'} ${callCost}</button>
                  <button class="secondary-button" type="button" data-action="tc-raise" ${
-                   chips() < raiseCost ? 'disabled' : ''
+                   chips() < raiseCost || raiseCost > tc.maxStake ? 'disabled' : ''
                  }>加倍 ${raiseCost}</button>
                  ${compareButton}
                  <button class="secondary-button" type="button" data-action="tc-fold">弃牌</button>`
@@ -980,6 +977,7 @@
   function startThreeCard() {
     tc = new Core.ThreeCardGame(wallet, {
       bet: currentBet,
+      tier: currentTier,
       maxStake: tableLimit('threecard').maxStake
     });
     const result = tc.start();
@@ -1035,7 +1033,7 @@
     const dieClass = rolling ? 'is-rolling' : '';
     const area = (type, title, sub, odds, cls) => {
       const amount = state.bets[type] || 0;
-      return `<button class="sb-area ${cls}" type="button" data-action="sicbo-place" data-bet="${type}" ${
+      return `<button class="sb-area ${cls} ${amount ? 'is-bet' : ''}" type="button" data-action="sicbo-place" data-bet="${type}" ${
         canBet ? '' : 'disabled'
       }>
         <span class="sb-area-title">${title}</span>
@@ -1043,21 +1041,22 @@
         <em>${amount ? '已押 ' + money(amount) : odds}</em>
       </button>`;
     };
-    const triples = [1, 2, 3, 4, 5, 6]
+    const limits = sicbo.limits;
+    const cells = (group) => [1, 2, 3, 4, 5, 6]
       .map((n) => {
-        const type = `triple${n}`;
+        const type = group + n;
         const amount = state.bets[type] || 0;
         return `<button class="sb-triple-cell ${amount ? 'is-bet' : ''}" type="button" data-action="sicbo-place" data-bet="${type}" ${
           canBet ? '' : 'disabled'
         }>
-          <b>${n}豹</b>
-          <small>${amount ? '已押 ' + money(amount) : '1赔150'}</small>
+          <b>${n}${group === 'face' ? ' 点' : ' 豹'}</b>
+          <small>${amount ? '已押 ' + money(amount) : group === 'face' ? '1赔1–3' : '1赔150'}</small>
         </button>`;
       })
       .join('');
     const result = phase === 'over'
       ? `<div class="sb-result ${state.result}">
-          <span>${state.triple ? '豹子通吃' : state.total >= 11 ? '大' : '小'} · 总点数 <b>${state.total}</b></span>
+          <span>${state.triple ? '豹子 · 大小单双通吃' : (state.total >= 11 ? '大' : '小') + (state.total % 2 ? '单' : '双')} · 总点数 <b>${state.total}</b></span>
           <strong>${state.net >= 0 ? '+' : '-'}${money(Math.abs(state.net))} 筹码</strong>
         </div>`
       : `<div class="sb-result is-waiting">
@@ -1083,16 +1082,20 @@
             <div class="sb-tray-total">
               <span>${phase === 'over' ? '开骰结果' : rolling ? '摇骰中' : '等待下注'}</span>
               <b>${phase === 'over' ? state.total + ' 点' : rolling ? '…' : '3 颗骰子'}</b>
-              <small>${phase === 'over' ? state.triple ? '豹子 · 大小通吃' : state.total >= 11 ? '大 · 11–17' : '小 · 4–10' : '大 11–17 · 小 4–10'}</small>
+              <small>总限额 ${money(limits.maxTotal)} · 豹子吃大小和单双</small>
             </div>
           </div>
           <div class="sb-areas">
-            ${area('small', '小', '4–10 点 · 1赔1', '1赔1', 'is-small')}
-            ${area('big', '大', '11–17 点 · 1赔1', '1赔1', 'is-big')}
-            ${area('triple', '任意豹子', '三颗点数相同 · 1赔24', '1赔24', 'is-triple')}
+            ${area('small', '小', '4–10 点', '1赔1', 'is-small')}
+            ${area('big', '大', '11–17 点', '1赔1', 'is-big')}
+            ${area('odd', '单', '总点数为奇数', '1赔1', 'is-small')}
+            ${area('even', '双', '总点数为偶数', '1赔1', 'is-big')}
+            ${area('triple', '任意豹子', '限 ' + money(limits.maxAnyTriple), '1赔24', 'is-triple')}
           </div>
-          <div class="sb-triples-head"><span>指定豹子</span><small>三颗都是指定点数 · 1赔150</small></div>
-          <div class="sb-triples">${triples}</div>
+          <div class="sb-triples-head"><span>点数</span><small>出现几次赔几倍 · 每区限 ${money(limits.maxFace)}</small></div>
+          <div class="sb-triples">${cells('face')}</div>
+          <div class="sb-triples-head"><span>指定豹子</span><small>三颗都是指定点数 · 每区限 ${money(limits.maxSpecificTriple)}</small></div>
+          <div class="sb-triples">${cells('triple')}</div>
           ${result}
           <div class="sb-message">${escapeHtml(state.message)}</div>
         </div>
@@ -1103,7 +1106,6 @@
             chips()
           )}</b></span>
         </div>
-        <p class="sb-note">小 4–10 · 大 11–17 · 任意豹子 24 倍 · 指定豹子 150 倍</p>
       </section>`
     );
     updateChips();
@@ -1125,7 +1127,7 @@
     if (!sicbo || sicboRolling) return;
     if (sicbo.state().phase !== 'betting') return;
     if (sicbo.state().stake <= 0) {
-      toast('先选大小或豹子下注');
+      toast('先选一个区域下注');
       sound('error');
       return;
     }
@@ -1274,6 +1276,7 @@
   function startDdz() {
     ddz = new Core.DouDizhuGame(wallet, {
       bet: currentBet,
+      tier: currentTier,
       maxBet: tableLimit('doudizhu').maxBet
     });
     const result = ddz.start();
@@ -1424,6 +1427,7 @@
   function startMahjong() {
     mj = new Core.MahjongGame(wallet, {
       bet: currentBet,
+      tier: currentTier,
       maxBet: tableLimit('mahjong').maxBet
     });
     const result = mj.start();
@@ -1608,7 +1612,7 @@
         return scheduleTcAi();
       }
       if (action === 'tc-compare') {
-        const target = tc.state().players.findIndex((player, index) => index !== 0 && !player.folded);
+        const target = Number(actionElement.dataset.target);
         if (target < 0) return toast('没有可比的玩家');
         const result = tc.compareWith(0, target);
         if (!result.ok) return toast(result.message);

@@ -155,3 +155,118 @@ test('分牌后加倍、爆牌、保险和手动还款合并，自动还款只�
   g.finish();
   assert.equal(w.ledger.filter(e => e.label.includes('自动还款')).length, 1);
 });
+
+test('骰宝 216 种开骰逐一核对 17 个下注区域', () => {
+  function payout(type, dice) {
+    const total = dice.reduce((a, b) => a + b);
+    const triple = new Set(dice).size === 1;
+    if (type.startsWith('face')) {
+      const hits = dice.filter(n => n === Number(type.at(-1))).length;
+      return hits ? 1 + hits : 0;
+    }
+    if (triple) return type === 'triple' ? 25 : type === 'triple' + dice[0] ? 151 : 0;
+    return [total < 11 ? 'small' : 'big', total % 2 ? 'odd' : 'even'].includes(type) ? 2 : 0;
+  }
+  assert.equal(Object.keys(C.SICBO_TYPES).length, 17);
+  for (let n = 0; n < 216; n++) {
+    const dice = [1, 6, 36].map(divisor => Math.floor(n / divisor) % 6 + 1);
+    for (const type of Object.keys(C.SICBO_TYPES)) {
+      let i = 0;
+      const w = walletWith();
+      const game = new C.SicBoGame(w, { random: () => (dice[i++] - 0.5) / 6 });
+      game.start();
+      assert.ok(game.placeBet(type, 50).ok);
+      game.roll();
+      assert.equal(w.balance, 9950 + 50 * payout(type, dice), type + ' ' + dice);
+      assert.equal(game.roll().ok, false);
+    }
+  }
+});
+
+test('骰宝新旧分区、整局上限和撤回', () => {
+  for (const { limits: { sicbo: limits } } of Object.values(C.TABLE_TIERS)) {
+    const w = walletWith();
+    w.credit(500000);
+    const game = new C.SicBoGame(w, { limits });
+    game.start();
+    for (const [type, cap] of [['odd', limits.maxTotal], ['face6', limits.maxTotal / 2],
+      ['triple', limits.maxAnyTriple], ['triple6', limits.maxSpecificTriple]]) {
+      assert.ok(game.placeBet(type, cap).ok);
+      assert.equal(game.placeBet(type, 1).ok, false);
+      assert.ok(game.clearBets().ok);
+    }
+    assert.ok(game.placeBet('small', limits.maxTotal).ok);
+    assert.equal(game.placeBet('even', 1).ok, false);
+    game.clearBets();
+    assert.equal(w.balance, 510000);
+  }
+});
+
+test('四人底池、明暗牌、弃牌轮次、指定比牌和特殊 235', () => {
+  const w = walletWith();
+  const g = new C.ThreeCardGame(w, { bet: 500 });
+  g.start();
+  assert.equal(g.pot, 2000);
+  assert.equal(new Set(g.players.flatMap(p => p.cards.map(c => c.id))).size, 12);
+  assert.equal(new Set(g.state().players.slice(1).map(p => p.style)).size, 3);
+  assert.ok(g.state().players.every(p => !p.hand && p.cards.every(c => !c)));
+  g.peek();
+  assert.ok(g.state().players[0].hand);
+  g.call(0);
+  g.fold(1);
+  g.call(2);
+  assert.equal(g.round, 1);
+  g.call(3);
+  assert.equal(g.round, 2);
+  g.round = 5;
+  assert.equal(g.compareWith(0, 1).ok, false);
+  assert.equal(g.compareWith(0, 7).ok, false);
+  g.players[0].hand = C.evaluateThree([{value: 2,suit:'s'}, {value: 3,suit:'h'}, {value: 5,suit:'d'}]);
+  g.players[3].hand = C.evaluateThree(C.makeDeck().filter(c => c.value === 14).slice(0, 3));
+  g.compareWith(0, 3);
+  assert.ok(g.players[3].folded);
+  assert.equal(g.state().players[3].hand, null);
+  assert.equal(g.pot, 4500);
+});
+
+test('每个桌型使用相同发牌序列，AI 不读取其他人的牌，局局能收尾', () => {
+  let first;
+  for (const tier of Object.keys(C.TABLE_TIERS)) {
+    for (let n = 0; n < 40; n++) {
+      let seed = n + 13;
+      const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+      const w = walletWith();
+      w.credit(1000000);
+      const g = new C.ThreeCardGame(w, { tier, random });
+      g.start();
+      const dealt = g.players.map(p => p.cards);
+      if (n === 0) {
+        if (!first) first = dealt;
+        assert.deepEqual(dealt, first);
+        g.call(0);
+        const player = g.players[0];
+        const original = player.hand;
+        Object.defineProperty(player, 'hand', { configurable: true, get() { throw Error('暗牌被读取'); } });
+        g.aiAct();
+        Object.defineProperty(player, 'hand', { value: original });
+      }
+      for (let turn = 0; turn < 30 && g.phase !== 'over'; turn++) {
+        const r = g.current === 0 ? g.call(0) : g.aiAct();
+        assert.ok(r.ok);
+      }
+      assert.equal(g.phase, 'over');
+      assert.equal(w.round, null);
+      assert.equal(w.balance, 1010000 + g.net);
+    }
+  }
+});
+
+test('高额桌地主拦截对手报单，麻将按可见牌计算有效进张', () => {
+  const hand = C.makeDdzDeck().filter(c => c.suit === 's' && [4, 7, 14].includes(c.value));
+  const move = C.chooseDdzMove(hand, { type: 'single', rank: 3, length: 1 }, Math.random, { strength: 2, danger: true });
+  assert.equal(move.pattern.rank, 14);
+  const g = new C.MahjongGame(walletWith(), { tier: 'whale', random: deal([]) });
+  g.start();
+  const tile = C.chooseMjDiscard(g.hands[0], 0, []);
+  assert.ok(g.hands[0].includes(tile));
+});
