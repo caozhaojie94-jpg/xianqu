@@ -1,22 +1,36 @@
 # 闲趣 · 单机游戏与阅读（Windows 桌面版）
 
-闲趣把十一种单机游戏和本地 TXT 阅读器放进一个 Windows 程序。解压后双击即可运行，游戏、书籍和进度都留在本机。
+闲趣把十二种单机游戏和本地 TXT 阅读器放进一个 Windows 程序。解压后双击即可运行，游戏、书籍和进度都留在本机。
 
-**[下载 v1.29.0 Windows 版](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.29.0/Xianqu-Desktop-v1.29.0-Windows.zip)** · [更新记录](CHANGELOG.md) · [深色外观预览](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.29.0/Xianqu-Dark.png)
+**[下载 v1.30.0 Windows 版](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.30.0/Xianqu-Desktop-v1.30.0-Windows.zip)** · [更新记录](CHANGELOG.md) · [深色外观预览](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.30.0/Xianqu-Dark.png)
 
 项目地址：<https://github.com/caozhaojie94-jpg/xianqu>
 
-![闲趣 v1.29.0 的今天首页](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.29.0/Xianqu-Home.png)
+![闲趣 v1.30.0 的今天首页](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.30.0/Xianqu-Home.png)
 
 ## 从「今天」开始
 
-首页有八个入口。有未完的普通牌局时，点「继续牌局」就能接着打，平时这里会显示闲趣杯进度。切到「最近打开」可以找到上次玩的游戏或书架。点击左上角折叠侧栏，在左下角「设置」调整外观、减弱动态效果或管理本机备份。
+首页列出八个常用入口，点「免费赢筹码」可以直接玩深海寻宝。有未完的普通牌局时，点「继续牌局」就能接着打，平时这里会显示闲趣杯进度。切到「最近打开」可以找到上次玩的游戏或书架。点击左上角折叠侧栏，在左下角「设置」调整外观、减弱动态效果或管理本机备份。
 
 **老玩家升级前请先退出旧版，包括托盘中的窗口。** 保留 `%LOCALAPPDATA%\XianQu`，用新版打开即可接续存档。旧版不识别普通桌续局信息，升级后请避免交替使用。
 
+## 深海寻宝
+
+筹码用完了，在「今天」点 **免费赢筹码**，或从牌桌大厅、挑战页进入「深海寻宝」。每次翻两张，图案相同就配成一对。在次数用完前找齐所有配对，筹码自动进入钱包。
+
+| 海域 | 配对目标 | 可翻次数 | 每次通关奖励 |
+|---|---:|---:|---:|
+| 浅湾 | 6 对 | 12 次 | 1,000 筹码 |
+| 珊瑚礁 | 8 对 | 14 次 | 2,000 筹码 |
+| 深海 | 10 对 | 16 次 | 4,000 筹码 |
+
+免费开局，没有倒计时或每日次数限制，失败不扣筹码。退出后从同一入口继续，重新发牌或切换海域会开始新局。奖励可在「流水」查看。普通牌局未结束时请先完成牌局，参赛期间请先返回挑战页。
+
+![深海寻宝对局](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.30.0/Xianqu-Treasure.png)
+
 ## 挑战与闲趣杯
 
-- **每日挑战**免费参加。按本地日期轮换 21 点、骰宝、炸金花，使用独立的 10,000 筹码，净赢一局即可完成。每天只记一次，同一自然月完成五天可获月度徽章。挑战不发钱包筹码，也不影响原有称号。
+- **每日挑战**免费参加。按本地日期轮换 21 点、骰宝、炸金花，使用独立的 10,000 筹码，净赢一局即可完成。每天只记一次，同一自然月完成五天可获月度徽章。每日挑战不发钱包筹码，也不影响原有称号。
 - **闲趣杯**每次报名使用 1,000 钱包筹码，带 10,000 杯赛筹码依次挑战 21 点、骰宝、四人炸金花。每关净赢一局晋级，未净赢可继续，余额低于 50 时本届比赛结束。关闭应用后可从「挑战与闲趣杯」续赛。
 - **首次通关**可获 2,000 钱包筹码和冠军徽章，重玩只记录成绩。赛内不能借款、领取补给或救济，比赛筹码不能转出。
 
@@ -31,13 +45,14 @@
 | **数字华容道** | 3×3 至 6×6 滑动数字归位，记录步数与最佳成绩 |
 | **台球** | 中八、九球、斯诺克对战本地 AI，另有三种单杆练习 |
 | **牌桌** | 麻将 / 斗地主 / 21 点 / 炸金花 / 骰宝，本机筹码与每日补给 |
+| **深海寻宝** | 免费翻牌配对，每局可赢 1,000 至 4,000 筹码 |
 | **小说阅读** | 导入本地 TXT，自动分章，书架、目录、进度与排版设置 |
 
 最小化窗口、收起到托盘或切换页面时，五子棋会暂停 AI 思考和落子，扫雷、数字华容道暂停计时。回到原游戏即可继续。
 
 ## 牌桌与本机筹码
 
-![闲趣牌桌大厅](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.29.0/Xianqu-Lobby.png)
+![闲趣牌桌大厅](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.30.0/Xianqu-Lobby.png)
 
 五张常规牌桌都能中途续局。切到其他游戏或关闭窗口后，牌序、当前手牌、回合和投入都能保留。主动离桌会提示放弃代价，确认后已投入的筹码不退。骰宝在开骰前离桌会退回下注，开骰后立即结算。
 
@@ -89,7 +104,7 @@
 
 ## 单机台球
 
-![中八开球视角](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.29.0/Xianqu-Pool.png)
+![中八开球视角](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.30.0/Xianqu-Pool.png)
 
 想单练一杆时，选择「练习」里的直线、薄切或长台。每次从相同的球位出发，可以查看进球数和母球停点，回放上一杆的方向和力度。回放不增加练习次数，练习不影响筹码或称号。
 
@@ -131,18 +146,18 @@
 ## 下载与运行
 
 1. 打开 [Releases](https://github.com/caozhaojie94-jpg/xianqu/releases/latest)；
-2. 下载 `Xianqu-Desktop-v1.29.0-Windows.zip` 并完整解压到一个文件夹。
+2. 下载 `Xianqu-Desktop-v1.30.0-Windows.zip` 并完整解压到一个文件夹。
 3. 双击 `闲趣.exe`。
 
 直接下载：
 
-- [Xianqu-Desktop-v1.29.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.29.0/Xianqu-Desktop-v1.29.0-Windows.zip)
-- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.29.0/Xianqu.exe)
-- [SHA-256 校验值](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.29.0/SHA256SUMS.txt)
+- [Xianqu-Desktop-v1.30.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.30.0/Xianqu-Desktop-v1.30.0-Windows.zip)
+- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.30.0/Xianqu.exe)
+- [SHA-256 校验值](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.30.0/SHA256SUMS.txt)
 
 压缩包内只有两个文件：
 
-- `闲趣.exe`：主程序，图标、界面、十一种游戏和阅读器都在里面；
+- `闲趣.exe`：主程序，图标、界面、十二种游戏和阅读器都在里面；
 - `使用说明.txt`：给收到文件的人看的简短说明。
 
 这是独立的 Windows 应用窗口，不会打开浏览器标签页或地址栏，也不会在系统中安装服务、驱动或后台常驻程序。
@@ -216,7 +231,7 @@ node .\build-web.js
 powershell -NoProfile -ExecutionPolicy Bypass -File .\desktop\build.ps1
 ```
 
-已安装 Playwright 和 Microsoft Edge 的开发环境还可运行 `node .\src\tests\browser.js` 检查窗口互斥、局面与备份恢复、快速切章、台球回放、五子棋暂停与恢复、扫雷和数字华容道计时。测试使用隔离存档。
+已安装 Playwright 和 Microsoft Edge 的开发环境还可运行 `node .\src\tests\browser.js` 检查窗口互斥、局面与备份恢复、快速切章、零余额寻宝与奖励到账、台球回放、五子棋暂停与恢复、扫雷和数字华容道计时。测试使用隔离存档。
 
 构建脚本会重新生成 `leisure-games.html`、`desktop/dist-single/闲趣.exe` 和根目录的 `闲趣桌面版-Windows.zip`。
 

@@ -1505,3 +1505,209 @@
   .casino-game-view .sb-die.is-mini-die { padding: 2px; }
   .casino-game-view .sb-triple-cell b { gap: 4px; }
 }
+
+/* 深海寻宝 */
+#homeTreasure {
+  margin-left: 7px;
+  background: #ffdf91;
+  color: #553518;
+}
+#homeTreasure:hover { background: #ffe9af; }
+.casino-section-head { align-items: center; }
+.dive-link {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 14px 5px 10px;
+  border: 1px solid #b9e4df;
+  border-radius: 18px;
+  background: #def5ee;
+  color: #075e5f;
+  font-size: 13px;
+  font-weight: 650;
+}
+.dive-link svg { width: 23px; height: 23px; }
+.dive-link svg g { stroke-width: 3; }
+.dive-link:hover { border-color: #159697; }
+.dive-link:active, #homeTreasure:active { transform: scale(.97); }
+[data-scheme=dark] .dive-link { background: #143e45; color: #92e7db; border-color: #306363; }
+.event-board .dive-link { width: 100%; border-radius: 14px; min-height: 42px; }
+.casino-start-hint .dive-link { margin-inline-start: 10px; }
+@media (max-height: 590px) {
+  .casino-start:has(.dive-link) { padding: 12px 15px; gap: 6px; }
+  .casino-start:has(.dive-link) .casino-start-actions { gap: 5px; }
+  .casino-start:has(.dive-link) .casino-start-icon { width: 49px; }
+  .casino-start:has(.dive-link) .casino-entry-row button { min-height: 36px; }
+}
+.dive {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(222px, 23vw, 318px);
+  gap: clamp(12px, 1.6vw, 24px);
+  font-variant-numeric: tabular-nums;
+  min-height: clamp(390px, calc(100dvh - 184px), 692px);
+}
+.dive-water {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  padding: clamp(16px, 3.6vw, 64px);
+  border-radius: 28px;
+  background: radial-gradient(ellipse at 43% -14%, #6fd8c8, transparent 57%), linear-gradient(#107b91, #105069 55%, #0a344e);
+  box-shadow: inset 0 1px 1px #dbfff670, 0 15px 38px -25px #064e58ba;
+}
+.dive-sea { position: absolute; inset: 0; height: 100%; width: 100%; z-index: -1; }
+.dive-grid {
+  width: min(100%, calc((100dvh - 255px) * var(--cols) / var(--rows) * .91));
+  min-width: min(100%, 285px);
+  height: 100%;
+  max-height: 590px;
+  display: grid;
+  gap: clamp(8px, 1.4vw, 20px);
+  grid-template-columns: repeat(var(--cols), minmax(0,1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0,1fr));
+}
+.dive-card {
+  cursor: pointer;
+  position: relative;
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: clamp(12px, 1.36vw, 22px);
+  background: transparent;
+  perspective: 700px;
+  transition: transform .2s var(--press);
+  touch-action: manipulation;
+}
+.dive-card[aria-disabled=true] { cursor: default; }
+.dive-card[aria-disabled=false]:hover { transform: translateY(-3px); }
+.dive-card[aria-disabled=false]:active { transform: scale(.95); }
+.dive-card:focus-visible { outline: 3px solid #ffe694; outline-offset: 3px; }
+.dive-card:focus:not(:focus-visible) { outline: none; }
+.dive-card > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  backface-visibility: hidden;
+  transition: transform .34s cubic-bezier(.25,.7,.25,1);
+  box-shadow: 0 3px 0 #062f4d, 0 7px 14px -4px #001e397d, inset 0 1px 2px #ffffff61;
+}
+.dive-cover {
+  color: #ffde95;
+  border: 1px solid #9bdadc;
+  background:
+    radial-gradient(ellipse at 0 0, #6fe2cf45, transparent 75%),
+    repeating-linear-gradient(134deg, #ffffff06 0 1px, transparent 1px 5px),
+    linear-gradient(153deg,#167d90, #135873 58%, #113e5f);
+}
+.dive-cover::before, .dive-face::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid #9ce5df65;
+  border-radius: 10px;
+}
+.dive-card svg { position: absolute; width: 70%; height: 70%; pointer-events: none; }
+.dive-cover svg { width: 62%; height: 62%; filter: drop-shadow(0 2px 1px #032e48ba); }
+.dive-card.is-open .dive-cover { transform: rotateY(-180deg); }
+.dive-card .dive-face {
+  background: linear-gradient(145deg, #fffbdf, #ffe6aa);
+  box-shadow: 0 3px 0 #cb8533, 0 6px 15px -5px #041c3d60;
+  transform: rotateY(180deg);
+}
+.dive-face::before { border-color: #c88d395c; }
+.dive-face svg { filter: drop-shadow(0 3px 1px #43250125); }
+.dive-card.is-open .dive-face { transform: rotateY(0deg); }
+.dive-card.is-paired .dive-face { background: #ebfff7; box-shadow: 0 2px 0 #62b7af; }
+.dive-card.is-paired .dive-face::before { border-color: #68c1b478; }
+.dive-card.is-paired .dive-face::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  top: 6px;
+  width: 6px;
+  height: 10px;
+  border: solid #087968;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.dive-info {
+  --ink-sea: #076659;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 15px;
+  border: 1px solid var(--card-border);
+  border-radius: 25px;
+  background: var(--card-bg);
+  padding: clamp(14px, 1.8vw, 28px);
+  box-shadow: 0 12px 34px -26px #0426405c;
+  text-align: center;
+}
+[data-scheme=dark] .dive-info { --ink-sea: #74e2cc; }
+.dive-levels, .dive-counts, .dive-choices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0,1fr);
+  align-items: center;
+  gap: 5px;
+}
+.dive-levels { background: var(--card-soft); padding: 3px; border-radius: 13px; }
+.dive-levels button {
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 630;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  min-height: 34px;
+}
+.dive-levels [aria-pressed=true] { background: var(--card-bg); color: var(--ink-sea); box-shadow: 0 1px 5px #0c343e25; }
+.dive-chest { width: min(84%, 21vh, 174px); display: block; margin: 0 auto 14px; filter: drop-shadow(0 5px 8px #aa6a1342); }
+.dive-prize span, .dive-counts div { color: var(--text-2); font-size: 13px; }
+.dive-prize strong { display: block; font-size: clamp(26px, 2.9vw, 42px); color: var(--ink-sea); letter-spacing: -.035em; }
+.dive-prize small { font-weight: 650; font-size: 14px; letter-spacing: 0; }
+.dive-info.is-won .dive-chest { animation: dive-won .54s var(--press) both; }
+@keyframes dive-won { 45% { transform: translateY(-7px) rotate(-7deg) scale(1.1); } }
+.dive-counts { border-block: 1px solid var(--separator); padding: 19px 0; }
+.dive-counts div + div { border-left: 1px solid var(--separator); }
+.dive-counts b { display: block; margin-top: 6px; font-size: 23px; line-height: 1; color: var(--text); }
+#diveHint { margin: 0; min-height: 3.2em; text-wrap: balance; font-size: 14px; line-height: 1.6; color: var(--text-2); }
+.dive-choices button { font-size: 14px; min-height: 41px; padding: 0 4px; }
+.dive-choices .primary-button { background: #087568; color: #fff; }
+@media (max-width: 1050px), (max-height: 690px) {
+  .dive { grid-template-columns: minmax(0,1fr) 202px; gap: 12px; min-height: max(360px, calc(100dvh - 154px)); }
+  .dive-water { padding: 20px; border-radius: 21px; }
+  .dive-grid { gap: 10px; width: min(100%, calc((100dvh - 196px) * var(--cols) / var(--rows) * .95)); }
+  .dive-info { padding: 13px; gap: 10px; border-radius: 20px; }
+  .dive-counts { padding: 12px 0; }
+  .dive-chest { width: 14vh; margin-bottom: 6px; }
+  .dive-levels button { font-size: 12px; min-height: 30px; }
+  #diveHint { font-size: 13px; }
+  .dive-choices button { min-height: 34px; font-size: 13px; }
+  .spotlight-copy .spotlight-button { padding-inline: 13px; font-size: 13px; }
+}
+@media (max-width: 830px) {
+  .dive { grid-template-columns: minmax(0,1fr) 177px; gap: 9px; }
+  .dive-grid { gap: 8px; }
+  .dive-water { padding: 14px; }
+  .dive-info { padding: 10px; }
+  .dive-levels { gap: 1px; }
+  .dive-prize strong { font-size: 25px; }
+  .dive-counts b { font-size: 18px; white-space: nowrap; }
+  .dive-link { font-size: 12px; }
+  .dive-card.is-paired .dive-face::after { top: 3px; right: 6px; }
+}
+@media (max-width: 690px) {
+  .dive { grid-template-columns: 1fr; }
+  .dive-water { min-height: 320px; }
+  .dive-chest { display: none; }
+  .dive-info { display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
+  .dive-levels, .dive-choices { grid-column: 1/-1; }
+  #diveHint { min-height: auto; grid-column: 1/-1; }
+}

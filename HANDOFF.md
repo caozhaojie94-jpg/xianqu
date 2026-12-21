@@ -4,17 +4,17 @@
 
 ## 1. 当前状态
 
-- 当前版本 **v1.29.0**
-- [最新发布](https://github.com/caozhaojie94-jpg/xianqu/releases/tag/v1.29.0)
+- 当前版本 **v1.30.0**
+- [最新发布](https://github.com/caozhaojie94-jpg/xianqu/releases/tag/v1.30.0)
 - 仓库：https://github.com/caozhaojie94-jpg/xianqu
 - 本地项目目录：
   `C:\Users\60177\Documents\deepseek-harness\default-workspace\leisure-games`
 - 已安装桌面程序：
-  `C:\Users\60177\Desktop\闲趣 v1.29.0\闲趣.exe`
+  `C:\Users\60177\Desktop\闲趣 v1.30.0\闲趣.exe`
 - 桌面快捷方式：`C:\Users\60177\Desktop\闲趣.lnk`
 - 最新桌面压缩包：`leisure-games\闲趣桌面版-Windows.zip`
 
-v1.29.0 修复五子棋后台落子和其他游戏后台计时，缩短思考时间并改进强制胜判断。保留五桌续局、本机备份、台球练习和 21 点复盘。升级前先退出旧版，保留原有数据目录。
+v1.30.0 新增「深海寻宝」。零余额可反复免费参加，每次通关奖励本机筹码。五子棋优化、窗口暂停、五桌续局、自动还款、本机备份和台球练习均沿用。升级时先退出旧版并保留原有数据目录。
 
 - 已完成 21 点多手和保险、局中借款限制、骰宝 17 区、四人炸金花、高额桌 AI、每日挑战、月度徽章和可续赛的三关闲趣杯。
 - 默认入口为「今天」，保留旧页面的哈希链接。参考 iOS 更新了侧栏、各游戏、牌桌、账户、称号、外观和阅读界面。
@@ -89,9 +89,9 @@ if ($LASTEXITCODE -ne 0) { throw '核心测试失败' }
 - `node --check` 检查修改过的 JS。
 - 用 Node 配合假 `window.localStorage` 直接测试 `casino-core.js` 的借贷、还本、层级和桌限。
 - 可用 Edge 无头模式 + CDP 测试界面；测试浏览器使用独立用户数据目录，不要覆盖真实桌面数据。
-- 核心测试只用 Node 内置模块。v1.29.0 通过 28 组测试，包含全部 216 种骰子与 17 个区域、杯赛奖励、写入失败、五桌恢复、三种台球比赛的固定开球和五子棋攻防与超时。
+- 核心测试只用 Node 内置模块。v1.30.0 通过 33 组测试，包含寻宝配对与奖励、全部 216 种骰子与 17 个区域、杯赛奖励、写入失败、五桌恢复、三种台球比赛的固定开球和五子棋攻防与超时。
 - 完成网页构建后，在可加载 `playwright` 的 Node 环境执行 `& $node .\src\tests\browser.js`。需要 Microsoft Edge，测试运行时拦截虚拟地址 `https://xianqu.test`，不访问桌面玩家存档。
-- 本次新增五子棋托盘、最小化、恢复、重开、切页与两款计时游戏的隔离测试。
+- 六组隔离 Edge 场景覆盖钱包、牌桌、书架、寻宝、窗口暂停与对弈和台球。寻宝使用零余额、补给与救济已领的存档，通关后验证流水、余额与重新上桌。
 - v1.28.0 使用隔离 Edge 在 1240×810、900×600 检查各入口、明暗外观、键盘弹窗、书架导入与重载，并在牌局中验证保险、四手、信用或称号独立解锁、三关逐关重载和 WebGL 3D。使用模拟存档，不读取玩家数据。
 - v1.28.0 增测 760×540 下摇骰按钮、20 张牌首尾选择及出牌、五子棋长考切页、无 WebGL 的 2D 回退和 TXT 恢复。60 组开球在 30、60、120、144 Hz 下的进球、犯规、换手等结果与 v1.25.0 的 60 Hz 基线一致。
 
@@ -149,7 +149,7 @@ if ($LASTEXITCODE -ne 0) { throw '核心测试失败' }
   - `autoRepay`
   - `lastDaily`、`lastRescue`、`ledger`
   - `table` 保存未完成的普通牌局，包括 `id`、`key`、`tier` 和 `state`。结束时为 `null`。加载后通过对应的游戏类恢复 `wallet.round`，炸金花的 `acted` 还原为 Set。
-  - `events` 包含 `days`、`badges`、`cup` 和 `cupWins`。报名费、首通奖励与赛事记录在同一个存档内写入。`cup.round` 存放未完成的杯赛局面，包含牌堆、操作轮次或可撤回的骰注。
+  - `events` 包含 `days`、`badges`、`cup`、`cupWins` 和可选的 `treasure`。报名费、首通奖励与赛事记录在同一个存档内写入。`cup.round` 存放未完成的杯赛局面，包含牌堆、操作轮次或可撤回的骰注。
 - `xianqu.appearance.v1` 保存主题、减少动态效果和紧凑侧栏。`xianqu.recent.v1` 保存最近打开的入口。
 - `xianqu.progress.v1`：称号、积分、高难度挑战、游戏记录。
 - `xianqu.data.version` 在获得活动窗口权限后写入，不用于清空数据。
@@ -180,7 +180,7 @@ if ($LASTEXITCODE -ne 0) { throw '核心测试失败' }
    - `Xianqu.exe`
    - `SHA256SUMS.txt`
    - `notes.md`
-   - `Xianqu-Home.png`、`Xianqu-Dark.png`、`Xianqu-Lobby.png`、`Xianqu-Pool.png`，从隔离测试存档截图。
+   - `Xianqu-Home.png`、`Xianqu-Dark.png`、`Xianqu-Lobby.png`、`Xianqu-Pool.png`、`Xianqu-Treasure.png`，从隔离测试存档截图。
 6. 使用 GitHub CLI 创建 Release：
    `C:\Program Files\GitHub CLI\gh.exe release create ...`
    GitHub 令牌从本机 `git credential fill` 获取，不要写入文件。
@@ -241,6 +241,13 @@ if ($LASTEXITCODE -ne 0) { throw '核心测试失败' }
 - `stopSearch` 取消延时与 Worker，并使旧回调失效。恢复时若仍轮到白方，基于未变的棋盘重新搜索。快棋的 160 毫秒最短间隔与计算重叠。扫雷和华容道用 `playClock` 累计前台时间。
 - `createGomokuSearch` 在副本上增量更新四个方向的棋形，使用双键置换表和上一轮最佳落点排序。超时取最后完成的迭代结果。挑战和大师常规搜索分别最高 7 和 10 层，时间预算 650 和 1500 毫秒。连续冲四和双威胁另有独立预算，层数和预算沿用 v1.28.0。
 - 复测时，在黑方第一手后立刻最小化或收起到托盘，停留到足够 AI 落子。隐藏期间应仍为 1 手，恢复后应只增加到 2 手。测试重开、改难度与切页，确认旧结果不会串入新局。
+
+### v1.30 深海寻宝
+
+- 入口在首页、牌桌大厅、挑战页和余额不足时的选注与结算区。普通桌未结束或正在进行每日挑战、杯赛时，不能开始寻宝或翻牌。退出赛事后可正常游玩并保留待续杯赛。
+- `TreasureGame` 使用 `TREASURE_LEVELS` 决定配对数、尝试次数和奖额。浅湾 6 对 / 12 次 / 1,000，珊瑚礁 8 对 / 14 次 / 2,000，深海 10 对 / 16 次 / 4,000。翻两张不同位置的牌才消耗一次。免费且不限次数，奖励不抵债，不计牌局净利或称号积分。
+- `events.treasure` 可缺省。复用同一钱包键保存海域、牌序、已配对图案、第一张位置和已用次数。加载时检查成对数量、图案范围与已翻牌状态。最后一次有效翻牌连同奖励和流水一次提交。禁止在渲染、恢复、动画或返回页面时发奖。失败时恢复上一步，可重试。
+- 回归要覆盖零余额且补给与救济已领、第一张牌后重载、结算重试、旧窗口写入、在途牌局保护，以及通关后可直接开桌。
 
 ## 8. 交接后如何继续
 

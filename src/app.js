@@ -684,6 +684,7 @@
       list.innerHTML = '<div class="library-empty">暂无最近记录</div>';
     }
     const pending = window.LeisureCasino.pending();
+    $('#homeTreasure').hidden = !!pending || window.LeisureCasino.backupStatus().inEvent;
     $('.spotlight-copy h3').textContent = pending ? pending.title : '闲趣杯';
     $('#homeCup').firstChild.nodeValue = pending ? '继续牌局 ' : '查看挑战 ';
     if (pending) {
@@ -4423,6 +4424,7 @@
   const HELP_CONTENT = {
     home: [
       { title: '快速打开', text: '在首页或左侧栏选择游戏和书架。最近打开按访问顺序排列，点击标题旁的侧栏图标可以腾出更多空间。' },
+      { title: '免费赢筹码', text: '点「免费赢筹码」进入深海寻宝。每次通关都有奖励，余额为零也能玩。' },
       { title: '挑战与徽章', text: '从闲趣杯进入每日挑战、月度目标与三关杯赛。牌局尚未结束时，先返回当前牌局。' },
       { title: '设置和备份', text: '在侧栏「设置」切换外观或创建本机备份。补回缺失记录时，已有账目和书籍会保留。' }
     ],
@@ -4562,12 +4564,16 @@
         text: '初始 10,000 筹码。每天可以在牌桌领取 2,000；余额低于 500 时还能领取一次 1,000 救济。筹码只在本机娱乐，不涉及现金、充值或提现。'
       },
       {
+        title: '深海寻宝',
+        text: '免费翻牌，每翻两张算一次，找齐相同图案就能获得筹码。浅湾 12 次找 6 对得 1,000，珊瑚礁 14 次找 8 对得 2,000，深海 16 次找 10 对得 4,000。失败不扣筹码，每次通关都能再赚。切换海域会重新发牌。'
+      },
+      {
         title: '继续牌局',
         text: '切换侧栏或关闭窗口会保留普通牌局。下次点首页的「继续牌局」即可接着打。主动放弃会损失已投入的筹码，骰宝开骰前可撤注。'
       },
       {
         title: '挑战与闲趣杯',
-        text: '每日挑战免费，21 点、骰宝、炸金花按日轮换，净赢一局记一天。本月累计完成 5 天获得月度徽章，挑战不奖励筹码，不改变称号。\n\n每次报名闲趣杯用 1,000 筹码，带 10,000 独立筹码依次过三关，每关净赢一局晋级。低于 50 筹码淘汰，离桌可续赛。杯赛中不能借款、领补给或转出筹码。首次夺冠得 2,000 筹码和冠军徽章，重玩不重复发奖。'
+        text: '每日挑战免费，21 点、骰宝、炸金花按日轮换，净赢一局记一天。本月累计完成 5 天获得月度徽章，每日挑战不奖励筹码，不改变称号。\n\n每次报名闲趣杯用 1,000 筹码，带 10,000 独立筹码依次过三关，每关净赢一局晋级。低于 50 筹码淘汰，离桌可续赛。杯赛中不能借款、领补给或转出筹码。首次夺冠得 2,000 筹码和冠军徽章，重玩不重复发奖。'
       },
       {
         title: '信用与桌型',
@@ -4664,6 +4670,10 @@
     $('#libraryList').addEventListener('click', event => {
       const item = event.target.closest('[data-launch]');
       if (item) setActiveGame(item.dataset.launch);
+    });
+    $('#homeTreasure').addEventListener('click', () => {
+      setActiveGame('casino');
+      window.LeisureCasino.openTreasure();
     });
     $('#homeCup').addEventListener('click', () => {
       setActiveGame('casino');
@@ -5069,7 +5079,7 @@
 
   // 只允许一个可写窗口，关闭时自动释放。钱包另有旧版本覆盖检查。
   function launch() {
-    try { localStorage.setItem('xianqu.data.version', '1.29.0'); } catch {}
+    try { localStorage.setItem('xianqu.data.version', '1.30.0'); } catch {}
     init();
   }
 

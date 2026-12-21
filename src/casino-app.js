@@ -12,6 +12,8 @@
   let wallet = null;
   let events = null;
   let eventMenu = false;
+  let treasure = null;
+  let treasureOpen = false;
   let previousTier = 'normal';
   let root = null;
   let activeGame = null;
@@ -239,6 +241,7 @@
   }
 
   function refreshScreen() {
+    if (treasureOpen) return renderTreasure();
     if (activeGame) renderGame();
     else if (eventMenu) renderEvents();
     else renderLobby();
@@ -798,7 +801,7 @@
         </div>
         ${canStart ? '' : `<p class="casino-start-hint" role="status">${
           chips() < minBet ? `余额不足，最低需要 ${money(minBet)}` : '请选择余额范围内的底注'
-        }</p>`}
+        }${events.session ? '' : treasureLink()}</p>`}
       </div>
     </section>`;
   }
@@ -809,8 +812,13 @@
 
   function roundButtons(action) {
     const session = events.session;
-    if (!session) return `<button class="primary-button" type="button" data-action="${action}">再来一局</button>
-      <button class="secondary-button" type="button" data-action="back">回牌桌</button>`;
+    if (!session) {
+      const minimum = action === 'sicbo-again' ? currentBet : tierConfig(currentTier).minBet;
+      const again = chips() < minimum
+        ? '<button class="primary-button" type="button" data-action="treasure">免费赢筹码</button>'
+        : `<button class="primary-button" type="button" data-action="${action}">再来一局</button>`;
+      return `${again}<button class="secondary-button" type="button" data-action="back">回牌桌</button>`;
+    }
     const result = session.result;
     const label = session.mode === 'daily' ? '免费再试' : result?.won ? '下一关' : '再战本关';
     return `${result?.next ? `<button class="primary-button" type="button" data-action="event-next">${label}</button>` : ''}
@@ -823,7 +831,7 @@
     const mode = cup ? `闲趣杯 · 第 ${session.stage + 1} / 3 关` : '每日挑战';
     return `<div class="casino-game-view">
       <div class="casino-game-bar">
-        <button class="casino-back" type="button" data-action="back">← ${session ? '返回挑战' : '返回牌桌'}</button>
+        <button class="casino-back" type="button" data-action="back">← ${session || (treasureOpen && eventMenu) ? '返回挑战' : treasureOpen && activeGame ? '返回' + GAME_META[activeGame].title : '返回牌桌'}</button>
         <div class="casino-game-title">
           ${session ? `<span class="casino-kicker">${mode}</span>` : ''}
           <h3>${title}</h3>
@@ -886,6 +894,7 @@
       </section>
       <div class="casino-section-head">
         <h3>游戏与赛事</h3>
+        ${treasureLink()}
       </div>
       <div class="casino-grid">${cards}
         <button class="casino-card event-card" type="button" data-action="events" aria-label="挑战与闲趣杯">
@@ -898,6 +907,219 @@
       </div>
     </div>`;
     updateChips();
+  }
+
+  // 翻开后才创建对应图案，盖住的牌不含牌面信息。
+  const seaIcons = [
+    ['小丑鱼', `<path fill="#ea611e" d="M69 48Q94 17 90 51T69 55M32 32Q44 10 63 32M33 67Q46 90 62 68"/>
+      <path fill="#ff912e" d="M6 50C17 19 57 18 79 50C59 85 15 77 6 50"/>
+      <path fill="#fff9dd" d="M27 30Q39 49 27 70L40 74Q53 51 40 27M58 32Q64 49 56 70L66 64Q73 51 67 39"/>
+      <circle cx="21" cy="46" r="6" fill="#202f42"/><circle cx="19" cy="44" r="2" fill="white"/> `],
+    ['螃蟹', `<g stroke="#d04a2f" stroke-width="6" stroke-linecap="round" fill="none">
+      <path d="M31 55L13 38M69 55L87 38M30 58L12 63L7 70M32 65L19 73L17 80M70 58L88 63L93 70M68 65L81 73L83 80"/></g>
+      <path fill="#ef553b" d="M11 18Q13 31 24 27L30 16C47 42 10 57 5 35Q3 25 11 18M89 18Q87 31 76 27L70 16C53 42 90 57 95 35Q97 25 89 18"/>
+      <rect x="20" y="36" width="60" height="41" rx="20" fill="#ff674c"/>
+      <path d="M37 34V44M63 34V44" stroke="#ef553b" stroke-width="8"/>
+      <circle cx="37" cy="33" r="6" fill="#243244"/><circle cx="63" cy="33" r="6" fill="#243244"/>
+      <path d="M43 55Q50 62 57 55" stroke="#8d2c26" stroke-width="3" fill="none" stroke-linecap="round"/>`],
+    ['海龟', `<g transform="rotate(32 50 50)"><path fill="#73bc71" d="M35 35Q-3 21 7 59L35 48M65 35Q103 21 93 59L65 48M35 68Q9 84 28 89L49 72M65 68Q91 84 72 89L51 72"/>
+      <circle cx="50" cy="20" r="14" fill="#8cca64"/><path stroke="#15394a" stroke-width="5" stroke-linecap="round" d="M42 17h.2M58 17h.2"/>
+      <ellipse cx="50" cy="55" rx="26" ry="31" fill="#128269" stroke="#abe375" stroke-width="5"/>
+      <path fill="#47ba74" stroke="#9adc76" stroke-width="3" d="M37 49L50 39L63 49L58 65H42ZM50 39V27M37 49L26 45M63 49L74 45M42 65L32 75M58 65L68 75"/></g>`],
+    ['鲸鱼', `<path d="M31 25Q30 13 21 14M37 23Q41 12 48 14" stroke="#58c7eb" stroke-width="6" stroke-linecap="round" fill="none"/>
+      <path d="M7 54C9 24 47 19 59 45Q73 63 77 46Q60 42 68 24L81 36Q88 23 97 29Q97 43 86 47Q84 78 48 83Q7 85 7 54" fill="#4387d6"/>
+      <path d="M8 60Q45 77 80 58Q67 86 33 82Q14 80 8 60" fill="#a5e3ef"/>
+      <path d="M38 58Q43 78 56 69L49 59" fill="#2462a3"/><circle cx="24" cy="48" r="5" fill="#162e52"/>`],
+    ['海星', `<path d="M46 9Q51 0 55 9L65 33L92 38Q100 40 93 48L72 64L76 88Q76 98 67 91L49 79L26 90Q16 94 19 82L25 60L6 41Q0 33 13 34L37 32Z" fill="#f57d35"/>
+      <path fill="#ffa532" d="M50 8L56 41L92 42L59 54L71 86L49 62L24 84L40 53L10 38L44 41Z"/>
+      <path stroke="#fff0a2" stroke-linecap="round" stroke-width="5" d="M50 22v.1M50 33v.1M65 45h.1M76 43h.1M59 64h.1M65 74h.1M39 63h.1M32 72h.1M32 43h.1M23 40h.1"/>
+      <circle cx="50" cy="50" r="7" fill="#ffed91"/>`],
+    ['水母', `<path stroke="#da67ae" stroke-width="6" d="M24 48C7 76 36 66 21 83M41 44C26 65 58 71 39 91M58 48C45 60 77 70 59 89M75 46C62 62 92 69 76 80" fill="none" stroke-linecap="round"/>
+      <path fill="#f88dc0" d="M11 46A39 36 0 0 1 89 46Q88 67 70 55Q60 68 50 56Q39 68 30 55Q11 66 11 46"/>
+      <path stroke="#ffd4ec" stroke-linecap="round" fill="none" stroke-width="6" d="M24 33Q29 22 40 21"/>
+      <path stroke="#722555" stroke-linecap="round" stroke-width="6" d="M36 43h.1M65 43h.1"/>`],
+    ['章鱼', `<path fill="none" d="M35 53Q24 87 11 67M43 50Q41 93 29 81M57 50Q59 93 71 81M65 53Q76 87 89 67" stroke="#9266ca" stroke-width="12" stroke-linecap="round"/>
+      <ellipse cx="50" cy="38" rx="32" ry="30" fill="#aa84e1"/>
+      <path d="M31 29L35 25" stroke="#decdf8" stroke-width="6" stroke-linecap="round"/>
+      <path stroke="#38235a" stroke-width="7" stroke-linecap="round" d="M36 43h.1M64 43h.1"/>
+      <circle cx="50" cy="54" r="5" stroke="#834aa9" stroke-width="4" fill="#f4bedc"/>`],
+    ['灯塔', `<path fill="#ffd450" d="M41 26L2 15V47L41 33M59 26L98 15V47L59 33"/>
+      <path fill="#fff0ce" stroke="#365273" stroke-width="4" d="M37 36V20H63V36L73 88H27Z"/>
+      <path fill="#ed5644" d="M35 47L65 39L68 52L32 63M30 72L69 60L72 74L28 87M28 21L50 5L72 21Z"/>
+      <path d="M29 37H71M18 89H82" stroke="#253d58" stroke-width="6" stroke-linecap="round"/>
+      <path d="M43 89V78Q50 70 57 78V89" fill="#253d58"/>`],
+    ['船锚', `<g stroke="#c07e22" stroke-width="12" fill="none" stroke-linecap="round"><circle cx="50" cy="21" r="12"/>
+      <path d="M50 34V83M30 45H70M16 65Q47 101 84 65"/></g>
+      <path fill="#f1ab2b" d="M7 48L38 64L10 77M93 48L62 64L90 77"/>
+      <path stroke="#ffd057" stroke-width="5" d="M48 34V80M30 43H70M19 66Q50 94 81 66M38 20Q40 6 54 9" fill="none" stroke-linecap="round"/>`],
+    ['蓝宝石', `<path fill="#1170ae" d="M5 39L25 13H75L95 39L50 91Z"/><path fill="#43cef1" d="M25 13L33 39L50 13L67 39L75 13Z"/>
+      <path fill="#8debf7" d="M5 39L25 13L33 39L50 13L67 39Z"/><path fill="#1ea4e1" d="M33 39H67L50 91ZM75 13L67 39H95Z"/>
+      <path fill="#23569e" d="M67 39H95L50 91Z"/><path d="M15 37L26 22L30 36Z" fill="#e3ffff"/>`]
+  ];
+
+  const treasureChest = `<svg viewBox="0 0 164 118" aria-hidden="true" class="dive-chest">
+    <defs><linearGradient id="diveGold" x2=".4" y2="1"><stop stop-color="#fff5a6"/><stop offset=".46" stop-color="#ffcb4b"/><stop offset="1" stop-color="#dc761d"/></linearGradient></defs>
+    <ellipse cx="82" cy="103" rx="65" ry="7" fill="#104856" opacity=".14"/>
+    <g transform="rotate(-7 80 63)">
+      <path d="M30 55L23 31Q21 16 38 12H111Q130 12 132 31L136 54Z" fill="#733416" stroke="#ea9321" stroke-width="5"/>
+      <path d="M32 34Q28 19 43 19H108Q122 19 124 34V51H36Z" fill="#48252b"/>
+      <g fill="url(#diveGold)" stroke="#e28e16" stroke-width="2">
+        <circle cx="51" cy="49" r="14"/><circle cx="71" cy="41" r="13"/><circle cx="109" cy="43" r="15"/>
+        <circle cx="90" cy="47" r="14"/><circle cx="123" cy="56" r="14"/><circle cx="39" cy="61" r="12"/>
+        <circle cx="63" cy="56" r="13"/><circle cx="98" cy="59" r="13"/>
+      </g>
+      <path d="M31 57H139L133 93Q131 101 118 101H48Q36 100 36 91Z" fill="#b4531d" stroke="#793819" stroke-width="4"/>
+      <path d="M34 78H134" stroke="#78341c" stroke-width="3"/>
+      <path d="M48 60L52 101H64L60 60M106 60L105 101H117L119 60" fill="url(#diveGold)"/>
+      <rect x="27" y="54" width="116" height="11" rx="5" fill="url(#diveGold)"/><rect x="69" y="57" width="29" height="29" rx="7" stroke="#ffe589" stroke-width="2" fill="url(#diveGold)"/>
+      <path d="M79 78L81 72A5 5 0 1 1 86 72L88 78Z" fill="#693521"/>
+    </g>
+    <g stroke="#c87c23" fill="url(#diveGold)"><rect x="114" y="95" width="34" height="10" rx="5"/><rect x="118" y="88" width="34" height="10" rx="5"/><rect x="116" y="81" width="34" height="10" rx="5"/><circle cx="27" cy="90" r="16"/></g>
+    <circle cx="27" cy="90" r="11" fill="#eba128" stroke="#ffed96" stroke-width="2"/>
+    <path fill="#ffeb80" d="M27 82L34 90L27 98L20 90Z"/>
+    <path fill="#ffd055" d="M13 21Q14 32 25 33Q14 34 13 45Q12 34 1 33Q12 32 13 21M137 0Q139 14 151 15Q139 17 137 30Q135 17 123 15Q135 14 137 0M152 44L155 51L162 54L155 57L152 64L149 57L142 54L149 51Z"/>
+  </svg>`;
+
+  const seaFloor = `<svg class="dive-sea" aria-hidden="true" viewBox="0 0 600 500" preserveAspectRatio="none">
+    <path fill="#cdfdee" opacity=".07" d="M160 0H242L0 430V280ZM268 0H290L28 485ZM337 0H494L215 500H128Z"/>
+    <g fill="none" stroke="#8ae4e2" stroke-width="2" opacity=".32">
+      <circle cx="39" cy="94" r="8"/><circle cx="51" cy="75" r="3"/><circle cx="24" cy="205" r="4"/>
+      <circle cx="567" cy="341" r="8"/><circle cx="575" cy="320" r="4"/><circle cx="582" cy="128" r="5"/>
+    </g>
+    <path fill="#083550" opacity=".55" d="M0 388Q70 430 135 454T320 462Q450 416 510 436Q567 433 600 365V500H0Z"/>
+    <path fill="#072a43" opacity=".75" d="M0 421Q132 498 230 477T410 468Q525 485 600 412V500H0Z"/>
+    <g fill="#1a7c83"><path id="diveWeed" d="M0 497Q33 403 7 340Q37 369 28 433Q28 367 56 344Q38 390 44 433Q47 390 77 384Q59 412 51 479ZM14 450Q7 372 0 369V448Z"/>
+      <use href="#diveWeed" transform="translate(600 27) scale(-1 1)" opacity=".7"/></g>
+    <path fill="#0a3948" d="M0 428Q90 477 142 500H0ZM600 444L486 500H600Z"/>
+  </svg>`;
+
+  const diveBack = `<svg viewBox="0 0 80 80" aria-hidden="true">
+    <g stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none">
+      <path d="M40 67Q25 56 13 43Q5 30 17 26Q18 16 28 17Q33 9 40 14Q47 9 52 17Q62 16 63 26Q75 30 67 43Q55 56 40 67Z"/>
+      <path d="M29 58L27 66Q32 69 40 67Q48 69 53 66L51 58M40 15V60M28 18L37 60M52 18L43 60M17 27L34 59M63 27L46 59"/>
+    </g>
+    <path fill="currentColor" d="M8 9L10 14L15 16L10 18L8 23L6 18L1 16L6 14ZM68 54L70 59L75 61L70 63L68 68L66 63L61 61L66 59Z"/>
+  </svg>`;
+
+  function treasureLink() {
+    return `<button type="button" class="dive-link" data-action="treasure">${diveBack}深海寻宝 · 免费赢筹码</button>`;
+  }
+
+  function openTreasure() {
+    if (wallet.round || events.session || sicboRolling) return toast('请先结束当前牌局或退出赛事');
+    if (!treasure.state) {
+      const result = treasure.start();
+      if (!result.ok) return toast(result.message);
+    }
+    clearTimer();
+    treasureOpen = true;
+    renderTreasure();
+    root.closest('.view').scrollTop = 0;
+    root.querySelector(treasure.over ? '[data-action="dive-again"]' : '.dive-card:not(.is-open)')?.focus({ preventScroll: true });
+    sound('click');
+  }
+
+  function renderTreasure() {
+    const { level, deck } = treasure.state;
+    clearTimer();
+    root.innerHTML = shell('深海寻宝', '', `<section class="dive">
+      <div class="dive-water">
+        ${seaFloor}
+        <div class="dive-grid" role="group" aria-label="寻宝翻牌" style="--cols:${level === 2 ? 5 : 4};--rows:${level === 0 ? 3 : 4}">
+          ${deck.map((_, i) => `<button type="button" class="dive-card" data-action="dive-flip" data-index="${i}">
+            <span class="dive-cover">${diveBack}</span><span class="dive-face" aria-hidden="true"></span>
+          </button>`).join('')}
+        </div>
+      </div>
+      <aside class="dive-info">
+        <div class="dive-levels" role="group" aria-label="选择海域，切换后重新发牌">
+          ${Core.TREASURE_LEVELS.map((l,i) => `<button type="button" data-action="dive-level" data-index="${i}"
+            aria-pressed="${i === level}" title="${l.pairs} 对 · ${l.turns} 次 · 奖励 ${money(l.prize)} 筹码">${l.name}</button>`).join('')}
+        </div>
+        <div class="dive-prize">${treasureChest}
+          <div><span id="diveReward">通关奖励</span><strong>+${money(treasure.level.prize)} <small>筹码</small></strong></div>
+        </div>
+        <div class="dive-counts">
+          <div>已配对<b id="divePairs"></b></div><div>剩余次数<b id="diveTurns"></b></div>
+        </div>
+        <p id="diveHint" aria-live="polite"></p>
+        <div class="dive-choices">
+          <button type="button" class="secondary-button" data-action="dive-again">重新发牌</button>
+          <button type="button" class="primary-button" data-action="dive-lobby" hidden>去牌桌</button>
+        </div>
+      </aside>
+    </section>`);
+    paintTreasure();
+  }
+
+  function paintTreasure(miss = []) {
+    const { first, found, deck, turns } = treasure.state;
+    const { pairs, turns: total } = treasure.level;
+    const over = treasure.over;
+    const won = treasure.won;
+    root.querySelectorAll('.dive-card').forEach((card, i) => {
+      const done = found.includes(deck[i]);
+      const open = done || first === i || miss.includes(i);
+      const [name, art] = seaIcons[deck[i]];
+      if (open !== card.classList.contains('is-open')) {
+        card.querySelector('.dive-face').innerHTML = open ? `<svg viewBox="0 0 100 100">${art}</svg>` : '';
+      }
+      card.classList.toggle('is-open', open);
+      card.classList.toggle('is-paired', done);
+      card.setAttribute('aria-label', `第 ${i + 1} 张，${open ? name : '未翻开'}${done ? '，已配对' : ''}`);
+      card.setAttribute('aria-disabled', String(over || open || !!miss.length));
+      card.tabIndex = done || over ? -1 : 0;
+    });
+    root.querySelector('#divePairs').textContent = `${found.length} / ${pairs}`;
+    root.querySelector('#diveTurns').textContent = String(total - turns);
+    root.querySelector('#diveReward').textContent = won ? '寻宝成功 · 已到账' : '通关奖励';
+    root.querySelector('.dive-info').classList.toggle('is-won', won);
+    root.querySelector('#diveHint').textContent = won ? `用 ${turns} 次找齐 ${pairs} 对，再赢还能获得筹码。` :
+      over ? `还差 ${pairs - found.length} 对，未扣筹码。` :
+      miss.length ? '两张不同，记住它们的位置。' :
+      first !== null ? `找出另一张${seaIcons[deck[first]][0]}。` :
+      `每翻两张算一次，找齐 ${pairs} 对相同图案即可通关。`;
+    root.querySelector('[data-action="dive-again"]').textContent = over ? '再来一局' : '重新发牌';
+    root.querySelector('[data-action="dive-lobby"]').hidden = !won;
+  }
+
+  function playTreasure(action, index) {
+    if (action === 'back' || action === 'dive-lobby') {
+      clearTimer();
+      treasureOpen = false;
+      if (action === 'dive-lobby') backToLobby();
+      else refreshScreen();
+      root.querySelector('[data-action="treasure"]')?.focus({ preventScroll: true });
+      return;
+    }
+    if (action === 'dive-level' || action === 'dive-again') {
+      if (action === 'dive-level' && index === treasure.state.level) return;
+      const result = treasure.start(action === 'dive-level' ? index : treasure.state.level);
+      if (!result.ok) return toast(result.message);
+      sound('click');
+      renderTreasure();
+      root.querySelector('.dive-card').focus({ preventScroll: true });
+      return;
+    }
+    const { first, found, deck } = treasure.state;
+    if (action !== 'dive-flip' || timer || treasure.over || first === index || found.includes(deck[index])) return;
+    const result = treasure.flip(index);
+    if (!result.ok) {
+      sound('error');
+      root.querySelector('#diveHint').textContent = result.message;
+      return;
+    }
+    if (result.match === false) {
+      paintTreasure([first, index]);
+      timer = global.setTimeout(() => {
+        timer = null;
+        paintTreasure();
+      }, 800);
+    } else {
+      paintTreasure();
+    }
+    sound(treasure.won ? 'win' : treasure.over ? 'lose' : result.match ? 'correct' : 'tile');
+    if (treasure.over) root.querySelector('[data-action="dive-again"]').focus({ preventScroll: true });
   }
 
   function renderEvents() {
@@ -918,6 +1140,7 @@
     ];
     const pastMonths = Object.keys(badges).filter(k => /^\d{4}-\d{2}$/.test(k) && k !== s.month).sort().reverse();
     root.innerHTML = shell('挑战与闲趣杯', 'CHALLENGES', `<section class="event-board">
+      ${treasureLink()}
       <div class="event-daily">
         <div><span class="casino-kicker">${s.day}</span>
           <h4>每日挑战 · ${name}</h4>
@@ -1464,8 +1687,7 @@
     if (state.phase === 'over') {
       const wins = /你赢下/.test(state.message);
       actionBar = `<div class="ddz-result ${wins ? 'is-win' : 'is-lose'}">${escapeHtml(state.message)}</div>
-        <button class="primary-button" type="button" data-action="ddz-again">再来一局</button>
-        <button class="secondary-button" type="button" data-action="back">回牌桌</button>`;
+        ${roundButtons('ddz-again')}`;
     } else if (state.current === 0) {
       actionBar = `<button class="primary-button" type="button" data-action="ddz-play" ${
         selectedCards.length ? '' : 'disabled'
@@ -1614,8 +1836,7 @@
     } else if (state.phase === 'over') {
       const wins = state.winner === 0;
       actions = `<div class="ddz-result ${wins ? 'is-win' : 'is-lose'}">${escapeHtml(state.message)}</div>
-        <button class="primary-button" type="button" data-action="mj-again">再来一局</button>
-        <button class="secondary-button" type="button" data-action="back">回牌桌</button>`;
+        ${roundButtons('mj-again')}`;
     } else if (state.current === 0) {
       const kongButtons = (state.concealedKongs || [])
         .map((kind) => {
@@ -1709,6 +1930,8 @@
     const actionElement = event.target.closest('[data-action]');
     if (actionElement && root.contains(actionElement)) {
       const action = actionElement.getAttribute('data-action');
+      if (treasureOpen) return playTreasure(action, Number(actionElement.dataset.index));
+      if (action === 'treasure') return openTreasure();
       if (action === 'events') return renderEvents();
       if (action === 'event-daily') return openEvent('daily');
       if (action === 'event-cup') return openEvent('cup');
@@ -1990,6 +2213,7 @@
     host = options || {};
     wallet = new Core.ChipWallet();
     events = new Core.TableEvents(wallet);
+    treasure = new Core.TreasureGame(wallet);
     root = document.getElementById('casinoRoot');
     if (!root) return;
     root.addEventListener('click', handleClick);
@@ -2022,8 +2246,13 @@
     eventStatus() {
       return events.status();
     },
+    openTreasure,
     showEvents() {
       if (events.session) return;
+      if (treasureOpen) {
+        treasureOpen = false;
+        clearTimer();
+      }
       if (wallet.round) return toast('当前牌局尚未结束，结算或离桌后可查看挑战');
       if (activeGame) backToLobby();
       renderEvents();
@@ -2036,7 +2265,7 @@
       }
       refreshScreen();
       updateChips();
-      scheduleOpponent();
+      if (!treasureOpen) scheduleOpponent();
     },
     leave() {
       if (!sicboRolling) clearTimer();

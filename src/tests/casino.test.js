@@ -503,3 +503,129 @@ test('不可读的账目和无法识别的未完牌局只读保护', () => {
     assert.equal(window.localStorage.getItem(key), raw);
   }
 });
+
+// 按实际牌序找出配对，生产代码不提供直接领取奖励的接口。
+function treasurePairs(game) {
+  const deck = game.state.deck;
+  return [...new Set(deck)].map(id => [deck.indexOf(id), deck.lastIndexOf(id)]);
+}
+
+test('深海寻宝零余额也能玩，三档反复通关立即入账，重载不重发', () => {
+  const w = walletWith({ balance: 0, debt: 1300, creditModelVersion: 2, autoRepay: true,
+    lastRescue: '2026-12-17', lastDaily: '2026-12-17', repaidPrincipalTotal: 5000 });
+  const before = JSON.stringify(w.loanLots);
+  const g = new C.TreasureGame(w);
+  let sum = 0;
+  for (const level of [0, 1, 2, 0]) {
+    assert.ok(g.start(level).ok);
+    const pairs = treasurePairs(g);
+    assert.equal(pairs.length, [6, 8, 10][level]);
+    assert.equal(g.state.deck.length, 2 * pairs.length);
+    const prize = [1000, 2000, 4000][level];
+    for (const [i, j] of pairs) {
+      assert.equal(g.flip(i).amount, 0);
+      assert.equal(w.balance, sum);
+      assert.equal(g.flip(j).amount, g.won ? prize : 0);
+    }
+    sum += prize;
+    assert.ok(g.won && g.over);
+    assert.equal(w.balance, sum);
+    assert.equal(w.ledger[0].amount, prize);
+    assert.equal(w.ledger[0].type, 'treasure');
+    assert.equal(g.flip(0).ok, false);
+    const reloaded = new C.TreasureGame(new C.ChipWallet());
+    assert.ok(reloaded.won);
+    assert.equal(reloaded.flip(0).ok, false);
+    assert.equal(reloaded.wallet.balance, sum);
+  }
+  assert.equal(w.ledger.length, 4);
+  assert.equal(w.debt, 1300);
+  assert.equal(w.repaidPrincipalTotal, 5000);
+  assert.equal(JSON.stringify(w.loanLots), before);
+  assert.equal(w.autoRepay, true);
+  assert.equal(w.lastDaily, '2026-12-17');
+  assert.equal(w.lastRescue, '2026-12-17');
+});
+
+test('寻宝不能重复翻同一张或已配对的牌，用尽次数与重开不扣不奖', () => {
+  const w = walletWith();
+  const g = new C.TreasureGame(w);
+  for (const x of [-1, 3, '1', 0.4]) assert.equal(g.start(x).ok, false);
+  assert.equal(g.flip(0).ok, false);
+  assert.ok(g.start().ok);
+  const [[a,b], [c], [d]] = treasurePairs(g);
+  g.flip(a);
+  for (const x of [-1, 12, NaN, '1', a]) assert.equal(g.flip(x).ok, false);
+  assert.equal(g.state.turns, 0);
+  assert.ok(g.flip(b).match);
+  assert.equal(g.flip(a).ok, false);
+  for (let i = 1; i < 12; i++) {
+    g.flip(c);
+    assert.equal(g.flip(d).match, false);
+  }
+  assert.ok(g.over && !g.won);
+  assert.equal(g.flip(c).ok, false);
+  assert.ok(g.start().ok);
+  assert.equal(g.state.turns, 0);
+  assert.equal(w.balance, 10000);
+  assert.deepEqual(w.ledger, []);
+});
+
+test('寻宝最后一步写入失败可重试，已翻牌可恢复，旧窗口不能覆盖新账目', () => {
+  const w = walletWith();
+  const g = new C.TreasureGame(w);
+  g.start();
+  const pairs = treasurePairs(g);
+  const [a, b] = pairs.pop();
+  for (const [i,j] of pairs) { g.flip(i); g.flip(j); }
+  g.flip(a);
+  const other = new C.TreasureGame(new C.ChipWallet());
+  assert.deepEqual(other.state, g.state);
+  const { setItem } = window.localStorage;
+  window.localStorage.setItem = () => { throw Error('quota'); };
+  assert.equal(g.flip(b).unsaved, true);
+  assert.equal(w.balance, 10000);
+  assert.deepEqual(w.ledger, []);
+  assert.deepEqual(g.state, other.state);
+  window.localStorage.setItem = setItem;
+  assert.equal(g.flip(b).amount, 1000);
+  assert.equal(other.flip(b).unsaved, true);
+  assert.equal(other.wallet.balance, 10000);
+  const saved = new C.ChipWallet();
+  assert.equal(saved.balance, 11000);
+  assert.equal(saved.ledger.length, 1);
+});
+
+test('寻宝与未结束的普通桌、活动赛事隔离，保留可续赛的闲趣杯', () => {
+  const w = walletWith();
+  const g = new C.TreasureGame(w);
+  g.start();
+  const events = new C.TableEvents(w);
+  for (const mode of ['cup', 'daily']) {
+    assert.ok(events.open(mode).ok);
+    assert.equal(g.flip(0).ok, false);
+    assert.equal(g.start().ok, false);
+    events.close();
+  }
+  const cup = JSON.stringify(w.events.cup);
+  const table = new C.SicBoGame(w, { bet: 500 });
+  assert.ok(w.play('sicbo', 'normal', table, 'start').ok);
+  assert.equal(g.flip(0).ok, false);
+  assert.ok(w.play('sicbo', 'normal', table, 'leave').ok);
+  for (const [i,j] of treasurePairs(g)) { g.flip(i); g.flip(j); }
+  assert.equal(w.balance, 10000);
+  assert.equal(JSON.stringify(new C.ChipWallet().events.cup), cup);
+});
+
+test('无效寻宝存档不会发奖或重置账目，超出安全整数时不提交', () => {
+  const w = walletWith({ balance: Number.MAX_SAFE_INTEGER, debt: 0, creditModelVersion: 2,
+    events: { days: ['2026-12-01'], treasure: { level: 0, deck: Array(12).fill(0), found: [0], turns: 1 } } });
+  assert.equal(w.events.treasure, undefined);
+  const g = new C.TreasureGame(w);
+  g.start();
+  for (const [i, j] of treasurePairs(g)) { g.flip(i); g.flip(j); }
+  assert.ok(!g.over);
+  assert.equal(w.balance, Number.MAX_SAFE_INTEGER);
+  assert.deepEqual(w.events.days, ['2026-12-01']);
+  assert.deepEqual(w.ledger, []);
+});

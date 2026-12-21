@@ -177,6 +177,7 @@
           if (Number.isSafeInteger(events.cupWins) && events.cupWins > 0) this.events.cupWins = events.cupWins;
           if (Array.isArray(events.days)) this.events.days = [...new Set(events.days.filter(d => typeof d === 'string'))];
           if (events.badges && typeof events.badges === 'object') this.events.badges = events.badges;
+          if (validTreasure(events.treasure)) this.events.treasure = events.treasure;
         }
         const balance = Number(saved.balance);
         const debt = Number(saved.debt);
@@ -2807,6 +2808,95 @@
     }
   }
 
+  // 深海寻宝用配对次数限制一局。奖励只在最后一对翻开时随进度一起入账。
+  const TREASURE_LEVELS = Object.freeze([
+    { name: '浅湾', pairs: 6, turns: 12, prize: 1000 },
+    { name: '珊瑚礁', pairs: 8, turns: 14, prize: 2000 },
+    { name: '深海', pairs: 10, turns: 16, prize: 4000 }
+  ].map(Object.freeze));
+
+  function validTreasure(state) {
+    if (!state || !Number.isInteger(state.level)) return false;
+    const level = TREASURE_LEVELS[state.level];
+    const { deck, found, turns, first } = state;
+    if (!level || !Array.isArray(deck) || deck.length !== level.pairs * 2 ||
+        !Array.isArray(found) || found.length > level.pairs ||
+        !Number.isInteger(turns) || turns < found.length || turns > level.turns) return false;
+    const counts = new Map();
+    for (const item of deck) {
+      if (!Number.isInteger(item) || item < 0 || item >= 10) return false;
+      counts.set(item, (counts.get(item) || 0) + 1);
+    }
+    if (counts.size !== level.pairs || [...counts.values()].some(n => n !== 2) ||
+        new Set(found).size !== found.length || !found.every(item => counts.has(item))) return false;
+    if (first === null) return true;
+    return turns < level.turns && Number.isInteger(first) && first >= 0 && first < deck.length &&
+      !found.includes(deck[first]);
+  }
+
+  class TreasureGame {
+    constructor(wallet, random = Math.random) {
+      this.wallet = wallet;
+      this.random = random;
+    }
+
+    get state() { return this.wallet.events.treasure; }
+    get level() { return TREASURE_LEVELS[this.state.level]; }
+    get won() { return this.state.found.length === this.level.pairs; }
+    get over() { return this.won || this.state.turns >= this.level.turns; }
+
+    start(index = 0) {
+      if (!Number.isInteger(index) || !TREASURE_LEVELS[index]) {
+        return { ok: false, message: '请选择寻宝难度' };
+      }
+      const pool = shuffle(Array.from({ length: 10 }, (_, i) => i), this.random);
+      const items = pool.slice(0, TREASURE_LEVELS[index].pairs);
+      return this.#commit({
+        level: index, deck: shuffle(items.concat(items), this.random),
+        first: null, turns: 0, found: []
+      });
+    }
+
+    flip(index) {
+      const s = this.state;
+      if (!s || this.over || !Number.isInteger(index) || index < 0 || index >= s.deck.length ||
+          s.first === index || s.found.includes(s.deck[index])) {
+        return { ok: false, message: '请选择另一张未翻开的牌' };
+      }
+      if (s.first === null) return this.#commit({ ...s, first: index });
+
+      const match = s.deck[s.first] === s.deck[index];
+      const found = match ? [...s.found, s.deck[index]] : s.found;
+      const result = this.#commit({ ...s, first: null, turns: s.turns + 1, found });
+      if (result.ok) result.match = match;
+      return result;
+    }
+
+    #commit(next) {
+      const wallet = this.wallet;
+      if (wallet.round || wallet.eventActive || wallet.writingTurn) {
+        return { ok: false, message: '请先结束当前牌局或退出赛事' };
+      }
+      const previous = this.state;
+      const level = TREASURE_LEVELS[next.level];
+      const amount = next.found.length === level.pairs ? level.prize : 0;
+      if (amount) {
+        if (!Number.isSafeInteger(wallet.balance + amount)) {
+          return { ok: false, message: '余额达到上限，请先使用部分筹码' };
+        }
+        wallet.balance += amount;
+        wallet.record('treasure', `深海寻宝 · ${level.name}通关`, amount, 0);
+      }
+      // 同一份存档保存牌面、次数、余额和流水，避免刷新重发或写入失败丢失奖励。
+      wallet.events.treasure = next;
+      if (!wallet.commitMoney()) {
+        wallet.events.treasure = previous;
+        return wallet.failedWrite();
+      }
+      return { ok: true, amount };
+    }
+  }
+
   class TableEvents {
     constructor(wallet, dateKey = todayKey) {
       this.wallet = wallet;
@@ -2948,6 +3038,8 @@
   return {
     ChipWallet,
     TableEvents,
+    TreasureGame,
+    TREASURE_LEVELS,
     CUP_STAGES,
     CREDIT_LEVELS,
     TABLE_LIMITS,

@@ -145,6 +145,78 @@ async function shelf(p) {
   assert.match(await p.textContent('#readerOverlay'), /远处的灯火/);
 }
 
+async function treasure(p) {
+  await p.setViewportSize({ width: 760, height: 540 });
+  await p.goto(url);
+  await p.evaluate(k => {
+    const day = new Date().toLocaleDateString('sv-SE');
+    localStorage.setItem(k, JSON.stringify({
+      balance: 0, debt: 1300, creditModelVersion: 2, lastRescue: day, lastDaily: day, autoRepay: true
+    }));
+  }, key);
+  await p.reload();
+  await p.click('#homeTreasure');
+  const card = i => p.locator('.dive-card').nth(i);
+  const pairs = async () => {
+    const { deck } = JSON.parse(await account(p)).events.treasure;
+    return [...new Set(deck)].map(id => [deck.indexOf(id), deck.lastIndexOf(id)]);
+  };
+  const positions = await pairs();
+  assert.equal(positions.length, 6);
+  const [[a, b], [c]] = positions;
+  await card(a).click();
+  await card(c).click();
+  await card(b).evaluate(el => el.click());
+  await p.waitForFunction(() => !document.querySelector('.dive-card.is-open'));
+  assert.equal(await p.textContent('#diveTurns'), '11');
+  await card(a).click();
+  await p.reload();
+  assert.ok(await p.isDisabled('[data-action="daily"]'));
+  assert.ok(await p.isHidden('[data-action="rescue"]'));
+  await p.click('[data-casino="blackjack"]');
+  assert.ok(await p.isDisabled('[data-action="blackjack-start"]'));
+  await action(p, 'treasure');
+  assert.equal(await p.locator('.dive-card.is-open').count(), 1);
+  assert.deepEqual(await pairs(), positions);
+  await card(b).click();
+  for (const [x, y] of positions.slice(1)) {
+    await card(x).click();
+    await card(y).click();
+  }
+  const saved = await account(p);
+  assert.equal(JSON.parse(saved).balance, 1000);
+  assert.equal(JSON.parse(saved).debt, 1300);
+  assert.equal(JSON.parse(saved).ledger[0].type, 'treasure');
+  assert.equal(await p.textContent('#chipBalance'), '1,000');
+  assert.match(await p.textContent('#diveReward'), /已到账/);
+  await card(b).evaluate(el => el.click());
+  await p.reload();
+  await action(p, 'treasure');
+  assert.equal(await account(p), saved);
+  await action(p, 'dive-lobby');
+  await action(p, 'ledger');
+  assert.match(await p.innerText('.chip-ledger'), /深海寻宝/);
+  await p.click('[data-chip-close]');
+  await action(p, 'events');
+  assert.ok(await p.isEnabled('[data-action="event-cup"]'));
+  await action(p, 'treasure');
+  await p.emulateMedia({ colorScheme: 'dark' });
+  for (const level of [1, 2]) {
+    await p.click('[data-action="dive-level"][data-index="' + level + '"]');
+    assert.equal(await p.locator('.dive-card').count(), level === 1 ? 16 : 20);
+    assert.ok(await p.evaluate(() => {
+      const board = document.querySelector('.dive');
+      return board.scrollWidth <= board.clientWidth && board.getBoundingClientRect().bottom <= innerHeight;
+    }));
+  }
+  await action(p, 'back');
+  await action(p, 'back');
+  await p.click('[data-casino="blackjack"]');
+  assert.ok(await p.isEnabled('[data-action="blackjack-start"]'));
+  await action(p, 'blackjack-start');
+  await p.waitForSelector('.bj-felt');
+}
+
 async function pause(p) {
   // WebView2 收起到托盘时 document.hidden 可能仍为 false，分别模拟两个信号。
   await p.addInitScript(() => {
@@ -239,7 +311,7 @@ async function sports(p) {
 async function run() {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   try {
-    for (const scenario of [wallet, tables, shelf, pause, sports]) {
+    for (const scenario of [wallet, tables, shelf, treasure, pause, sports]) {
       const context = await browser.newContext({ viewport: { width: 900, height: 600 }, reducedMotion: 'reduce' });
       await context.route('**/*', route => route.request().url().startsWith(url)
         ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }) : route.abort());
