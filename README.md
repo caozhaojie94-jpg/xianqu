@@ -2,17 +2,19 @@
 
 闲趣把十二种单机游戏和本地 TXT 阅读器放进一个 Windows 程序。解压后双击即可运行，游戏、书籍和进度都留在本机。
 
-**[下载 v1.30.0 Windows 版](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.30.0/Xianqu-Desktop-v1.30.0-Windows.zip)** · [更新记录](CHANGELOG.md) · [深色外观预览](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.30.0/Xianqu-Dark.png)
+> **首次启动 v1.31.0 会重置旧版游戏存档，仅执行一次。** 筹码恢复到 10,000，负债归零，信用和称号回到初始状态。旧战绩、未完牌局、挑战与赛事进度会清除。旧版「本机备份」无法恢复这些游戏数据。
+
+**[下载 v1.31.0 Windows 版](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.31.0/Xianqu-Desktop-v1.31.0-Windows.zip)** · [更新记录](CHANGELOG.md) · [深色外观预览](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.31.0/Xianqu-Dark.png)
 
 项目地址：<https://github.com/caozhaojie94-jpg/xianqu>
 
-![闲趣 v1.30.0 的今天首页](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.30.0/Xianqu-Home.png)
+![闲趣 v1.31.0 的今天首页](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.31.0/Xianqu-Home.png)
 
 ## 从「今天」开始
 
 首页列出八个常用入口，点「免费赢筹码」可以直接玩深海寻宝。有未完的普通牌局时，点「继续牌局」就能接着打，平时这里会显示闲趣杯进度。切到「最近打开」可以找到上次玩的游戏或书架。点击左上角折叠侧栏，在左下角「设置」调整外观、减弱动态效果或管理本机备份。
 
-**老玩家升级前请先退出旧版，包括托盘中的窗口。** 保留 `%LOCALAPPDATA%\XianQu`，用新版打开即可接续存档。旧版不识别普通桌续局信息，升级后请避免交替使用。
+升级前请先从托盘退出旧版，保留 `%LOCALAPPDATA%\XianQu`。TXT 书架、阅读进度、外观与音效沿用原设置。此后在同一存档中重开或覆盖安装都会保留新游戏进度。
 
 ## 深海寻宝
 
@@ -26,7 +28,7 @@
 
 免费开局，没有倒计时或每日次数限制，失败不扣筹码。退出后从同一入口继续，重新发牌或切换海域会开始新局。奖励可在「流水」查看。普通牌局未结束时请先完成牌局，参赛期间请先返回挑战页。
 
-![深海寻宝对局](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.30.0/Xianqu-Treasure.png)
+![深海寻宝对局](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.31.0/Xianqu-Treasure.png)
 
 ## 挑战与闲趣杯
 
@@ -52,7 +54,7 @@
 
 ## 牌桌与本机筹码
 
-![闲趣牌桌大厅](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.30.0/Xianqu-Lobby.png)
+![闲趣牌桌大厅](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.31.0/Xianqu-Lobby.png)
 
 五张常规牌桌都能中途续局。切到其他游戏或关闭窗口后，牌序、当前手牌、回合和投入都能保留。主动离桌会提示放弃代价，确认后已投入的筹码不退。骰宝在开骰前离桌会退回下注，开骰后立即结算。
 
@@ -89,7 +91,7 @@
 - 流水按时间倒序显示，包含金额、余额和负债变化；
 - 借款和流水都是纯虚拟数据，不涉及真实借贷。
 
-> v1.13.0 起保留现有筹码、负债、流水、战绩和阅读数据，不再清空。
+> 本次重置后仍按原有规则借款和还款，重新打开游戏不会清除新负债。
 
 ### 玩家称号与挑战进度
 
@@ -104,7 +106,7 @@
 
 ## 单机台球
 
-![中八开球视角](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.30.0/Xianqu-Pool.png)
+![中八开球视角](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.31.0/Xianqu-Pool.png)
 
 想单练一杆时，选择「练习」里的直线、薄切或长台。每次从相同的球位出发，可以查看进球数和母球停点，回放上一杆的方向和力度。回放不增加练习次数，练习不影响筹码或称号。
 
@@ -146,14 +148,14 @@
 ## 下载与运行
 
 1. 打开 [Releases](https://github.com/caozhaojie94-jpg/xianqu/releases/latest)；
-2. 下载 `Xianqu-Desktop-v1.30.0-Windows.zip` 并完整解压到一个文件夹。
-3. 双击 `闲趣.exe`。
+2. 下载 `Xianqu-Desktop-v1.31.0-Windows.zip` 并完整解压到一个文件夹。
+3. 确认已了解本版首次启动会重置旧游戏存档，再双击 `闲趣.exe`。
 
 直接下载：
 
-- [Xianqu-Desktop-v1.30.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.30.0/Xianqu-Desktop-v1.30.0-Windows.zip)
-- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.30.0/Xianqu.exe)
-- [SHA-256 校验值](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.30.0/SHA256SUMS.txt)
+- [Xianqu-Desktop-v1.31.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.31.0/Xianqu-Desktop-v1.31.0-Windows.zip)
+- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.31.0/Xianqu.exe)
+- [SHA-256 校验值](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.31.0/SHA256SUMS.txt)
 
 压缩包内只有两个文件：
 
@@ -196,7 +198,7 @@
 
 同一存档只需打开一个窗口。若提示账目未保存，请检查磁盘空间并重试。普通牌桌操作、自动还款和杯赛奖励会和对应的局面一起保存。
 
-在「设置 → 本机备份」查看当前存档和上次备份的时间、余额、负债、称号与书架数量。手动备份包含账目、未完成的普通牌局、杯赛进度、称号、成绩和偏好。勾选「同时备份 TXT 书架」才会包含书籍和阅读进度。
+旧版备份只保留书架、阅读进度及个人设置。升级后可在「设置 → 本机备份」创建新备份，包含账目、未完成的普通牌局、杯赛进度、称号、成绩和偏好。勾选「同时备份 TXT 书架」才会包含书籍和阅读进度。
 
 「补回缺失项」只补回缺失的记录和书籍。现有账目优先，不会用旧余额替换新借据。恢复后应用会重新加载。备份只有一份，保存在本机同一个用户目录。换电脑或清理应用数据前，请另外保留自己的 TXT 和数据目录。
 
@@ -231,7 +233,7 @@ node .\build-web.js
 powershell -NoProfile -ExecutionPolicy Bypass -File .\desktop\build.ps1
 ```
 
-已安装 Playwright 和 Microsoft Edge 的开发环境还可运行 `node .\src\tests\browser.js` 检查窗口互斥、局面与备份恢复、快速切章、零余额寻宝与奖励到账、台球回放、五子棋暂停与恢复、扫雷和数字华容道计时。测试使用隔离存档。
+已安装 Playwright 和 Microsoft Edge 的开发环境还可运行 `node .\src\tests\browser.js` 检查首次重置、写入失败重试、窗口互斥、局面与备份恢复、快速切章、零余额寻宝与奖励到账、台球回放、五子棋暂停与恢复、扫雷和数字华容道计时。测试使用隔离存档。
 
 构建脚本会重新生成 `leisure-games.html`、`desktop/dist-single/闲趣.exe` 和根目录的 `闲趣桌面版-Windows.zip`。
 

@@ -21,6 +21,113 @@ const save = async p => {
 };
 const restore = p => Promise.all([p.waitForEvent('load'), p.click('#backupRestore')]);
 
+// 在测试域写入旧存档，先让另一个窗口持锁，再模拟升级和二次启动。
+async function resetOnce(p) {
+  const marker = 'xianqu.gameReset.v131';
+  const gameKeys = [
+    key, key + '.before-migration', 'xianqu.chips.v1', 'xianqu.progress.v1',
+    'xianqu.recent.v1', 'leisure.guess.best.v1', 'leisure.gomoku.wins.v1',
+    'leisure.gomoku.difficulty.v1', 'leisure.tiles.best.v1', 'leisure.mines.best.v1',
+    'leisure.mines.level.v1', 'leisure.puzzle.best.v1', 'leisure.puzzle.size.v1',
+    'leisure.pool.mode.v1', 'leisure.pool.difficulty.v1'
+  ];
+  const seed = url + '?seed';
+  await p.route(seed, route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+  await p.goto(seed);
+  const personal = {
+    'xianqu.appearance.v1': JSON.stringify({ scheme: 'dark', reduce: true }),
+    'leisure.reader.settings.v1': JSON.stringify({ fontSize: 23, lineHeight: 1.9, width: 680 }),
+    'leisure.guess.sound.v1': 'off', 'unrelated.site': 'keep'
+  };
+  await p.evaluate(async ({ gameKeys, personal, key }) => {
+    const wallet = JSON.stringify({ balance: 85400, debt: 13000, creditModelVersion: 2,
+      repaidPrincipalTotal: 75000, autoRepay: true, events: { cupWins: 8, badges: { cup: '2026-12-01' } } });
+    for (const k of gameKeys) localStorage.setItem(k, '7');
+    for (const [k,v] of Object.entries(personal)) localStorage.setItem(k, v);
+    localStorage.setItem(key, wallet);
+    localStorage.setItem('xianqu.chips.v1', JSON.stringify({ balance: 80000 }));
+    localStorage.setItem('xianqu.progress.v1', JSON.stringify({ points: 500, games: { pool: 15 } }));
+    localStorage.setItem('xianqu.data.version', '1.30.0');
+    const db = await new Promise((resolve, reject) => {
+      const open = indexedDB.open('xianqu.backup.v1', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('manual');
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('manual', 'readwrite');
+      tx.objectStore('manual').put({ time: Date.now(), balance: 85400, debt: 13000, title: '旧称号',
+        values: { ...localStorage, 'leisure.guess.sound.v1': 'off' }, ids: null }, 'preview');
+      tx.oncomplete = resolve;
+      tx.onabort = reject;
+    });
+    db.close();
+    await new Promise(resolve => {
+      navigator.locks.request('xianqu.active.v1', () => {
+        resolve();
+        return new Promise(done => { window.releaseTestLock = done; });
+      });
+    });
+  }, { gameKeys, personal, key });
+  const next = await p.context().newPage();
+  await next.goto(url);
+  await next.waitForSelector('#otherWindow[open]');
+  assert.equal(JSON.parse(await account(next)).balance, 85400);
+  assert.equal(await next.evaluate(m => localStorage.getItem(m), marker), null);
+  await next.close();
+  await p.evaluate(() => releaseTestLock());
+  await p.goto(url);
+  await p.waitForSelector('.library-item');
+  const values = await p.evaluate(() => ({ ...localStorage }));
+  assert.equal(values[marker], 'done');
+  for (const k of gameKeys) assert.equal(values[k], undefined, k);
+  for (const [k, v] of Object.entries(personal)) assert.equal(values[k], v);
+  assert.equal(await p.textContent('#rankTitle'), '初入闲趣');
+  assert.equal(await p.textContent('#chipBalance'), '10,000');
+  await nav(p, 'casino');
+  assert.equal(await p.textContent('[data-chip-debt]'), '0');
+  assert.equal(await p.textContent('.wallet-credit strong'), '普通信用');
+  await p.evaluate(() => localStorage.removeItem('leisure.guess.sound.v1'));
+  await dashboard(p);
+  assert.match(await p.textContent('#backupSaved'), /旧版个人设置/);
+  await restore(p);
+  await p.waitForSelector('.casino-lobby');
+  assert.equal(await account(p), null);
+  assert.equal(await p.evaluate(() => localStorage.getItem('leisure.guess.sound.v1')), 'off');
+  await action(p, 'daily');
+  const current = await account(p);
+  assert.equal(JSON.parse(current).balance, 12000);
+  await p.evaluate(() => {
+    localStorage.setItem('xianqu.data.version', '1.30.0');
+    localStorage.setItem('leisure.guess.best.v1', '5');
+  });
+  await p.reload();
+  await p.waitForSelector('.casino-lobby');
+  assert.equal(await account(p), current);
+  assert.equal(await p.evaluate(() => localStorage.getItem('leisure.guess.best.v1')), '5');
+}
+
+async function resetRetry(p) {
+  await p.addInitScript(() => {
+    if (sessionStorage.getItem('injected')) return;
+    sessionStorage.setItem('injected', '1');
+    localStorage.setItem('xianqu.chips.v2', JSON.stringify({ balance: 47000, debt: 0 }));
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) {
+      if (name === 'xianqu.gameReset.v131') throw new DOMException('模拟存储不可写', 'QuotaExceededError');
+      return set.call(this, name, value);
+    };
+  });
+  await p.goto(url);
+  await p.waitForSelector('#otherWindow[open]');
+  assert.equal(JSON.parse(await account(p)).balance, 47000);
+  assert.equal(await p.locator('.library-item').count(), 0);
+  await p.click('#otherWindow button');
+  await p.waitForSelector('.library-item');
+  assert.equal(await account(p), null);
+  assert.equal(await p.textContent('#chipBalance'), '10,000');
+}
+
 async function wallet(p) {
   await p.goto(url + '#casino');
   await action(p, 'daily');
@@ -148,6 +255,8 @@ async function shelf(p) {
 async function treasure(p) {
   await p.setViewportSize({ width: 760, height: 540 });
   await p.goto(url);
+  // 这是新游戏里的零余额，等首次启动完成再写入测试账目。
+  await p.waitForSelector('.library-item');
   await p.evaluate(k => {
     const day = new Date().toLocaleDateString('sv-SE');
     localStorage.setItem(k, JSON.stringify({
@@ -155,6 +264,8 @@ async function treasure(p) {
     }));
   }, key);
   await p.reload();
+  await p.waitForSelector('.library-item');
+  assert.equal(JSON.parse(await account(p)).balance, 0);
   await p.click('#homeTreasure');
   const card = i => p.locator('.dive-card').nth(i);
   const pairs = async () => {
@@ -311,7 +422,7 @@ async function sports(p) {
 async function run() {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   try {
-    for (const scenario of [wallet, tables, shelf, treasure, pause, sports]) {
+    for (const scenario of [resetOnce, resetRetry, wallet, tables, shelf, treasure, pause, sports]) {
       const context = await browser.newContext({ viewport: { width: 900, height: 600 }, reducedMotion: 'reduce' });
       await context.route('**/*', route => route.request().url().startsWith(url)
         ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }) : route.abort());
