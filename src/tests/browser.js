@@ -145,14 +145,80 @@ async function shelf(p) {
   assert.match(await p.textContent('#readerOverlay'), /远处的灯火/);
 }
 
+async function pause(p) {
+  // WebView2 收起到托盘时 document.hidden 可能仍为 false，分别模拟两个信号。
+  await p.addInitScript(() => {
+    const events = new EventTarget();
+    Object.defineProperty(window.chrome, 'webview', { value: {
+      addEventListener: (name, fn) => events.addEventListener(name, fn),
+      postMessage() {}
+    } });
+    window.tray = hidden => events.dispatchEvent(new MessageEvent('message', {
+      data: hidden ? 'window-hidden' : 'window-shown'
+    }));
+    let hidden = false;
+    Object.defineProperty(document, 'hidden', { get: () => hidden });
+    window.visibility = value => {
+      hidden = value;
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+  });
+  await p.goto(url + '#gomoku');
+  const moves = () => p.textContent('#moveStat');
+  await p.click('#gomokuView [data-level="master"]');
+  await p.click('#gomokuBoard');
+  await p.evaluate(() => { tray(true); visibility(true); tray(true); });
+  await p.waitForTimeout(1800);
+  assert.equal(await moves(), '1');
+  await p.evaluate(() => tray(false));
+  await p.waitForTimeout(240);
+  assert.equal(await moves(), '1');
+  await p.evaluate(() => { visibility(false); tray(false); });
+  await p.waitForFunction(() => document.querySelector('#moveStat').textContent === '2');
+  await p.waitForTimeout(300);
+  assert.equal(await moves(), '2');
+
+  await p.click('#gomokuView [data-level="normal"]');
+  await p.click('#gomokuBoard');
+  await p.evaluate(() => tray(true));
+  await p.waitForTimeout(400);
+  assert.equal(await moves(), '1');
+  await p.evaluate(() => { tray(false); document.querySelector('#restartGomoku').click(); });
+  await p.waitForTimeout(400);
+  assert.equal(await moves(), '0');
+
+  await p.click('#gomokuBoard');
+  await p.evaluate(() => document.querySelector('[data-game="home"]').click());
+  await p.waitForTimeout(400);
+  assert.equal(await moves(), '1');
+  await nav(p, 'gomoku');
+  await p.waitForFunction(() => document.querySelector('#moveStat').textContent === '2');
+
+  for (const game of ['mines', 'puzzle']) {
+    await nav(p, game);
+    if (game === 'mines') await p.locator('#minesBoard button').first().click();
+    else await p.evaluate(() => {
+      const grid = document.querySelector('#puzzleBoard');
+      const i = [...grid.children].indexOf(grid.querySelector('.puzzle-blank'));
+      const size = Number(grid.style.getPropertyValue('--size'));
+      grid.children[i % size ? i - 1 : i + 1].click();
+    });
+    const timer = '#' + game + 'Timer';
+    await p.waitForFunction(id => document.querySelector(id).textContent === '00:01', timer);
+    await p.evaluate(key => key === 'mines' ? tray(true) : visibility(true), game);
+    const stopped = await p.textContent(timer);
+    await p.waitForTimeout(1300);
+    assert.equal(await p.textContent(timer), stopped);
+    await p.evaluate(() => { tray(false); visibility(false); });
+    await p.waitForFunction(id => document.querySelector(id).textContent === '00:02', timer);
+  }
+}
+
 async function sports(p) {
   await p.goto(url + '#gomoku');
   await p.click('#gomokuView [data-level="master"]');
   await p.click('#gomokuBoard');
-  await p.waitForTimeout(900);
-  await p.click('[data-game="pool"]', { timeout: 2200 });
-  await nav(p, 'gomoku');
-  assert.equal(await p.textContent('#moveStat'), '1');
+  await p.waitForFunction(() => document.querySelector('#moveStat').textContent === '2', null, { timeout: 4200 });
   await p.click('#gomokuView [data-level="hard"]');
   await p.click('#gomokuBoard');
   await p.waitForFunction(() => document.querySelector('#moveStat').textContent === '2');
@@ -173,7 +239,7 @@ async function sports(p) {
 async function run() {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   try {
-    for (const scenario of [wallet, tables, shelf, sports]) {
+    for (const scenario of [wallet, tables, shelf, pause, sports]) {
       const context = await browser.newContext({ viewport: { width: 900, height: 600 }, reducedMotion: 'reduce' });
       await context.route('**/*', route => route.request().url().startsWith(url)
         ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }) : route.abort());

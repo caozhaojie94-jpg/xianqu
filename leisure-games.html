@@ -9662,7 +9662,7 @@ html.compact-nav { --pane: 83px; }
           <span class="shortcut-keys"><kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>H</kbd></span>
           快速收起
         </p>
-        <p class="version">闲趣 for Desktop · 1.28.0</p>
+        <p class="version">闲趣 for Desktop · 1.29.0</p>
       </footer>
     </aside>
 
@@ -10803,7 +10803,7 @@ html.compact-nav { --pane: 83px; }
     const candidates = getCandidates(board);
     for (let i = 0; i < candidates.length; i += 1) {
       const cell = candidates[i];
-      if (analyzePoint(board, cell[0], cell[1], player).five) {
+      if (hasFiveAt(board, cell[0], cell[1], player)) {
         result.push(cell);
       }
     }
@@ -10812,7 +10812,7 @@ html.compact-nav { --pane: 83px; }
 
   /**
    * 快速扫描某个玩家在当前棋盘上的最大威胁。
-   * 供「挑战」难度的一步前瞻使用。
+   * 返回成五点、最高威胁及双威胁数量。
    */
   function scanThreats(board, player) {
     const candidates = getCandidates(board);
@@ -10964,107 +10964,191 @@ html.compact-nav { --pane: 83px; }
     return aiScore - opponentScore * 1.12;
   }
 
-  function gomokuSearch(board, turn, depth, alpha, beta, aiPlayer, deadline, hash, table) {
-    if (Date.now() > deadline) throw GOMOKU_SEARCH_TIMEOUT;
-    if (depth <= 0) return evaluateBoardFor(board, aiPlayer);
+  // 一个空点每个方向只需要看两边各四格。两位表示一格，3 表示边界。
+  // 查表仍使用 PATTERNS 的原始棋形定义，黑白两种结果分开存放。
+  function createGomokuSearch(board, aiPlayer, deadline) {
+    const count = SIZE * SIZE;
+    const lines = new Uint16Array(count * 4);
+    const near = new Uint8Array(count);
+    const changes = [];
+    const neighbors = [];
+    const typeCache = new Int32Array(65536).fill(-1);
+    const scoreByType = new Float64Array(TYPE.five + 1);
+    for (const pattern of PATTERNS) scoreByType[pattern.type] = pattern.score;
+    const attack = new Float64Array(65536);
+    const defense = new Float64Array(65536);
+    const occupied = new Uint8Array(count);
+    const center = new Float64Array(count);
+    const table = new Map();
+    const root = zobristHash(board);
+    const moves = [];
+    const scores = [];
+    let nodes = 0;
 
-    const key = `${hash.h1}:${hash.h2}:${turn}:${depth}`;
-    const cached = table.get(key);
-    if (cached) {
-      if (cached.flag === 'exact') return cached.value;
-      if (cached.flag === 'lower' && cached.value > alpha) alpha = cached.value;
-      if (cached.flag === 'upper' && cached.value < beta) beta = cached.value;
-      if (alpha >= beta) return cached.value;
+    for (let pos = 0; pos < count; pos++) {
+      changes.push([]);
+      neighbors.push([]);
+    }
+    for (let pos = 0; pos < count; pos++) {
+      const r = Math.floor(pos / SIZE);
+      const c = pos % SIZE;
+      center[pos] = (14 - Math.abs(r - 7) - Math.abs(c - 7)) * 0.35;
+      for (let i = -2; i <= 2; i++) {
+        for (let j = -2; j <= 2; j++) {
+          if (inBounds(r + i, c + j)) neighbors[pos].push((r + i) * SIZE + c + j);
+        }
+      }
+      DIRECTIONS.forEach(([dr, dc], d) => {
+        const index = pos * 4 + d;
+        for (let step = -4; step <= 4; step++) {
+          if (!step) continue;
+          const rr = r + step * dr;
+          const cc = c + step * dc;
+          const shift = 2 * (step < 0 ? step + 4 : step + 3);
+          if (!inBounds(rr, cc)) lines[index] |= 3 << shift;
+          else changes[rr * SIZE + cc].push(index, shift);
+        }
+      });
     }
 
-    const alphaStart = alpha;
-    const betaStart = beta;
-    const maxBranch = depth >= 5 ? 6 : depth >= 3 ? 9 : 7;
-    const moves = rankMoves(board, turn, function () {
-      return 0.5;
-    }).slice(0, maxBranch);
-    if (moves.length === 0) return evaluateBoardFor(board, aiPlayer);
-
-    const maximizing = turn === aiPlayer;
-    let best = maximizing ? -Infinity : Infinity;
-
-    for (let i = 0; i < moves.length; i += 1) {
-      const move = moves[i];
-      board[move.row][move.col] = turn;
-      const nextHash = {
-        h1: (hash.h1 ^ ZOBRIST.z1[move.row][move.col][turn - 1]) >>> 0,
-        h2: (hash.h2 ^ ZOBRIST.z2[move.row][move.col][turn - 1]) >>> 0
-      };
-      let value;
-      if (hasFiveAt(board, move.row, move.col, turn)) {
-        value = turn === aiPlayer
-          ? GOMOKU_SEARCH_WIN - (10 - depth)
-          : -GOMOKU_SEARCH_WIN + (10 - depth);
-      } else {
-        const next = turn === BLACK ? WHITE : BLACK;
-        value = gomokuSearch(board, next, depth - 1, alpha, beta, aiPlayer, deadline, nextHash, table);
+    // 一次试走只更新该棋子经过的四条线以及邻域。撤销时复原同一组位。
+    function toggle(pos, player) {
+      occupied[pos] ^= player;
+      const delta = occupied[pos] ? 1 : -1;
+      const affected = changes[pos];
+      for (let i = 0; i < affected.length; i += 2) {
+        lines[affected[i]] ^= player << affected[i + 1];
       }
-      board[move.row][move.col] = EMPTY;
-
-      if (maximizing) {
-        if (value > best) best = value;
-        if (best > alpha) alpha = best;
-      } else {
-        if (value < best) best = value;
-        if (best < beta) beta = best;
+      const cells = neighbors[pos];
+      for (let i = 0; i < cells.length; i++) near[cells[i]] += delta;
+    }
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        if (board[r][c]) toggle(r * SIZE + c, board[r][c]);
       }
-      if (beta <= alpha) break;
     }
 
-    const flag = best <= alphaStart ? 'upper' : best >= betaStart ? 'lower' : 'exact';
-    table.set(key, { value: best, flag });
-    if (table.size > 180000) table.clear();
-    return best;
-  }
-
-  function gomokuSearchRoot(board, player, depth, deadline, table) {
-    const maxBranch = 10;
-    const moves = rankMoves(board, player, function () {
-      return 0.5;
-    }).slice(0, maxBranch);
-    if (moves.length === 0) return null;
-
-    let best = moves[0];
-    let alpha = -Infinity;
-    const beta = Infinity;
-    const opponent = player === BLACK ? WHITE : BLACK;
-    const rootHash = zobristHash(board);
-
-    for (let i = 0; i < moves.length; i += 1) {
-      const move = moves[i];
-      board[move.row][move.col] = player;
-      const nextHash = {
-        h1: (rootHash.h1 ^ ZOBRIST.z1[move.row][move.col][player - 1]) >>> 0,
-        h2: (rootHash.h2 ^ ZOBRIST.z2[move.row][move.col][player - 1]) >>> 0
-      };
-      let value;
-      if (hasFiveAt(board, move.row, move.col, player)) {
-        value = GOMOKU_SEARCH_WIN;
-      } else {
-        value = gomokuSearch(
-          board,
-          opponent,
-          depth - 1,
-          alpha,
-          beta,
-          player,
-          deadline,
-          nextHash,
-          table
-        );
+    function types(bits) {
+      if (typeCache[bits] !== -1) return typeCache[bits];
+      let black = '', white = '';
+      for (let k = 0; k < 8; k++) {
+        if (k === 4) { black += '1'; white += '1'; }
+        const v = (bits >> (k * 2)) & 3;
+        black += '0122'[v];
+        white += '0212'[v];
       }
-      board[move.row][move.col] = EMPTY;
-      if (value > alpha) {
-        alpha = value;
-        best = move;
-      }
+      const result = scoreLine(black).type | (scoreLine(white).type << 16);
+      typeCache[bits] = result;
+      return result;
     }
-    return best;
+
+    // 四个方向各占四位。与 rankMoves 使用相同的进攻、防守及双威胁权重。
+    function cacheScore(shape) {
+      let sum = 0, strongest = 0, threats = 0;
+      for (let i = 0; i < 16; i += 4) {
+        const type = (shape >> i) & 15;
+        sum += scoreByType[type];
+        if (type > strongest) strongest = type;
+        if (type >= TYPE.openThree) threats++;
+      }
+      attack[shape] = 1 + sum * 1.08 + (strongest === TYPE.five ? 1e12 :
+        strongest === TYPE.openFour ? 5e9 : 0) + (threats >= 2 ? 5e7 : 0);
+      defense[shape] = 1 + sum * 0.92 + (strongest === TYPE.five ? 5e11 :
+        strongest === TYPE.openFour ? 2e9 : 0) + (threats >= 2 ? 3e7 : 0);
+    }
+
+    // 只维护当前层原有数量的最佳候选，不再给全部空点分配对象并排序。
+    function order(turn, ply, limit, preferred) {
+      const list = moves[ply] || (moves[ply] = new Int16Array(10));
+      const values = scores[ply] || (scores[ply] = new Float64Array(10));
+      let length = 0;
+      for (let p = 0; p < count; p++) {
+        if (!near[p] || occupied[p]) continue;
+        const i = p * 4;
+        const pair = types(lines[i]) | (types(lines[i+1]) << 4) |
+          (types(lines[i+2]) << 8) | (types(lines[i+3]) << 12);
+        const a = turn === BLACK ? pair & 65535 : pair >>> 16;
+        const b = turn === BLACK ? pair >>> 16 : pair & 65535;
+        if (!attack[a]) cacheScore(a);
+        if (!defense[b]) cacheScore(b);
+        const value = attack[a] + defense[b] + center[p];
+        if (length === limit && values[limit - 1] >= value) continue;
+        let j = Math.min(length, limit - 1);
+        while (j && values[j - 1] < value) {
+          values[j] = values[j - 1];
+          list[j] = list[j - 1];
+          j--;
+        }
+        list[j] = p;
+        values[j] = value;
+        if (length < limit) length++;
+      }
+      // 已有一步胜，或对手有唯一成五点时，别的分支都无需再走。
+      if (length && values[0] >= 5e11) return 1;
+      if (preferred >= 0) {
+        const i = list.indexOf(preferred);
+        if (i > 0 && i < length) {
+          list.copyWithin(1, 0, i);
+          list[0] = preferred;
+        }
+      }
+      return length;
+    }
+
+    function search(turn, ply, depth, alpha, beta, h1, h2) {
+      if ((nodes++ & 127) === 0 && performance.now() >= deadline) throw GOMOKU_SEARCH_TIMEOUT;
+      const entry = table.get(h1);
+      const hit = entry && entry.h2 === h2 && entry.turn === turn;
+      if (hit && entry.depth === depth) {
+        if (entry.flag === 'exact') return entry.value;
+        if (entry.flag === 'lower') alpha = Math.max(alpha, entry.value);
+        if (entry.flag === 'upper') beta = Math.min(beta, entry.value);
+        if (alpha >= beta) return entry.value;
+      }
+      const low = alpha, high = beta;
+      const limit = ply === 0 ? 10 : depth >= 5 ? 6 : depth >= 3 ? 9 : 7;
+      const length = order(turn, ply, limit, hit ? entry.move : -1);
+      if (!length) return 0;
+      const maximizing = turn === aiPlayer;
+      let best = maximizing ? -Infinity : Infinity;
+      let bestMove = -1;
+      for (let i = 0; i < length; i++) {
+        const pos = moves[ply][i];
+        const row = Math.floor(pos / SIZE);
+        const col = pos % SIZE;
+        board[row][col] = turn;
+        let value;
+        if (hasFiveAt(board, row, col, turn)) {
+          value = maximizing ? GOMOKU_SEARCH_WIN - ply : -GOMOKU_SEARCH_WIN + ply;
+        } else if (depth === 1) {
+          value = evaluateBoardFor(board, aiPlayer);
+        } else {
+          toggle(pos, turn);
+          value = search(3 - turn, ply + 1, depth - 1, alpha, beta,
+            h1 ^ ZOBRIST.z1[row][col][turn - 1], h2 ^ ZOBRIST.z2[row][col][turn - 1]);
+          toggle(pos, turn);
+        }
+        board[row][col] = EMPTY;
+        if (maximizing ? value > best : value < best) {
+          best = value;
+          bestMove = pos;
+        }
+        if (maximizing) alpha = Math.max(alpha, best);
+        else beta = Math.min(beta, best);
+        if (beta <= alpha) break;
+      }
+      const flag = best <= low ? 'upper' : best >= high ? 'lower' : 'exact';
+      if (table.size >= 180000) table.clear();
+      table.set(h1, { h2, turn, depth, value: best, flag, move: bestMove });
+      return best;
+    }
+
+    return depth => {
+      const value = search(aiPlayer, 0, depth, -Infinity, Infinity, root.h1, root.h2);
+      const result = table.get(root.h1);
+      if (!result) return null;
+      return { row: Math.floor(result.move / SIZE), col: result.move % SIZE, value };
+    };
   }
 
   /**
@@ -11072,7 +11156,7 @@ html.compact-nav { --pane: 83px; }
    * 只走「冲四 / 活四」这类对手必须应答的棋，能在普通搜索深度之外
    * 找到很长的连续强制胜。返回第一步，找不到则返回 null。
    */
-  function vcfSearch(board, player, depth, deadline) {
+  function vcfSearch(board, player, depth, deadline, rootMoves) {
     if (Date.now() > deadline || depth <= 0) return null;
 
     const opponent = player === BLACK ? WHITE : BLACK;
@@ -11084,9 +11168,7 @@ html.compact-nav { --pane: 83px; }
     // 对手下一手就能成五，必须先处理，不能用连续冲四对攻。
     if (immediateWinningCells(board, opponent).length > 0) return null;
 
-    const ranked = rankMoves(board, player, function () {
-      return 0.5;
-    });
+    const ranked = rootMoves || rankMoves(board, player, () => 0.5);
     const forcing = ranked
       .filter(function (move) {
         return move.attack.maxType >= TYPE.four;
@@ -11134,16 +11216,14 @@ html.compact-nav { --pane: 83px; }
    * 只扩展活四、双活三、四三这类对手必须认真处理的棋，
    * 对手应手取防守评分最高的一小组，避免把普通搜索拖成全盘枚举。
    */
-  function vctSearch(board, player, depth, deadline) {
+  function vctSearch(board, player, depth, deadline, rootMoves) {
     if (Date.now() > deadline || depth <= 0) return null;
     const opponent = player === BLACK ? WHITE : BLACK;
     const wins = immediateWinningCells(board, player);
     if (wins.length > 0) return { row: wins[0][0], col: wins[0][1] };
     if (immediateWinningCells(board, opponent).length > 0) return null;
 
-    const ranked = rankMoves(board, player, function () {
-      return 0.5;
-    });
+    const ranked = rootMoves || rankMoves(board, player, () => 0.5);
     const threats = ranked
       .filter(function (move) {
         return move.attack.openFour || move.attack.maxType >= TYPE.four || move.attack.threats >= 2;
@@ -11202,50 +11282,24 @@ html.compact-nav { --pane: 83px; }
     return null;
   }
 
-  function chooseHardMove(board, player, rng, options) {
-    const master = Boolean(options && options.master);
-    const winning = immediateWinningCells(board, player);
-    if (winning.length > 0) {
-      return { row: winning[0][0], col: winning[0][1] };
-    }
-
-    const opponent = player === BLACK ? WHITE : BLACK;
-    const opponentWins = immediateWinningCells(board, opponent);
-    if (opponentWins.length > 0) {
-      return { row: opponentWins[0][0], col: opponentWins[0][1] };
-    }
-
-    const ranked = rankMoves(board, player, function () {
-      return 0.5;
-    });
-    if (ranked.length === 0) return null;
-
+  function chooseHardMove(board, player, master, ranked) {
     const openFour = ranked.find(function (move) {
       return move.attack.openFour;
     });
     if (openFour) return { row: openFour.row, col: openFour.col };
-
-    const blockOpenFour = ranked.find(function (move) {
-      return move.defense.openFour;
-    });
-    if (blockOpenFour) return { row: blockOpenFour.row, col: blockOpenFour.col };
-
-    // 先找连续冲四的强制胜；这是普通 5 层搜索最容易漏掉的棋。
-    const vcf = vcfSearch(board, player, master ? 14 : 10, Date.now() + (master ? 1400 : 800));
+    // 先查己方的强制胜，再防对手的活四，避免漏掉一步双冲四。
+    const vcf = vcfSearch(board, player, master ? 14 : 10, Date.now() + (master ? 1400 : 800), ranked);
     if (vcf) return vcf;
 
-    const vct = vctSearch(board, player, master ? 9 : 6, Date.now() + (master ? 1200 : 650));
+    const blockOpenFour = ranked.find(move => move.defense.openFour);
+    if (blockOpenFour) return { row: blockOpenFour.row, col: blockOpenFour.col };
+
+    const vct = vctSearch(board, player, master ? 9 : 6, Date.now() + (master ? 1200 : 650), ranked);
     if (vct) return vct;
 
-    const opponentThreats = scanThreats(board, opponent);
-
-    // 对手已经有「冲四」或「双三」时，先拆掉最危险的成型点。
-    if (opponentThreats.bestType >= TYPE.four) {
-      const blockFour = ranked.find(function (move) {
-        return move.defense.maxType >= TYPE.four;
-      });
-      if (blockFour) return { row: blockFour.row, col: blockFour.col };
-    }
+    // 候选排序已有每个空点的攻防棋形，可直接用来识别威胁。
+    const blockFour = ranked.find(move => move.defense.maxType >= TYPE.four);
+    if (blockFour) return { row: blockFour.row, col: blockFour.col };
 
     // 自己能造出双活三/双四时优先抢攻，这是五子棋最直接的胜法。
     const doubleAttack = ranked.find(function (move) {
@@ -11253,39 +11307,31 @@ html.compact-nav { --pane: 83px; }
     });
     if (doubleAttack) return { row: doubleAttack.row, col: doubleAttack.col };
 
-    if (opponentThreats.doubleThreats > 0) {
-      const blockDouble = ranked.find(function (move) {
-        return move.defense.threats >= 2;
-      });
-      if (blockDouble) return { row: blockDouble.row, col: blockDouble.col };
-    }
-    if (opponentThreats.bestType >= TYPE.openThree) {
-      // 自己能冲四时优先进攻，否则堵住对手的活三。
-      const ownFour = ranked.find(function (move) {
-        return move.attack.maxType >= TYPE.four;
-      });
-      if (!ownFour) {
-        const blockThree = ranked.find(function (move) {
-          return move.defense.maxType >= TYPE.openThree;
-        });
-        if (blockThree) return { row: blockThree.row, col: blockThree.col };
-      }
+    const blockDouble = ranked.find(move => move.defense.threats >= 2);
+    if (blockDouble) return { row: blockDouble.row, col: blockDouble.col };
+
+    // 自己能冲四时优先进攻，否则堵住对手的活三。
+    if (!ranked.some(move => move.attack.maxType >= TYPE.four)) {
+      const blockThree = ranked.find(move => move.defense.maxType >= TYPE.openThree);
+      if (blockThree) return { row: blockThree.row, col: blockThree.col };
     }
 
     // 从浅到深迭代；超时则保留上一层已经算出的最佳落点。
     let best = ranked[0];
-    const deadline = Date.now() + (master ? 7200 : 2800);
-    const table = new Map();
+    const deadline = performance.now() + (master ? 1500 : 650);
+    // 超时会中断递归，搜索副本随之丢弃，永不污染玩家棋盘。
+    const search = createGomokuSearch(cloneBoard(board), player, deadline);
     const maxDepth = master ? 10 : 7;
     for (let depth = 2; depth <= maxDepth; depth += 1) {
       try {
-        const result = gomokuSearchRoot(board, player, depth, deadline, table);
+        const result = search(depth);
         if (result) best = result;
+        if (result && result.value >= GOMOKU_SEARCH_WIN - depth) break;
       } catch (error) {
         if (error !== GOMOKU_SEARCH_TIMEOUT) throw error;
         break;
       }
-      if (Date.now() > deadline) break;
+      if (performance.now() >= deadline) break;
     }
     return { row: best.row, col: best.col };
   }
@@ -11293,7 +11339,7 @@ html.compact-nav { --pane: 83px; }
   function chooseMove(board, player, difficulty, randomFn) {
     const level = difficulty || 'normal';
     const rng = randomFn || Math.random;
-    const ranked = rankMoves(board, player, rng);
+    const ranked = rankMoves(board, player, level === 'easy' || level === 'normal' ? rng : () => 0.5);
     if (ranked.length === 0) return null;
 
     const winningMove = ranked.find(function (move) {
@@ -11321,8 +11367,7 @@ html.compact-nav { --pane: 83px; }
       return { row: ranked[0].row, col: ranked[0].col };
     }
 
-    if (level === 'master') return chooseHardMove(board, player, rng, { master: true });
-    return chooseHardMove(board, player, rng);
+    return chooseHardMove(board, player, level === 'master', ranked);
   }
 
   /* ------------------------------------------------------------------ */
@@ -19251,16 +19296,12 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     ? readStorage(STORAGE.minesLevel, 'easy')
     : 'easy';
   let minesBest = readJsonStorage(STORAGE.minesBest, {});
-  let minesStartedAt = null;
   let minesElapsed = 0;
-  let minesClockTimer = null;
 
   let puzzleGame = null;
   let puzzleSize = [3, 4, 5, 6].includes(Number(readStorage(STORAGE.puzzleSize, '6'))) ? Number(readStorage(STORAGE.puzzleSize, '6')) : 6;
   let puzzleBest = readJsonStorage(STORAGE.puzzleBest, {});
-  let puzzleStartedAt = null;
   let puzzleElapsed = 0;
-  let puzzleClockTimer = null;
 
   let readerBooks = [];
   let readerDbPromise = null;
@@ -19838,13 +19879,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     stageTitle.classList.add('is-switching');
 
 
+    minesClock.sync();
+    puzzleClock.sync();
     if (previousGame !== nextGame && gomoku.status === 'thinking') {
-      if (previousGame === 'gomoku') {
-        gomoku.aiGeneration++;
-        stopSearch();
-      } else if (nextGame === 'gomoku') {
-        scheduleAIMove();
-      }
+      if (previousGame === 'gomoku') stopSearch();
+      else if (nextGame === 'gomoku') scheduleAIMove();
     }
     if (nextGame === 'gomoku') {
       window.requestAnimationFrame(() => {
@@ -20144,7 +20183,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     easy: '轻松随意',
     normal: '攻守平衡',
     hard: '步步紧逼',
-    master: '大师 · 长考'
+    master: '大师 · 深度攻防'
   };
 
   const gomoku = {
@@ -20648,23 +20687,24 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   let searchWorker = null;
 
   function stopSearch() {
+    gomoku.aiGeneration++;
     window.clearTimeout(gomoku.aiTimer);
+    gomoku.aiTimer = null;
     searchWorker?.terminate();
     searchWorker = null;
   }
 
   function scheduleAIMove() {
     stopSearch();
-    gomoku.aiGeneration += 1;
+    if (windowPaused || activeGame !== 'gomoku' || gomoku.status !== 'thinking') return;
     const generation = gomoku.aiGeneration;
-    const delay = 420 + Math.random() * 280;
-
-    gomoku.aiTimer = window.setTimeout(() => {
-      gomoku.aiTimer = null;
-      if (generation !== gomoku.aiGeneration || gomoku.status !== 'thinking') return;
-
-      const valid = () => generation === gomoku.aiGeneration && gomoku.status === 'thinking';
-      const receive = move => {
+    const valid = () => generation === gomoku.aiGeneration && !windowPaused &&
+      activeGame === 'gomoku' && gomoku.status === 'thinking';
+    // 搜索立即开始。只给秒算出的落子保留短暂的黑白交替间隔。
+    const earliest = performance.now() + 160;
+    function receive(move) {
+      if (!valid()) return;
+      gomoku.aiTimer = window.setTimeout(() => {
         if (!valid()) return;
         stopSearch();
         if (!move) {
@@ -20676,27 +20716,30 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         commitMove(move.row, move.col, Core.WHITE);
         updateBoardCursor(null);
         if (gomoku.status === 'playing') scheduleBoardDraw();
-      };
-      const fallback = () => {
-        if (valid()) receive(Core.chooseMove(gomoku.grid, Core.WHITE, gomoku.difficulty));
-      };
-      if (!window.Worker || !['hard', 'master'].includes(gomoku.difficulty)) return fallback();
-      let url;
-      try {
-        url = URL.createObjectURL(new Blob([Core.gomokuWorkerSource()], { type: 'text/javascript' }));
-        searchWorker = new Worker(url);
-        searchWorker.onmessage = event => receive(event.data);
-        searchWorker.onerror = error => {
-          error.preventDefault();
-          fallback();
-        };
-        searchWorker.postMessage({ grid: gomoku.grid, difficulty: gomoku.difficulty });
-      } catch {
+      }, Math.max(0, earliest - performance.now()));
+    }
+    function fallback() {
+      if (valid()) receive(Core.chooseMove(gomoku.grid, Core.WHITE, gomoku.difficulty));
+    }
+    if (!window.Worker || !['hard', 'master'].includes(gomoku.difficulty)) {
+      gomoku.aiTimer = window.setTimeout(fallback, 0);
+      return;
+    }
+    let url;
+    try {
+      url = URL.createObjectURL(new Blob([Core.gomokuWorkerSource()], { type: 'text/javascript' }));
+      searchWorker = new Worker(url);
+      searchWorker.onmessage = event => receive(event.data);
+      searchWorker.onerror = error => {
+        error.preventDefault();
         fallback();
-      } finally {
-        if (url) URL.revokeObjectURL(url);
-      }
-    }, delay);
+      };
+      searchWorker.postMessage({ grid: gomoku.grid, difficulty: gomoku.difficulty });
+    } catch {
+      fallback();
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+    }
   }
 
   function handleBoardClick(event) {
@@ -20750,8 +20793,6 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function resetGomoku(options) {
     const settings = options || {};
     stopSearch();
-    gomoku.aiTimer = null;
-    gomoku.aiGeneration += 1;
     gomoku.grid = Core.createBoard();
     gomoku.moves = [];
     gomoku.turn = Core.BLACK;
@@ -20773,8 +20814,6 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function undoGomoku() {
     if (undoButton.disabled) return;
     stopSearch();
-    gomoku.aiTimer = null;
-    gomoku.aiGeneration += 1;
 
     for (let step = 0; step < 2 && gomoku.moves.length > 0; step += 1) {
       const move = gomoku.moves.pop();
@@ -21096,36 +21135,73 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     });
   }
 
-  function startMinesClock() {
-    if (minesClockTimer) return;
-    minesStartedAt = Date.now();
-    minesElapsed = 0;
-    minesTimer.textContent = '00:00';
-    minesClockTimer = window.setInterval(() => {
-      if (minesStartedAt === null) return;
-      const seconds = Math.floor((Date.now() - minesStartedAt) / 1000);
-      if (seconds !== minesElapsed) {
-        minesElapsed = seconds;
-        minesTimer.textContent = formatClock(minesElapsed);
+  // 计入有效游玩时长。保留不足一秒的部分，反复收起不会凭空增减秒数。
+  function playClock(key, display) {
+    let started = false;
+    let elapsed = 0;
+    let since = null;
+    let lastShown = 0;
+    let interval;
+    function tick() {
+      const seconds = Math.floor((elapsed + performance.now() - since) / 1000);
+      if (seconds !== lastShown) display(seconds);
+      lastShown = seconds;
+    }
+    function sync() {
+      if (started && activeGame === key && !windowPaused) {
+        if (since !== null) return;
+        since = performance.now();
+        interval = window.setInterval(tick, 200);
+      } else if (since !== null) {
+        elapsed += performance.now() - since;
+        since = null;
+        window.clearInterval(interval);
+        display(Math.floor(elapsed / 1000));
       }
-    }, 250);
+    }
+    return {
+      start() {
+        if (started) return;
+        started = true;
+        lastShown = 0;
+        elapsed = 0;
+        sync();
+      },
+      stop() {
+        started = false;
+        sync();
+      },
+      sync
+    };
   }
 
-  function stopMinesClock() {
-    if (minesStartedAt !== null) {
-      minesElapsed = Math.floor((Date.now() - minesStartedAt) / 1000);
-      minesStartedAt = null;
+  let hostHidden = false;
+  let windowPaused = document.hidden;
+  const minesClock = playClock('mines', seconds => {
+    minesElapsed = seconds;
+    minesTimer.textContent = formatClock(seconds);
+  });
+  const puzzleClock = playClock('puzzle', seconds => {
+    puzzleElapsed = seconds;
+    puzzleTimer.textContent = formatClock(seconds);
+  });
+
+  function syncWindowVisibility() {
+    // WebView2 托盘隐藏时可能仍报告 visible，两个来源都恢复后再继续。
+    const paused = hostHidden || document.hidden;
+    if (paused === windowPaused) return;
+    windowPaused = paused;
+    minesClock.sync();
+    puzzleClock.sync();
+    if (activeGame === 'gomoku' && gomoku.status === 'thinking') {
+      if (paused) stopSearch();
+      else scheduleAIMove();
     }
-    if (minesClockTimer) {
-      window.clearInterval(minesClockTimer);
-      minesClockTimer = null;
-    }
-    if (minesTimer) minesTimer.textContent = formatClock(minesElapsed);
   }
 
   function resetMinesRound(announce) {
     if (!minesGame) return;
-    stopMinesClock();
+    minesClock.stop();
     minesElapsed = 0;
     hideMiniResult(minesResult);
     minesGame.reset();
@@ -21136,7 +21212,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
 
   function finishMines(won) {
-    stopMinesClock();
+    minesClock.stop();
     let record = false;
     if (won) {
       const previous = minesBest[minesLevel];
@@ -21190,7 +21266,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 
     const result = minesGame.reveal(row, col);
     if (!result.ok) return;
-    if (minesGame.started && minesStartedAt === null && !minesGame.over) startMinesClock();
+    if (minesGame.started && !minesGame.over) minesClock.start();
     Sound.click();
     if (result.status === 'lost') {
       finishMines(false);
@@ -21279,36 +21355,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     });
   }
 
-  function startPuzzleClock() {
-    if (puzzleClockTimer) return;
-    puzzleStartedAt = Date.now();
-    puzzleElapsed = 0;
-    puzzleTimer.textContent = '00:00';
-    puzzleClockTimer = window.setInterval(() => {
-      if (puzzleStartedAt === null) return;
-      const seconds = Math.floor((Date.now() - puzzleStartedAt) / 1000);
-      if (seconds !== puzzleElapsed) {
-        puzzleElapsed = seconds;
-        puzzleTimer.textContent = formatClock(puzzleElapsed);
-      }
-    }, 250);
-  }
-
-  function stopPuzzleClock() {
-    if (puzzleStartedAt !== null) {
-      puzzleElapsed = Math.floor((Date.now() - puzzleStartedAt) / 1000);
-      puzzleStartedAt = null;
-    }
-    if (puzzleClockTimer) {
-      window.clearInterval(puzzleClockTimer);
-      puzzleClockTimer = null;
-    }
-    if (puzzleTimer) puzzleTimer.textContent = formatClock(puzzleElapsed);
-  }
-
   function resetPuzzleRound(announce) {
     if (!puzzleGame) return;
-    stopPuzzleClock();
+    puzzleClock.stop();
     puzzleElapsed = 0;
     hideMiniResult(puzzleResult);
     puzzleGame.reset();
@@ -21319,7 +21368,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
 
   function finishPuzzle() {
-    stopPuzzleClock();
+    puzzleClock.stop();
     const previous = puzzleBest[puzzleSize];
     const record = typeof previous !== 'number' || puzzleGame.moves < previous;
     if (record) {
@@ -21345,7 +21394,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const wasStarted = puzzleGame.started;
     const result = puzzleGame.moveTile(index);
     if (!result.moved) return;
-    if (!wasStarted) startPuzzleClock();
+    if (!wasStarted) puzzleClock.start();
     Sound.tile(false);
     renderPuzzle();
     updatePuzzleUI();
@@ -21357,7 +21406,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const wasStarted = puzzleGame.started;
     const result = puzzleGame.moveBlank(direction);
     if (!result.moved) return;
-    if (!wasStarted) startPuzzleClock();
+    if (!wasStarted) puzzleClock.start();
     Sound.tile(false);
     renderPuzzle();
     updatePuzzleUI();
@@ -23321,7 +23370,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       },
       {
         title: '选择你的对手',
-        text: '「轻松」「标准」「挑战」「大师」四档。大师约 7 秒长考，搜索深度最高 10 层，主动做杀并封堵你的成五路线。'
+        text: '挑战最多推演 7 层，大师最多 10 层。最小化、收起到托盘或切走页面时，小白会暂停思考。'
       },
       {
         title: '悔棋与复盘',
@@ -23751,7 +23800,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     readerNext.addEventListener('click', () => goReaderChapter(1));
     document.addEventListener('keydown', handleReaderKeyboard);
     document.addEventListener('visibilitychange', () => {
+      syncWindowVisibility();
       if (document.hidden && readerActiveBook) saveReaderProgressNow();
+    });
+    window.chrome?.webview?.addEventListener?.('message', event => {
+      if (event.data !== 'window-hidden' && event.data !== 'window-shown') return;
+      hostHidden = event.data === 'window-hidden';
+      syncWindowVisibility();
     });
 
     poolModeControl.addEventListener('click', (event) => {
@@ -23929,7 +23984,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 
   // 只允许一个可写窗口，关闭时自动释放。钱包另有旧版本覆盖检查。
   function launch() {
-    try { localStorage.setItem('xianqu.data.version', '1.28.0'); } catch {}
+    try { localStorage.setItem('xianqu.data.version', '1.29.0'); } catch {}
     init();
   }
 

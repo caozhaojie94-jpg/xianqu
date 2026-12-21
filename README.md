@@ -2,11 +2,11 @@
 
 闲趣把十一种单机游戏和本地 TXT 阅读器放进一个 Windows 程序。解压后双击即可运行，游戏、书籍和进度都留在本机。
 
-**[下载 v1.28.0 Windows 版](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.28.0/Xianqu-Desktop-v1.28.0-Windows.zip)** · [更新记录](CHANGELOG.md) · [深色外观预览](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.28.0/Xianqu-Dark.png)
+**[下载 v1.29.0 Windows 版](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.29.0/Xianqu-Desktop-v1.29.0-Windows.zip)** · [更新记录](CHANGELOG.md) · [深色外观预览](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.29.0/Xianqu-Dark.png)
 
 项目地址：<https://github.com/caozhaojie94-jpg/xianqu>
 
-![闲趣 v1.28.0 的今天首页](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.28.0/Xianqu-Home.png)
+![闲趣 v1.29.0 的今天首页](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.29.0/Xianqu-Home.png)
 
 ## 从「今天」开始
 
@@ -25,7 +25,7 @@
 | 内容 | 玩法 |
 |---|---|
 | **猜数字** | 1–300 随机数字，根据大小提示缩小范围，挑战最少次数 |
-| **五子棋** | 15×15 棋盘，四档难度与悔棋。大师后台思考时仍可切页或重开 |
+| **五子棋** | 15×15 棋盘，四档难度与悔棋。挑战和大师能识别双冲四，最多分别推演 7 层和 10 层 |
 | **2048** | 用方向键或 WASD 滑动合并数字，挑战更高分 |
 | **扫雷** | 9×9 / 12×12 / 16×16 三档棋盘，首点安全，支持插旗 |
 | **数字华容道** | 3×3 至 6×6 滑动数字归位，记录步数与最佳成绩 |
@@ -33,11 +33,13 @@
 | **牌桌** | 麻将 / 斗地主 / 21 点 / 炸金花 / 骰宝，本机筹码与每日补给 |
 | **小说阅读** | 导入本地 TXT，自动分章，书架、目录、进度与排版设置 |
 
+最小化窗口、收起到托盘或切换页面时，五子棋会暂停 AI 思考和落子，扫雷、数字华容道暂停计时。回到原游戏即可继续。
+
 ## 牌桌与本机筹码
 
-![闲趣牌桌大厅](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.28.0/Xianqu-Lobby.png)
+![闲趣牌桌大厅](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.29.0/Xianqu-Lobby.png)
 
-v1.28.0 支持五张常规牌桌中途续局。切到其他游戏或关闭窗口后，牌序、当前手牌、回合和投入都能保留。主动离桌会提示放弃代价，确认后已投入的筹码不退。骰宝在开骰前离桌会退回下注，开骰后立即结算。
+五张常规牌桌都能中途续局。切到其他游戏或关闭窗口后，牌序、当前手牌、回合和投入都能保留。主动离桌会提示放弃代价，确认后已投入的筹码不退。骰宝在开骰前离桌会退回下注，开骰后立即结算。
 
 21 点结束后点「复盘」，可查看分牌、要牌、加倍的操作顺序，逐手对照盈亏、保险、自动还款和余额变化。
 
@@ -87,7 +89,7 @@ v1.28.0 支持五张常规牌桌中途续局。切到其他游戏或关闭窗口
 
 ## 单机台球
 
-![中八开球视角](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.28.0/Xianqu-Pool.png)
+![中八开球视角](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.29.0/Xianqu-Pool.png)
 
 想单练一杆时，选择「练习」里的直线、薄切或长台。每次从相同的球位出发，可以查看进球数和母球停点，回放上一杆的方向和力度。回放不增加练习次数，练习不影响筹码或称号。
 
@@ -129,14 +131,14 @@ v1.28.0 支持五张常规牌桌中途续局。切到其他游戏或关闭窗口
 ## 下载与运行
 
 1. 打开 [Releases](https://github.com/caozhaojie94-jpg/xianqu/releases/latest)；
-2. 下载 `Xianqu-Desktop-v1.28.0-Windows.zip` 并完整解压到一个文件夹。
+2. 下载 `Xianqu-Desktop-v1.29.0-Windows.zip` 并完整解压到一个文件夹。
 3. 双击 `闲趣.exe`。
 
 直接下载：
 
-- [Xianqu-Desktop-v1.28.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.28.0/Xianqu-Desktop-v1.28.0-Windows.zip)
-- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.28.0/Xianqu.exe)
-- [SHA-256 校验值](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.28.0/SHA256SUMS.txt)
+- [Xianqu-Desktop-v1.29.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.29.0/Xianqu-Desktop-v1.29.0-Windows.zip)
+- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.29.0/Xianqu.exe)
+- [SHA-256 校验值](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.29.0/SHA256SUMS.txt)
 
 压缩包内只有两个文件：
 
@@ -209,19 +211,19 @@ leisure-games/
 ```powershell
 git clone https://github.com/caozhaojie94-jpg/xianqu.git
 cd xianqu
-node --test .\src\tests\casino.test.js .\src\tests\pool.test.js
+node --test .\src\tests\casino.test.js .\src\tests\pool.test.js .\src\tests\gomoku.test.js
 node .\build-web.js
 powershell -NoProfile -ExecutionPolicy Bypass -File .\desktop\build.ps1
 ```
 
-已安装 Playwright 和 Microsoft Edge 的开发环境还可运行 `node .\src\tests\browser.js` 检查窗口互斥、局面与备份恢复、快速切章、台球回放和五子棋切页。测试使用隔离存档。
+已安装 Playwright 和 Microsoft Edge 的开发环境还可运行 `node .\src\tests\browser.js` 检查窗口互斥、局面与备份恢复、快速切章、台球回放、五子棋暂停与恢复、扫雷和数字华容道计时。测试使用隔离存档。
 
 构建脚本会重新生成 `leisure-games.html`、`desktop/dist-single/闲趣.exe` 和根目录的 `闲趣桌面版-Windows.zip`。
 
 ## 小提示
 
 - 猜数字使用二分法，1–300 约 9 次以内一定能猜中；
-- 五子棋「挑战」难度会做一步前瞻，注意不要同时露出两个活三；
+- 五子棋遇到对方的活三，先看看自己能否下一手成五，或者同时造出两个成五点。
 - 2048 尽量把最大数字固定在一个角落；
 - 扫雷第一次点击一定安全，数字上再点一次可快速展开；
 - 数字华容道先完成第一行，再逐行向下；

@@ -1,20 +1,20 @@
 # 闲趣项目交接说明
 
-更新时间：2026-12-20
+更新时间为 2026-12-21
 
 ## 1. 当前状态
 
-- 当前版本 **v1.28.0**
-- [最新发布](https://github.com/caozhaojie94-jpg/xianqu/releases/tag/v1.28.0)
+- 当前版本 **v1.29.0**
+- [最新发布](https://github.com/caozhaojie94-jpg/xianqu/releases/tag/v1.29.0)
 - 仓库：https://github.com/caozhaojie94-jpg/xianqu
 - 本地项目目录：
   `C:\Users\60177\Documents\deepseek-harness\default-workspace\leisure-games`
 - 已安装桌面程序：
-  `C:\Users\60177\Desktop\闲趣 v1.28.0\闲趣.exe`
+  `C:\Users\60177\Desktop\闲趣 v1.29.0\闲趣.exe`
 - 桌面快捷方式：`C:\Users\60177\Desktop\闲趣.lnk`
 - 最新桌面压缩包：`leisure-games\闲趣桌面版-Windows.zip`
 
-v1.28.0 合并交付体验评估提出的四个阶段。五张普通牌桌可续局，新增本机备份、台球三组练习与回放、21 点复盘，五子棋改用后台搜索。升级前先退出旧版本，避免旧程序写回无法识别新字段的存档。
+v1.29.0 修复五子棋后台落子和其他游戏后台计时，缩短思考时间并改进强制胜判断。保留五桌续局、本机备份、台球练习和 21 点复盘。升级前先退出旧版，保留原有数据目录。
 
 - 已完成 21 点多手和保险、局中借款限制、骰宝 17 区、四人炸金花、高额桌 AI、每日挑战、月度徽章和可续赛的三关闲趣杯。
 - 默认入口为「今天」，保留旧页面的哈希链接。参考 iOS 更新了侧栏、各游戏、牌桌、账户、称号、外观和阅读界面。
@@ -32,7 +32,7 @@ leisure-games/
     casino-app.js       牌桌界面、桌型、还款界面、游戏交互
     casino.css / casino-v2.css / casino-v3.css
     styles.css / rank.css  外观、侧栏、各游戏、阅读器与称号
-    tests/casino.test.js、tests/pool.test.js  Node 核心测试
+    tests/casino.test.js、tests/pool.test.js、tests/gomoku.test.js  Node 核心测试
     tests/browser.js    可选 Playwright + Edge 隔离交互测试
     pool3d.js           台球 WebGL 渲染
     vendor/three.min.js  Three.js r160（MIT，离线内联）
@@ -62,7 +62,7 @@ foreach ($file in Get-ChildItem -Path '.\src\*.js','.\src\tests\*.js','.\build-w
   & $node --check $file.FullName
   if ($LASTEXITCODE -ne 0) { throw $file.Name }
 }
-& $node --test .\src\tests\casino.test.js .\src\tests\pool.test.js
+& $node --test .\src\tests\casino.test.js .\src\tests\pool.test.js .\src\tests\gomoku.test.js
 if ($LASTEXITCODE -ne 0) { throw '核心测试失败' }
 ```
 
@@ -89,10 +89,11 @@ if ($LASTEXITCODE -ne 0) { throw '核心测试失败' }
 - `node --check` 检查修改过的 JS。
 - 用 Node 配合假 `window.localStorage` 直接测试 `casino-core.js` 的借贷、还本、层级和桌限。
 - 可用 Edge 无头模式 + CDP 测试界面；测试浏览器使用独立用户数据目录，不要覆盖真实桌面数据。
-- 核心测试只用 Node 内置模块。v1.28.0 通过 22 组测试，包含全部 216 种骰子与 17 个区域、杯赛奖励、写入失败、五桌恢复和三种台球比赛的固定开球。
+- 核心测试只用 Node 内置模块。v1.29.0 通过 28 组测试，包含全部 216 种骰子与 17 个区域、杯赛奖励、写入失败、五桌恢复、三种台球比赛的固定开球和五子棋攻防与超时。
 - 完成网页构建后，在可加载 `playwright` 的 Node 环境执行 `& $node .\src\tests\browser.js`。需要 Microsoft Edge，测试运行时拦截虚拟地址 `https://xianqu.test`，不访问桌面玩家存档。
-- 本次使用隔离 Edge 在 1240×810、900×600 检查各入口、明暗外观、键盘弹窗、书架导入与重载，并在牌局中验证保险、四手、信用或称号独立解锁、三关逐关重载和 WebGL 3D。使用模拟存档，不读取玩家数据。
-- 增测 760×540 下摇骰按钮、20 张牌首尾选择及出牌、五子棋长考切页、无 WebGL 的 2D 回退和 TXT 恢复。60 组开球在 30、60、120、144 Hz 下的进球、犯规、换手等结果与 v1.25.0 的 60 Hz 基线一致。
+- 本次新增五子棋托盘、最小化、恢复、重开、切页与两款计时游戏的隔离测试。
+- v1.28.0 使用隔离 Edge 在 1240×810、900×600 检查各入口、明暗外观、键盘弹窗、书架导入与重载，并在牌局中验证保险、四手、信用或称号独立解锁、三关逐关重载和 WebGL 3D。使用模拟存档，不读取玩家数据。
+- v1.28.0 增测 760×540 下摇骰按钮、20 张牌首尾选择及出牌、五子棋长考切页、无 WebGL 的 2D 回退和 TXT 恢复。60 组开球在 30、60、120、144 Hz 下的进球、犯规、换手等结果与 v1.25.0 的 60 Hz 基线一致。
 
 ## 4. 当前关键规则
 
@@ -233,6 +234,13 @@ if ($LASTEXITCODE -ne 0) { throw '核心测试失败' }
 - 台球以每秒 60 次、每次 10 个子步推进，绘制取 `getRenderState`。练习使用中八的碰撞模型，不触发对战奖励。回放使用固定球位、上一杆角度和力度。
 - 五子棋由 `gomokuWorkerSource` 创建离线 Worker。重开、悔棋与切换页面需要使旧的搜索结果失效。阅读器切章和隐藏时及时提交进度。
 - 下一轮可优先收集不同显卡与缩放设置下的表现、单杆练习的难度和玩家对复盘的反馈。保持存档保护和既有桌限。
+
+### v1.29 五子棋与窗口暂停
+
+- 桌面端通过 `Resize`、`VisibleChanged` 和导航完成事件同步可见性。托盘收起时 WebView2 可能仍报告页面可见。宿主与页面都可见且仍在五子棋页时才允许落子。
+- `stopSearch` 取消延时与 Worker，并使旧回调失效。恢复时若仍轮到白方，基于未变的棋盘重新搜索。快棋的 160 毫秒最短间隔与计算重叠。扫雷和华容道用 `playClock` 累计前台时间。
+- `createGomokuSearch` 在副本上增量更新四个方向的棋形，使用双键置换表和上一轮最佳落点排序。超时取最后完成的迭代结果。挑战和大师常规搜索分别最高 7 和 10 层，时间预算 650 和 1500 毫秒。连续冲四和双威胁另有独立预算，层数和预算沿用 v1.28.0。
+- 复测时，在黑方第一手后立刻最小化或收起到托盘，停留到足够 AI 落子。隐藏期间应仍为 1 手，恢复后应只增加到 2 手。测试重开、改难度与切页，确认旧结果不会串入新局。
 
 ## 8. 交接后如何继续
 

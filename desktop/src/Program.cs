@@ -316,6 +316,7 @@ namespace XianQu
         private Icon appIcon;
         private bool coreReady;
         private bool hiddenToTray;
+        private bool? lastWindowHidden;
         private bool trayHintShown;
         private FormWindowState stateBeforeHide = FormWindowState.Normal;
 
@@ -381,6 +382,8 @@ namespace XianQu
             Controls.Add(webView);
 
             Load += MainForm_Load;
+            Resize += WindowVisibilityChanged;
+            VisibleChanged += WindowVisibilityChanged;
             FormClosing += MainForm_FormClosing;
         }
 
@@ -596,7 +599,26 @@ namespace XianQu
                     MessageBoxIcon.Warning);
                 return;
             }
+            lastWindowHidden = null;
+            WindowVisibilityChanged(this, EventArgs.Empty);
             webView.Focus();
+        }
+
+        private void WindowVisibilityChanged(object sender, EventArgs e)
+        {
+            if (!coreReady || Disposing || IsDisposed || webView.IsDisposed) return;
+            bool hidden = hiddenToTray || !Visible || WindowState == FormWindowState.Minimized;
+            if (lastWindowHidden == hidden) return;
+            try
+            {
+                webView.CoreWebView2.PostWebMessageAsString(hidden ? "window-hidden" : "window-shown");
+                lastWindowHidden = hidden;
+            }
+            catch (InvalidOperationException)
+            {
+                // 页面启动或重载期间由 NavigationCompleted 重新同步。
+                lastWindowHidden = null;
+            }
         }
 
         private void Core_NewWindowRequested(object sender, CoreWebView2NewWindowRequestedEventArgs e)
@@ -801,6 +823,8 @@ namespace XianQu
 
         private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
+            Resize -= WindowVisibilityChanged;
+            VisibleChanged -= WindowVisibilityChanged;
             SaveWindowBounds();
 
             try

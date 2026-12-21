@@ -381,16 +381,12 @@
     ? readStorage(STORAGE.minesLevel, 'easy')
     : 'easy';
   let minesBest = readJsonStorage(STORAGE.minesBest, {});
-  let minesStartedAt = null;
   let minesElapsed = 0;
-  let minesClockTimer = null;
 
   let puzzleGame = null;
   let puzzleSize = [3, 4, 5, 6].includes(Number(readStorage(STORAGE.puzzleSize, '6'))) ? Number(readStorage(STORAGE.puzzleSize, '6')) : 6;
   let puzzleBest = readJsonStorage(STORAGE.puzzleBest, {});
-  let puzzleStartedAt = null;
   let puzzleElapsed = 0;
-  let puzzleClockTimer = null;
 
   let readerBooks = [];
   let readerDbPromise = null;
@@ -968,13 +964,11 @@
     stageTitle.classList.add('is-switching');
 
 
+    minesClock.sync();
+    puzzleClock.sync();
     if (previousGame !== nextGame && gomoku.status === 'thinking') {
-      if (previousGame === 'gomoku') {
-        gomoku.aiGeneration++;
-        stopSearch();
-      } else if (nextGame === 'gomoku') {
-        scheduleAIMove();
-      }
+      if (previousGame === 'gomoku') stopSearch();
+      else if (nextGame === 'gomoku') scheduleAIMove();
     }
     if (nextGame === 'gomoku') {
       window.requestAnimationFrame(() => {
@@ -1274,7 +1268,7 @@
     easy: '轻松随意',
     normal: '攻守平衡',
     hard: '步步紧逼',
-    master: '大师 · 长考'
+    master: '大师 · 深度攻防'
   };
 
   const gomoku = {
@@ -1778,23 +1772,24 @@
   let searchWorker = null;
 
   function stopSearch() {
+    gomoku.aiGeneration++;
     window.clearTimeout(gomoku.aiTimer);
+    gomoku.aiTimer = null;
     searchWorker?.terminate();
     searchWorker = null;
   }
 
   function scheduleAIMove() {
     stopSearch();
-    gomoku.aiGeneration += 1;
+    if (windowPaused || activeGame !== 'gomoku' || gomoku.status !== 'thinking') return;
     const generation = gomoku.aiGeneration;
-    const delay = 420 + Math.random() * 280;
-
-    gomoku.aiTimer = window.setTimeout(() => {
-      gomoku.aiTimer = null;
-      if (generation !== gomoku.aiGeneration || gomoku.status !== 'thinking') return;
-
-      const valid = () => generation === gomoku.aiGeneration && gomoku.status === 'thinking';
-      const receive = move => {
+    const valid = () => generation === gomoku.aiGeneration && !windowPaused &&
+      activeGame === 'gomoku' && gomoku.status === 'thinking';
+    // 搜索立即开始。只给秒算出的落子保留短暂的黑白交替间隔。
+    const earliest = performance.now() + 160;
+    function receive(move) {
+      if (!valid()) return;
+      gomoku.aiTimer = window.setTimeout(() => {
         if (!valid()) return;
         stopSearch();
         if (!move) {
@@ -1806,27 +1801,30 @@
         commitMove(move.row, move.col, Core.WHITE);
         updateBoardCursor(null);
         if (gomoku.status === 'playing') scheduleBoardDraw();
-      };
-      const fallback = () => {
-        if (valid()) receive(Core.chooseMove(gomoku.grid, Core.WHITE, gomoku.difficulty));
-      };
-      if (!window.Worker || !['hard', 'master'].includes(gomoku.difficulty)) return fallback();
-      let url;
-      try {
-        url = URL.createObjectURL(new Blob([Core.gomokuWorkerSource()], { type: 'text/javascript' }));
-        searchWorker = new Worker(url);
-        searchWorker.onmessage = event => receive(event.data);
-        searchWorker.onerror = error => {
-          error.preventDefault();
-          fallback();
-        };
-        searchWorker.postMessage({ grid: gomoku.grid, difficulty: gomoku.difficulty });
-      } catch {
+      }, Math.max(0, earliest - performance.now()));
+    }
+    function fallback() {
+      if (valid()) receive(Core.chooseMove(gomoku.grid, Core.WHITE, gomoku.difficulty));
+    }
+    if (!window.Worker || !['hard', 'master'].includes(gomoku.difficulty)) {
+      gomoku.aiTimer = window.setTimeout(fallback, 0);
+      return;
+    }
+    let url;
+    try {
+      url = URL.createObjectURL(new Blob([Core.gomokuWorkerSource()], { type: 'text/javascript' }));
+      searchWorker = new Worker(url);
+      searchWorker.onmessage = event => receive(event.data);
+      searchWorker.onerror = error => {
+        error.preventDefault();
         fallback();
-      } finally {
-        if (url) URL.revokeObjectURL(url);
-      }
-    }, delay);
+      };
+      searchWorker.postMessage({ grid: gomoku.grid, difficulty: gomoku.difficulty });
+    } catch {
+      fallback();
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+    }
   }
 
   function handleBoardClick(event) {
@@ -1880,8 +1878,6 @@
   function resetGomoku(options) {
     const settings = options || {};
     stopSearch();
-    gomoku.aiTimer = null;
-    gomoku.aiGeneration += 1;
     gomoku.grid = Core.createBoard();
     gomoku.moves = [];
     gomoku.turn = Core.BLACK;
@@ -1903,8 +1899,6 @@
   function undoGomoku() {
     if (undoButton.disabled) return;
     stopSearch();
-    gomoku.aiTimer = null;
-    gomoku.aiGeneration += 1;
 
     for (let step = 0; step < 2 && gomoku.moves.length > 0; step += 1) {
       const move = gomoku.moves.pop();
@@ -2226,36 +2220,73 @@
     });
   }
 
-  function startMinesClock() {
-    if (minesClockTimer) return;
-    minesStartedAt = Date.now();
-    minesElapsed = 0;
-    minesTimer.textContent = '00:00';
-    minesClockTimer = window.setInterval(() => {
-      if (minesStartedAt === null) return;
-      const seconds = Math.floor((Date.now() - minesStartedAt) / 1000);
-      if (seconds !== minesElapsed) {
-        minesElapsed = seconds;
-        minesTimer.textContent = formatClock(minesElapsed);
+  // 计入有效游玩时长。保留不足一秒的部分，反复收起不会凭空增减秒数。
+  function playClock(key, display) {
+    let started = false;
+    let elapsed = 0;
+    let since = null;
+    let lastShown = 0;
+    let interval;
+    function tick() {
+      const seconds = Math.floor((elapsed + performance.now() - since) / 1000);
+      if (seconds !== lastShown) display(seconds);
+      lastShown = seconds;
+    }
+    function sync() {
+      if (started && activeGame === key && !windowPaused) {
+        if (since !== null) return;
+        since = performance.now();
+        interval = window.setInterval(tick, 200);
+      } else if (since !== null) {
+        elapsed += performance.now() - since;
+        since = null;
+        window.clearInterval(interval);
+        display(Math.floor(elapsed / 1000));
       }
-    }, 250);
+    }
+    return {
+      start() {
+        if (started) return;
+        started = true;
+        lastShown = 0;
+        elapsed = 0;
+        sync();
+      },
+      stop() {
+        started = false;
+        sync();
+      },
+      sync
+    };
   }
 
-  function stopMinesClock() {
-    if (minesStartedAt !== null) {
-      minesElapsed = Math.floor((Date.now() - minesStartedAt) / 1000);
-      minesStartedAt = null;
+  let hostHidden = false;
+  let windowPaused = document.hidden;
+  const minesClock = playClock('mines', seconds => {
+    minesElapsed = seconds;
+    minesTimer.textContent = formatClock(seconds);
+  });
+  const puzzleClock = playClock('puzzle', seconds => {
+    puzzleElapsed = seconds;
+    puzzleTimer.textContent = formatClock(seconds);
+  });
+
+  function syncWindowVisibility() {
+    // WebView2 托盘隐藏时可能仍报告 visible，两个来源都恢复后再继续。
+    const paused = hostHidden || document.hidden;
+    if (paused === windowPaused) return;
+    windowPaused = paused;
+    minesClock.sync();
+    puzzleClock.sync();
+    if (activeGame === 'gomoku' && gomoku.status === 'thinking') {
+      if (paused) stopSearch();
+      else scheduleAIMove();
     }
-    if (minesClockTimer) {
-      window.clearInterval(minesClockTimer);
-      minesClockTimer = null;
-    }
-    if (minesTimer) minesTimer.textContent = formatClock(minesElapsed);
   }
 
   function resetMinesRound(announce) {
     if (!minesGame) return;
-    stopMinesClock();
+    minesClock.stop();
     minesElapsed = 0;
     hideMiniResult(minesResult);
     minesGame.reset();
@@ -2266,7 +2297,7 @@
   }
 
   function finishMines(won) {
-    stopMinesClock();
+    minesClock.stop();
     let record = false;
     if (won) {
       const previous = minesBest[minesLevel];
@@ -2320,7 +2351,7 @@
 
     const result = minesGame.reveal(row, col);
     if (!result.ok) return;
-    if (minesGame.started && minesStartedAt === null && !minesGame.over) startMinesClock();
+    if (minesGame.started && !minesGame.over) minesClock.start();
     Sound.click();
     if (result.status === 'lost') {
       finishMines(false);
@@ -2409,36 +2440,9 @@
     });
   }
 
-  function startPuzzleClock() {
-    if (puzzleClockTimer) return;
-    puzzleStartedAt = Date.now();
-    puzzleElapsed = 0;
-    puzzleTimer.textContent = '00:00';
-    puzzleClockTimer = window.setInterval(() => {
-      if (puzzleStartedAt === null) return;
-      const seconds = Math.floor((Date.now() - puzzleStartedAt) / 1000);
-      if (seconds !== puzzleElapsed) {
-        puzzleElapsed = seconds;
-        puzzleTimer.textContent = formatClock(puzzleElapsed);
-      }
-    }, 250);
-  }
-
-  function stopPuzzleClock() {
-    if (puzzleStartedAt !== null) {
-      puzzleElapsed = Math.floor((Date.now() - puzzleStartedAt) / 1000);
-      puzzleStartedAt = null;
-    }
-    if (puzzleClockTimer) {
-      window.clearInterval(puzzleClockTimer);
-      puzzleClockTimer = null;
-    }
-    if (puzzleTimer) puzzleTimer.textContent = formatClock(puzzleElapsed);
-  }
-
   function resetPuzzleRound(announce) {
     if (!puzzleGame) return;
-    stopPuzzleClock();
+    puzzleClock.stop();
     puzzleElapsed = 0;
     hideMiniResult(puzzleResult);
     puzzleGame.reset();
@@ -2449,7 +2453,7 @@
   }
 
   function finishPuzzle() {
-    stopPuzzleClock();
+    puzzleClock.stop();
     const previous = puzzleBest[puzzleSize];
     const record = typeof previous !== 'number' || puzzleGame.moves < previous;
     if (record) {
@@ -2475,7 +2479,7 @@
     const wasStarted = puzzleGame.started;
     const result = puzzleGame.moveTile(index);
     if (!result.moved) return;
-    if (!wasStarted) startPuzzleClock();
+    if (!wasStarted) puzzleClock.start();
     Sound.tile(false);
     renderPuzzle();
     updatePuzzleUI();
@@ -2487,7 +2491,7 @@
     const wasStarted = puzzleGame.started;
     const result = puzzleGame.moveBlank(direction);
     if (!result.moved) return;
-    if (!wasStarted) startPuzzleClock();
+    if (!wasStarted) puzzleClock.start();
     Sound.tile(false);
     renderPuzzle();
     updatePuzzleUI();
@@ -4451,7 +4455,7 @@
       },
       {
         title: '选择你的对手',
-        text: '「轻松」「标准」「挑战」「大师」四档。大师约 7 秒长考，搜索深度最高 10 层，主动做杀并封堵你的成五路线。'
+        text: '挑战最多推演 7 层，大师最多 10 层。最小化、收起到托盘或切走页面时，小白会暂停思考。'
       },
       {
         title: '悔棋与复盘',
@@ -4881,7 +4885,13 @@
     readerNext.addEventListener('click', () => goReaderChapter(1));
     document.addEventListener('keydown', handleReaderKeyboard);
     document.addEventListener('visibilitychange', () => {
+      syncWindowVisibility();
       if (document.hidden && readerActiveBook) saveReaderProgressNow();
+    });
+    window.chrome?.webview?.addEventListener?.('message', event => {
+      if (event.data !== 'window-hidden' && event.data !== 'window-shown') return;
+      hostHidden = event.data === 'window-hidden';
+      syncWindowVisibility();
     });
 
     poolModeControl.addEventListener('click', (event) => {
@@ -5059,7 +5069,7 @@
 
   // 只允许一个可写窗口，关闭时自动释放。钱包另有旧版本覆盖检查。
   function launch() {
-    try { localStorage.setItem('xianqu.data.version', '1.28.0'); } catch {}
+    try { localStorage.setItem('xianqu.data.version', '1.29.0'); } catch {}
     init();
   }
 
