@@ -1711,3 +1711,22 @@
   .dive-levels, .dive-choices { grid-column: 1/-1; }
   #diveHint { min-height: auto; grid-column: 1/-1; }
 }
+
+.chip-modal .bank-vault {
+  position: relative; overflow: hidden; padding: 16px 22px; border-radius: 19px;
+  background: radial-gradient(ellipse at top right,#31887f,transparent 70%),linear-gradient(125deg,#163a44,#15544a);
+  color: #fff; box-shadow: inset 0 1px 0 #ffffff46;
+}
+.bank-vault svg { position: absolute; width: 118px; right: 18px; bottom: 12px; color: #ffe7a9bd; }
+.bank-vault strong { display: block; font-size: 28px; font-variant-numeric: tabular-nums; margin: 4px 0; }
+.bank-vault small, .bank-vault span { color: #d3eee5; font-size: 12px; }
+.chip-modal .bank-amount { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 8px; }
+.chip-modal .bank-amount button { margin: 0; min-height: 40px; padding-inline: 14px; font-size: 13px; }
+.chip-modal .bank-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.chip-modal .bank-choices button { margin: 0; width: 100%; }
+#bankFeedback { text-align: center; color: var(--text-2); min-height: 18px; }
+@media (max-height: 630px) {
+  .chip-modal .bank-vault { padding-block: 9px; }
+  .bank-vault svg { width: 85px; }
+  .bank-vault strong { font-size: 23px; margin: 0; }
+}

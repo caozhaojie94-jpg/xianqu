@@ -22,6 +22,7 @@
   let allInBet = false;
   let timer = null;
   let chipModal = null;
+  let chipOrigin = null;
 
   let bj = null;
   let tc = null;
@@ -185,6 +186,9 @@
     document.querySelectorAll('[data-chip-balance]').forEach((element) => {
       element.textContent = money(chips());
     });
+    document.querySelectorAll('[data-chip-savings]').forEach(element => {
+      element.textContent = money(wallet.savings);
+    });
     document.querySelectorAll('[data-chip-debt]').forEach((element) => {
       element.textContent = money(debt);
     });
@@ -224,7 +228,8 @@
   }
 
   function openChipModal(tab) {
-    if (events.session) return;
+    if (events.session) return toast('请先返回挑战页，再打开银行');
+    chipOrigin = document.activeElement;
     ensureChipModal();
     chipModal.dataset.tab = tab || 'loan';
     chipModal.dataset.trigger = tab || 'loan';
@@ -236,8 +241,10 @@
   function closeChipModal() {
     if (chipModal) chipModal.hidden = true;
     document.querySelector('.app-shell').inert = false;
-    refreshScreen();
-    root.querySelector(`[data-action="${chipModal.dataset.trigger}"]`)?.focus({ preventScroll: true });
+    if (document.documentElement.dataset.view === 'casino') refreshScreen();
+    const origin = chipOrigin?.isConnected ? chipOrigin :
+      root.querySelector(`[data-action="${chipModal.dataset.trigger}"]`);
+    origin?.focus({ preventScroll: true });
   }
 
   function refreshScreen() {
@@ -259,6 +266,13 @@
       renderChipModal(chipModal.dataset.tab);
       return;
     }
+    const presetAmount = event.target.closest('[data-bank-amount]');
+    if (presetAmount) {
+      const input = chipModal.querySelector('#bankAmount');
+      input.value = presetAmount.dataset.bankAmount;
+      input.focus();
+      return;
+    }
     const preset = event.target.closest('[data-loan-preset]');
     if (preset) {
       const input = chipModal.querySelector('#chipLoanAmount');
@@ -272,7 +286,20 @@
     const action = event.target.closest('[data-chip-action]');
     if (!action) return;
     const type = action.getAttribute('data-chip-action');
-    if (type === 'borrow') {
+    if (type === 'deposit' || type === 'withdraw') {
+      const raw = chipModal.querySelector('#bankAmount').value.trim();
+      const result = wallet.transfer(type, /^\d+$/.test(raw) ? Number(raw) : 0);
+      if (!result.ok) {
+        chipModal.querySelector('#bankFeedback').textContent = result.message;
+        sound('error');
+        return;
+      }
+      sound('click');
+      renderChipModal('bank');
+      chipModal.querySelector('#bankFeedback').textContent =
+        `已${type === 'deposit' ? '存入' : '取出'} ${money(result.amount)} 筹码`;
+      if (document.documentElement.dataset.view === 'casino') refreshScreen();
+    } else if (type === 'borrow') {
       const input = chipModal.querySelector('#chipLoanAmount');
       const result = wallet.borrow(Number(input ? input.value : 0));
       if (!result.ok) {
@@ -340,7 +367,6 @@
     const focused = document.activeElement;
     const debt = wallet.debt || 0;
     const net = wallet.netWorth();
-    const profit = wallet.profit();
     const activeTab = tab || 'loan';
     const creditLevel = wallet.creditLevel();
     const creditLimit = wallet.creditLimit();
@@ -357,20 +383,42 @@
       <b>${nextLevel ? `${money(progress.repaid)} / ${money(nextLevel.min)}` : '信用已封顶'}</b>
     </div>`;
     const summary = `<div class="chip-modal-summary">
-      <div><span>现金</span><b data-chip-balance>${money(chips())}</b></div>
+      <div><span>可用筹码</span><b data-chip-balance>${money(chips())}</b></div>
+      <div><span>银行存款</span><b data-chip-savings>${money(wallet.savings)}</b></div>
       <div><span>负债</span><b data-chip-debt>${money(debt)}</b></div>
       <div><span>净资产</span><b data-chip-net class="${net < 0 ? 'is-negative' : ''}">${money(net)}</b></div>
-      <div><span>净资产变化</span><b data-chip-profit class="${profit >= 0 ? 'is-positive' : 'is-negative'}">${
-        profit >= 0 ? '+' : '-'
-      }${money(Math.abs(profit))}</b></div>
     </div>`;
     const tabs = `<div class="chip-modal-tabs">
+      <button type="button" data-chip-tab="bank" class="${activeTab === 'bank' ? 'is-active' : ''}">银行</button>
       <button type="button" data-chip-tab="loan" class="${activeTab === 'loan' ? 'is-active' : ''}">借款</button>
       <button type="button" data-chip-tab="repay" class="${activeTab === 'repay' ? 'is-active' : ''}">还款</button>
       <button type="button" data-chip-tab="ledger" class="${activeTab === 'ledger' ? 'is-active' : ''}">流水</button>
     </div>`;
     let body = '';
-    if (activeTab === 'loan' && wallet.round) {
+    if (activeTab === 'bank') {
+      body = `<div class="chip-modal-body">
+        <div class="bank-vault">
+          <svg viewBox="0 0 110 76" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+            <path d="M12 26 55 5l43 21Z M16 64h78M10 71h90M24 32v26m20-26v26m22-26v26m20-26v26" stroke-linejoin="round" stroke-linecap="round"/>
+            <circle cx="55" cy="18" r="3"/>
+          </svg>
+          <span>银行存款</span><strong>${money(wallet.savings)}</strong>
+          <small>存款不参与下注</small>
+        </div>
+        ${wallet.round ? '<p class="chip-modal-note">结算或离桌后可存取筹码。</p>' : `
+        <label class="chip-input-label" for="bankAmount">存取金额</label>
+        <div class="chip-input-row bank-amount">
+          <input id="bankAmount" type="text" inputmode="numeric" maxlength="16" autocomplete="off" placeholder="输入整数" aria-describedby="bankFeedback">
+          <button type="button" data-bank-amount="${wallet.balance}" class="secondary-button">全存</button>
+          <button type="button" data-bank-amount="${wallet.savings}" class="secondary-button">全取</button>
+        </div>
+        <div class="bank-choices">
+          <button type="button" class="primary-button" data-chip-action="deposit" ${wallet.balance ? '' : 'disabled'}>存入</button>
+          <button type="button" class="secondary-button" data-chip-action="withdraw" ${wallet.savings ? '' : 'disabled'}>取出</button>
+        </div>
+        <p id="bankFeedback" class="chip-modal-note" role="status">存取不计息，不收手续费</p>`}
+      </div>`;
+    } else if (activeTab === 'loan' && wallet.round) {
       body = `<div class="chip-modal-body">
         <div class="chip-bank-rule"><b>牌局进行中</b><span>结算或离桌后可新增借款。现在仍可还款、查看流水。</span></div>
       </div>`;
@@ -469,7 +517,7 @@
                     return `<div class="chip-ledger-row ${entry.amount >= 0 ? 'is-in' : 'is-out'}">
                       <div class="chip-ledger-main"><strong>${escapeHtml(entry.label)}</strong><small>${time} · 余额 ${money(
                         entry.balance
-                      )}</small></div>
+                      )}${Number.isSafeInteger(entry.savings) ? ' · 存款 ' + money(entry.savings) : ''}</small></div>
                       <div class="chip-ledger-value"><b>${amountText}</b>${debtText ? `<small>${debtText}</small>` : ''}</div>
                     </div>`;
                   })
@@ -481,9 +529,9 @@
     }
     chipModal.innerHTML = `<section class="chip-modal" role="dialog" aria-modal="true" aria-label="筹码账户">
       <button class="chip-modal-close" type="button" data-chip-close aria-label="关闭">×</button>
-      <div class="chip-modal-head"><span class="casino-kicker">CHIP BANK</span><h3>筹码账户</h3><p>虚拟借贷 · 九出十三归</p></div>
+      <div class="chip-modal-head"><h3>筹码账户</h3></div>
       ${summary}
-      ${creditLine}
+      ${['loan', 'repay'].includes(activeTab) ? creditLine : ''}
       ${tabs}
       ${body}
       <p class="chip-modal-foot">仅本机虚拟数据。</p>
@@ -867,6 +915,7 @@
           <span class="chip-wallet-label">我的筹码</span>
           <b class="chip-wallet-value" data-chip-balance>${money(chips())}</b>
           <div class="chip-wallet-debt">
+            存款 <b data-chip-savings>${money(wallet.savings)}</b><span>·</span>
             负债 <b data-chip-debt>${money(wallet.debt || 0)}</b>
             <span>·</span>
             净资产 <b data-chip-net>${money(wallet.netWorth())}</b>
@@ -880,7 +929,8 @@
           <progress value="${progress}" max="1" aria-label="信用升级进度"></progress>
           <p>${progressText}</p>
           <div class="chip-wallet-actions">
-            <button class="chip-wallet-button" type="button" data-action="loan">借款</button>
+            <button class="chip-wallet-button" type="button" data-action="bank">银行</button>
+            <button class="chip-wallet-button is-ghost" type="button" data-action="loan">借款</button>
             <button class="chip-wallet-button is-ghost" type="button" data-action="repay">还款</button>
             <button class="chip-wallet-button is-ghost" type="button" data-action="ledger">流水</button>
             <button class="chip-wallet-button" type="button" data-action="daily">${
@@ -1025,7 +1075,7 @@
     root.innerHTML = shell('深海寻宝', '', `<section class="dive">
       <div class="dive-water">
         ${seaFloor}
-        <div class="dive-grid" role="group" aria-label="寻宝翻牌" style="--cols:${level === 2 ? 5 : 4};--rows:${level === 0 ? 3 : 4}">
+        <div class="dive-grid" role="group" aria-label="寻宝翻牌" style="--cols:${level >= 2 ? 5 : 4};--rows:${level === 0 ? 3 : 4}">
           ${deck.map((_, i) => `<button type="button" class="dive-card" data-action="dive-flip" data-index="${i}">
             <span class="dive-cover">${diveBack}</span><span class="dive-face" aria-hidden="true"></span>
           </button>`).join('')}
@@ -1144,7 +1194,7 @@
       <div class="event-daily">
         <div><span class="casino-kicker">${s.day}</span>
           <h4>每日挑战 · ${name}</h4>
-          <p>用 10,000 练习筹码净赢一局。免费重试，只记成绩和徽章。</p>
+          <p>用 10,000 练习筹码净赢一局。每天首胜奖励 500 筹码。</p>
         </div>
         <button class="primary-button" type="button" data-action="event-daily">${s.completed ? '已完成 · 再练一次' : '免费挑战'}</button>
       </div>
@@ -1159,7 +1209,7 @@
         <ol>${stages}</ol>
         <p>每关净赢一局晋级。带 10,000 独立筹码入场，低于 50 淘汰。可随时续玩，不能借款、领补给或转出筹码。</p>
         <div class="event-cup-entry">
-          <span>${cup ? `剩余 ${money(cup.balance)} 杯赛筹码` : s.cupWins ? '首通奖已领取，重玩只记成绩' : '首次通关奖励 2,000 筹码和冠军徽章'}</span>
+          <span>${cup ? `剩余 ${money(cup.balance)} 杯赛筹码` : '每次夺冠奖励 2,000 筹码，首冠获得徽章'}</span>
           <button class="primary-button" type="button" data-action="event-cup" ${!cup && !wallet.canBet(1000) ? 'disabled' : ''}>
             ${cup ? `继续第 ${cup.stage + 1} 关` : wallet.canBet(1000) ? '报名 · 1,000 筹码' : '报名需要 1,000 筹码'}
           </button>
@@ -1968,6 +2018,7 @@
         renderLobby();
         return;
       }
+      if (action === 'bank') return openChipModal('bank');
       if (action === 'loan') {
         sound('click');
         return openChipModal('loan');
@@ -2228,6 +2279,11 @@
 
   global.LeisureCasino = {
     init,
+    bank() { openChipModal('bank'); },
+    awardWin(game, level) { return wallet.awardWin(game, level); },
+    ruleKey() {
+      return treasureOpen ? 'treasure' : activeGame || (eventMenu ? 'events' : 'casino');
+    },
     pending() {
       if (!wallet?.table) return null;
       const g = wallet.round;
@@ -2240,7 +2296,7 @@
       return {
         blocked: !!wallet.readOnly || !!wallet.storageError,
         inEvent: !!events.session,
-        balance: wallet.balance, debt: wallet.debt, raw: wallet.lastRaw
+        balance: wallet.balance, savings: wallet.savings, debt: wallet.debt, raw: wallet.lastRaw
       };
     },
     eventStatus() {

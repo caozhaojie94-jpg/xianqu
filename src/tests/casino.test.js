@@ -13,6 +13,59 @@ function walletWith(data) {
   return new C.ChipWallet();
 }
 
+test('旧钱包零存款升级，存取只转账不改变资产、借款、还本与救济资格', () => {
+  const w = walletWith({ balance: 17000, debt: 1300, creditModelVersion: 2, repaidPrincipalTotal: 5000 });
+  assert.equal(w.savings, 0);
+  const net = w.netWorth();
+  const lots = JSON.stringify(w.loanLots);
+  assert.ok(w.transfer('deposit', 17000).ok);
+  assert.equal(w.balance, 0);
+  assert.ok(!w.canBet(50) && !w.rescueAvailable());
+  assert.equal(w.ledger[0].net, net);
+  const next = new C.ChipWallet();
+  assert.equal(next.savings, 17000);
+  for (const amount of [0, -1, 0.01, NaN, '5', 17001, Infinity]) assert.ok(!next.transfer('withdraw', amount).ok);
+  assert.ok(next.transfer('withdraw', 5000).ok);
+  assert.equal(next.balance, 5000);
+  assert.equal(next.savings, 12000);
+  assert.equal(next.netWorth(), net);
+  assert.equal(next.creditLevel(), '良好');
+  assert.equal(JSON.stringify(next.loanLots), lots);
+  assert.equal(next.ledger[0].savings, 12000);
+  next.round = {};
+  assert.ok(!next.transfer('deposit', 500).ok);
+  next.round = null;
+  next.eventActive = true;
+  assert.ok(!next.transfer('withdraw', 500).ok);
+  assert.ok(!w.transfer('withdraw', 1).ok);
+  assert.equal(new C.ChipWallet().savings, 12000);
+});
+
+test('各档胜局进入同一钱包，失败回滚、借贷、存款和规则校验', () => {
+  const w = walletWith();
+  w.borrow(1000);
+  w.setAutoRepay(true);
+  w.transfer('deposit', 10900);
+  assert.ok(!w.awardWin('guess', -1).ok && !w.awardWin('fake', 1).ok);
+  let total = 0;
+  for (const [id, prizes] of Object.entries(C.WIN_PRIZES)) {
+    for (const [i, amount] of prizes.slice(1).entries()) {
+      assert.equal(w.awardWin(id, i).amount, amount);
+      total += amount;
+      assert.equal(w.balance, total);
+      assert.equal(w.ledger[0].type, 'win');
+    }
+  }
+  assert.equal(new C.ChipWallet().balance, total);
+  assert.equal(w.debt, 1300);
+  const before = JSON.stringify(w.moneyFields());
+  window.localStorage.setItem = () => { throw Error('quota'); };
+  assert.ok(!w.awardWin('junqi', 3).ok);
+  assert.ok(!w.transfer('withdraw', 100).ok);
+  assert.ok(!w.transfer('deposit', 100).ok);
+  assert.equal(JSON.stringify(w.moneyFields()), before);
+});
+
 // 让 Fisher–Yates 依序发出指定点数，生产代码依旧使用同一副 52 张牌。
 function deal(values) {
   const deck = C.makeDeck();
@@ -291,7 +344,7 @@ function wonEventGame(events) {
   return game;
 }
 
-test('免费每日挑战按日去重，月度徽章跨月保留，现金、称号和负债不变', () => {
+test('免费每日挑战按日去重，月度徽章跨月保留，首胜奖励保留称号和负债', () => {
   const w = walletWith();
   w.borrow(1000);
   w.setAutoRepay(true);
@@ -306,7 +359,8 @@ test('免费每日挑战按日去重，月度徽章跨月保留，现金、称�
     events.checkpoint(game);
     events.checkpoint(game);
     assert.equal(events.status().monthCount, n);
-    assert.equal(w.balance, 0);
+    assert.equal(w.balance, n * 500);
+    assert.equal(w.ledger.filter(e => e.type === 'prize').length, n);
     assert.equal(w.debt, 1300);
     events.close();
   }
@@ -316,10 +370,12 @@ test('免费每日挑战按日去重，月度徽章跨月保留，现金、称�
   assert.equal(next.status().totalDays, 5);
   assert.equal(next.status().badges['2026-12'], '2026-12-05');
   assert.equal(window.localStorage.getItem('xianqu.progress.v1'), 'old-rank');
+  assert.equal(next.wallet.balance, 2500);
+  next.wallet.bet(2000);
   assert.equal(next.open('cup').ok, false);
 });
 
-test('闲趣杯三关独立筹码、连续两次通关只给一次奖励，报名费和奖励都有流水', () => {
+test('闲趣杯三关独立筹码、每次夺冠各发一次奖励，报名费和奖励都有流水', () => {
   let w = walletWith();
   w.borrow(1000);
   w.setAutoRepay(true);
@@ -341,8 +397,8 @@ test('闲趣杯三关独立筹码、连续两次通关只给一次奖励，报�
     }
     assert.equal(w.events.cup, null);
     assert.equal(w.events.cupWins, attempt + 1);
-    assert.equal(w.balance, attempt ? 10900 : 11900);
-    assert.equal(w.ledger.filter(e => e.type === 'prize').length, 1);
+    assert.equal(w.balance, attempt ? 12900 : 11900);
+    assert.equal(w.ledger.filter(e => e.type === 'prize').length, attempt + 1);
     assert.equal(w.ledger.filter(e => e.type === 'entry').length, attempt + 1);
   }
 });
@@ -510,18 +566,18 @@ function treasurePairs(game) {
   return [...new Set(deck)].map(id => [deck.indexOf(id), deck.lastIndexOf(id)]);
 }
 
-test('深海寻宝零余额也能玩，三档反复通关立即入账，重载不重发', () => {
+test('深海寻宝零余额也能玩，四档反复通关立即入账，重载不重发', () => {
   const w = walletWith({ balance: 0, debt: 1300, creditModelVersion: 2, autoRepay: true,
     lastRescue: '2026-12-17', lastDaily: '2026-12-17', repaidPrincipalTotal: 5000 });
   const before = JSON.stringify(w.loanLots);
   const g = new C.TreasureGame(w);
   let sum = 0;
-  for (const level of [0, 1, 2, 0]) {
+  for (const level of [0, 1, 2, 3, 0]) {
     assert.ok(g.start(level).ok);
     const pairs = treasurePairs(g);
-    assert.equal(pairs.length, [6, 8, 10][level]);
+    assert.equal(pairs.length, [6, 8, 10, 10][level]);
     assert.equal(g.state.deck.length, 2 * pairs.length);
-    const prize = [1000, 2000, 4000][level];
+    const prize = [1000, 2000, 4000, 6000][level];
     for (const [i, j] of pairs) {
       assert.equal(g.flip(i).amount, 0);
       assert.equal(w.balance, sum);
@@ -538,7 +594,7 @@ test('深海寻宝零余额也能玩，三档反复通关立即入账，重载�
     assert.equal(reloaded.flip(0).ok, false);
     assert.equal(reloaded.wallet.balance, sum);
   }
-  assert.equal(w.ledger.length, 4);
+  assert.equal(w.ledger.length, 5);
   assert.equal(w.debt, 1300);
   assert.equal(w.repaidPrincipalTotal, 5000);
   assert.equal(JSON.stringify(w.loanLots), before);
@@ -550,7 +606,7 @@ test('深海寻宝零余额也能玩，三档反复通关立即入账，重载�
 test('寻宝不能重复翻同一张或已配对的牌，用尽次数与重开不扣不奖', () => {
   const w = walletWith();
   const g = new C.TreasureGame(w);
-  for (const x of [-1, 3, '1', 0.4]) assert.equal(g.start(x).ok, false);
+  for (const x of [-1, 4, '1', 0.4]) assert.equal(g.start(x).ok, false);
   assert.equal(g.flip(0).ok, false);
   assert.ok(g.start().ok);
   const [[a,b], [c], [d]] = treasurePairs(g);

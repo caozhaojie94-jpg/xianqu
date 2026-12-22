@@ -127,11 +127,25 @@
     return game;
   }
 
+  // 表中各档由轻松到大师。每局只在实际胜出时调用一次，不把固定奖品计作牌桌净赢。
+  const WIN_PRIZES = {
+    guess: ['猜数字', 150, 300, 500],
+    gomoku: ['五子棋', 500, 1200, 2600, 5000],
+    xiangqi: ['中国象棋', 800, 1800, 3500, 6000],
+    junqi: ['军棋', 800, 1800, 3500, 6000],
+    tiles2048: ['2048', 3000],
+    mines: ['扫雷', 500, 1200, 2500, 4000],
+    puzzle: ['数字华容道', 500, 1200, 2500, 4000],
+    pool: ['台球', 800, 1800, 3500, 6000],
+    practice: ['台球单杆练习', 100, 200, 300]
+  };
+
   class ChipWallet {
     constructor(options) {
       const opts = options || {};
       this.key = opts.key || STORAGE_KEY;
       this.balance = START_BALANCE;
+      this.savings = 0;
       this.debt = 0;
       this.initialCapital = START_BALANCE;
       this.repaidPrincipalTotal = 0;
@@ -178,6 +192,14 @@
           if (Array.isArray(events.days)) this.events.days = [...new Set(events.days.filter(d => typeof d === 'string'))];
           if (events.badges && typeof events.badges === 'object') this.events.badges = events.badges;
           if (validTreasure(events.treasure)) this.events.treasure = events.treasure;
+        }
+        if (Object.hasOwn(saved, 'savings')) {
+          if (!Number.isSafeInteger(saved.savings) || saved.savings < 0) {
+            this.readOnly = true;
+            this.storageError = '存款记录异常，已保护原始存档。请检查本机备份。';
+            return;
+          }
+          this.savings = saved.savings;
         }
         const balance = Number(saved.balance);
         const debt = Number(saved.debt);
@@ -321,6 +343,7 @@
     moneyFields() {
       return {
         balance: this.balance,
+        savings: this.savings,
         debt: this.debt,
         initialCapital: this.initialCapital,
         repaidPrincipalTotal: this.repaidPrincipalTotal,
@@ -340,6 +363,10 @@
       try {
         if (window.localStorage.getItem(this.key) !== this.lastRaw) {
           this.storageError = '另一个窗口已更新存档，请重开闲趣后再操作';
+          return false;
+        }
+        if (!Number.isSafeInteger(this.balance) || !Number.isSafeInteger(this.balance + this.savings)) {
+          this.storageError = '筹码总额超出可保存范围，本次操作未写入';
           return false;
         }
         const money = this.moneyFields();
@@ -425,7 +452,8 @@
         debtDelta: Math.floor(Number(debtDelta) || 0),
         balance: this.balance,
         debt: this.debt,
-        net: this.balance - this.debt,
+        savings: this.savings,
+        net: this.netWorth(),
         time: new Date().toISOString()
       });
       if (this.ledger.length > 300) this.ledger.length = 300;
@@ -624,8 +652,42 @@
       return this.repay(this.debt);
     }
 
+    transfer(direction, amount) {
+      if (this.round || this.table || this.eventActive || this.writingTurn) {
+        return { ok: false, message: '请先结算牌局或退出赛事' };
+      }
+      const deposit = direction === 'deposit';
+      if ((!deposit && direction !== 'withdraw') || !Number.isSafeInteger(amount) || amount <= 0) {
+        return { ok: false, message: '请输入正整数筹码' };
+      }
+      if (amount > (deposit ? this.balance : this.savings)) {
+        return { ok: false, message: deposit ? '可用筹码不足' : '银行存款不足' };
+      }
+      const change = deposit ? -amount : amount;
+      if (!Number.isSafeInteger(this.balance + change) || !Number.isSafeInteger(this.savings - change)) {
+        return { ok: false, message: '转入账户已达上限' };
+      }
+      this.balance += change;
+      this.savings -= change;
+      this.record(direction, deposit ? '存入银行' : '从银行取出', change, 0);
+      if (!this.commitMoney()) return this.failedWrite();
+      return { ok: true, amount };
+    }
+
+    awardWin(game, level) {
+      const entry = Object.hasOwn(WIN_PRIZES, game) && WIN_PRIZES[game];
+      const amount = entry && Number.isInteger(level) && entry[level + 1];
+      if (!Number.isSafeInteger(amount) || !Number.isSafeInteger(this.balance + amount) || this.writingTurn) {
+        return { ok: false, message: '暂时无法发放奖励，请检查钱包' };
+      }
+      this.balance += amount;
+      this.record('win', entry[0] + ' · 获胜奖励', amount, 0);
+      if (!this.commitMoney()) return this.failedWrite();
+      return { ok: true, amount };
+    }
+
     netWorth() {
-      return this.balance - this.debt;
+      return this.balance + this.savings - this.debt;
     }
 
     profit() {
@@ -648,7 +710,7 @@
     }
 
     rescueAvailable() {
-      return !this.eventActive && this.balance < 500 && this.lastRescue !== todayKey();
+      return !this.eventActive && this.balance + this.savings < 500 && this.lastRescue !== todayKey();
     }
 
     claimRescue() {
@@ -1282,6 +1344,12 @@
       const high = hand.values[0];
       const pressure = Math.log2(this.currentStake / this.bet);
       const strong = hand.category >= 2 || (hand.category === 1 && hand.kickers[0] >= 10);
+      // 多家加注时尽早放弃边缘牌，单挑时按公开赔率保留大单张。
+      const raises = opponents.reduce((sum, item) => sum + item.player.raises, 0);
+      if (!strong && (raises >= 2 || pressure >= 2) && hand.category === 0 &&
+          (opponents.length > 1 || high < 13 || this.callCost(index) * 5 > this.pot)) return this.fold(index);
+      if (hand.category >= 3 && pressure < 2 && this.currentStake * 2 <= this.maxStake &&
+          opponents.length > 1 && this.random() < 0.5 + this.strength * 0.16) return this.raise(index);
       if (this.canCompare()) {
         const chance = hand.category >= 4 ? 0.72 : hand.category >= 2 ? 0.55 : hand.category >= 1 ? 0.4 : 0.18;
         if (this.random() < chance + this.strength * (strong ? 0.1 : -0.06)) {
@@ -1649,7 +1717,7 @@
     const allIn = moves.filter((move) => move.cards.length === hand.length);
     if (allIn.length) return allIn[0];
 
-    if (strategy?.strength) {
+    if (strategy) {
       const counts = ddzCounts(hand);
       const score = (move) => {
         const spent = ddzCounts(move.cards);
@@ -1657,15 +1725,27 @@
         const bomb = type === 'bomb' || type === 'rocket';
         let cost = rank - move.cards.length * 3;
         for (const value of Object.keys(spent)) {
-          if (spent[value] < counts[value]) cost += counts[value] === 4 ? 42 : 5 * strategy.strength;
+          if (spent[value] < counts[value]) cost += counts[value] === 4 ? 42 : 6 + 4 * strategy.strength;
         }
         if (bomb) cost += strategy.danger ? 8 : 42;
         // 对手只剩一张时，尽量不领单。必须接单时用大牌拦截。
         if (strategy.danger && type === 'single') cost += (lastPattern ? 0 : 55) - rank * 2;
-        if (strategy.strength === 2) {
-          const left = hand.filter(card => !move.cards.includes(card));
-          if (classifyDdz(left)) cost -= 50;
+        const left = hand.filter(card => !move.cards.includes(card));
+        if (classifyDdz(left)) cost -= 60;
+        // 统计余牌中能一起走的牌数。残局再检查能否拆成两手出完。
+        else if (strategy.strength && left.length <= 9) {
+          const options = generateDdzMoves(left);
+          let longest = 0;
+          for (const option of options) {
+            longest = Math.max(longest, option.cards.length);
+            if (strategy.strength === 2 && classifyDdz(left.filter(c => !option.cards.includes(c)))) {
+              cost -= 18;
+              break;
+            }
+          }
+          cost -= 1.5 * longest;
         }
+        if (strategy.pairDanger && type === 'pair') cost += lastPattern ? -2 * rank : 35;
         return cost;
       };
       return moves.map(move => ({ move, cost: score(move) })).sort((a, b) => a.cost - b.cost)[0].move;
@@ -1899,7 +1979,9 @@
       const danger = this.hands.some((hand, seat) =>
         (seat === this.landlord) !== (index === this.landlord) && hand.length === 1);
       const move = chooseDdzMove(this.hands[index], this.lastPlay?.pattern, this.random, {
-        strength: this.strength, danger
+        strength: this.strength, danger,
+        pairDanger: this.hands.some((hand, seat) =>
+          (seat === this.landlord) !== (index === this.landlord) && hand.length === 2)
       });
       if (move) return this.play(index, move.cards);
       return this.pass(index);
@@ -2193,7 +2275,7 @@
     return best;
   }
 
-  function chooseMjDiscard(hand, meldCount, visible) {
+  function chooseMjDiscard(hand, meldCount, visible, defense) {
     if (!hand.length) return null;
     const counts = new Array(34).fill(0);
     hand.forEach((tile) => {
@@ -2244,6 +2326,8 @@
             if (mjShanten(counts, meldCount) < bestShanten) outs += remaining[draw];
             counts[draw] -= 1;
           }
+          // 只参考公开牌河。后盘同向听优先打出对手近期舍过的安全张。
+          if (defense && bestShanten > 0) outs += defense[kind];
           if (outs > bestOuts || (outs === bestOuts && keepValue[kind] < keepValue[bestKind])) {
             bestOuts = outs;
             bestKind = kind;
@@ -2394,6 +2478,10 @@
           this.finishWin(index, '点炮', false, false);
           return true;
         }
+      }
+      // 先检查所有人的胡牌，避免前一家碰牌抢走后家的胡牌。
+      for (let index = 1; index < 4; index += 1) {
+        if (index === from) continue;
         if (this.canKong(index, tile)) {
           let removed = 0;
           this.hands[index] = this.hands[index].filter((item) => {
@@ -2413,6 +2501,10 @@
           return true;
         }
         if (this.canPong(index, tile)) {
+          const counts = mjCounts(this.hands[index]);
+          const before = mjShanten(counts, this.melds[index].length);
+          counts[tile.kind] -= 2;
+          if (mjShanten(counts, this.melds[index].length + 1) > before) continue;
           let removed = 0;
           this.hands[index] = this.hands[index].filter((item) => {
             if (removed < 2 && item.kind === tile.kind) {
@@ -2574,8 +2666,14 @@
     aiDiscard() {
       if (this.phase !== 'discard' || this.current === 0) return null;
       const index = this.current;
-      const visible = this.strength ? this.discards.map(d => d.tile).concat(this.melds.flat(2)) : null;
-      const tile = chooseMjDiscard(this.hands[index], this.melds[index].length, visible);
+      const visible = this.discards.map(d => d.tile).concat(this.melds.flat(2));
+      const defense = new Array(34).fill(0);
+      if (this.discards.length >= 24 && this.strength) {
+        for (const discard of this.discards.slice(-16)) {
+          if (discard.player !== index) defense[discard.tile.kind] += this.strength;
+        }
+      }
+      const tile = chooseMjDiscard(this.hands[index], this.melds[index].length, visible, defense);
       if (!tile) return null;
       return this.discard(index, tile.id);
     }
@@ -2812,7 +2910,8 @@
   const TREASURE_LEVELS = Object.freeze([
     { name: '浅湾', pairs: 6, turns: 12, prize: 1000 },
     { name: '珊瑚礁', pairs: 8, turns: 14, prize: 2000 },
-    { name: '深海', pairs: 10, turns: 16, prize: 4000 }
+    { name: '深海', pairs: 10, turns: 16, prize: 4000 },
+    { name: '海沟', pairs: 10, turns: 13, prize: 6000 }
   ].map(Object.freeze));
 
   function validTreasure(state) {
@@ -2959,7 +3058,7 @@
       this.wallet.eventActive = false;
     }
 
-    // 比赛进度、门票和首通奖共用钱包存档。失败时恢复比赛筹码、原牌序和奖励资格。
+    // 比赛进度、门票和通关奖共用钱包存档。失败时恢复比赛筹码、原牌序和奖励资格。
     play(game, action, ...args) {
       const session = this.session;
       if (!session || session.result || game.wallet !== session.bank ||
@@ -3004,11 +3103,16 @@
         if (session.day !== day) {
           message = '日期已更新，请参加今天的挑战';
         } else if (won) {
-          if (!this.data.days.includes(day)) this.data.days.push(day);
+          const first = !this.data.days.includes(day);
+          if (first) {
+            this.data.days.push(day);
+            this.wallet.balance += 500;
+            this.wallet.record('prize', '每日挑战 · 首胜', 500, 0);
+          }
           badges.daily ||= day;
           const { month, monthCount } = this.status();
           if (monthCount >= MONTHLY_GOAL) badges[month] ||= day;
-          message = '今日挑战已完成 · 仅记录成绩与徽章';
+          message = first ? '今日首胜 · 获得 500 筹码' : '今天已领取首胜奖励';
           next = false;
         } else message = '本局未净胜，可免费再试';
       } else {
@@ -3018,11 +3122,9 @@
           this.data.cupWins += 1;
           badges.cup ||= day;
           next = false;
-          if (this.data.cupWins === 1) {
-            this.wallet.balance += CUP_PRIZE;
-            this.wallet.record('prize', '闲趣杯首次通关', CUP_PRIZE, 0);
-            message = '首次通关 · 获得冠军徽章和 2,000 筹码';
-          } else message = '再次通关 · 已更新夺冠记录';
+          this.wallet.balance += CUP_PRIZE;
+          this.wallet.record('prize', '闲趣杯通关', CUP_PRIZE, 0);
+          message = (this.data.cupWins === 1 ? '首次夺冠 · 获得冠军徽章和 ' : '再次夺冠 · 获得 ') + '2,000 筹码';
         } else if (cup.balance < TABLE_TIERS.normal.minBet) {
           this.data.cup = null;
           next = false;
@@ -3037,6 +3139,7 @@
 
   return {
     ChipWallet,
+    WIN_PRIZES,
     TableEvents,
     TreasureGame,
     TREASURE_LEVELS,

@@ -413,16 +413,171 @@ async function sports(p) {
   await retry.waitFor();
   const result = await p.textContent('#practiceStats');
   assert.match(result, /1 \/ 1/);
+  const credited = await account(p);
+  assert.equal(JSON.parse(credited).balance, (JSON.parse(previous)?.balance ?? 10000) + 100);
+  assert.equal(JSON.parse(credited).ledger[0].type, 'win');
   await p.click('#poolReplay');
   await retry.waitFor();
   assert.equal(await p.textContent('#practiceStats'), result);
-  assert.equal(await account(p), previous);
+  assert.equal(await account(p), credited);
+}
+
+async function bank(p) {
+  await p.goto(url+'#casino');
+  await action(p,'loan');
+  await p.click('[data-loan-preset="5000"]');
+  await p.click('[data-chip-action="borrow"]');
+  await p.click('[data-chip-close]');
+  await action(p,'bank');
+  const balance = async () => JSON.parse(await account(p));
+  await p.fill('#bankAmount', '1.5');
+  await p.click('[data-chip-action="deposit"]');
+  assert.match(await p.innerText('#bankFeedback'), /正整数/);
+  await p.click('[data-bank-amount="14500"]');
+  await p.click('[data-chip-action="deposit"]');
+  let w = await balance();
+  assert.deepEqual([w.balance, w.savings, w.debt, w.ledger[0].net],[0,14500,6500,8000]);
+  await p.click('[data-chip-close]');
+  assert.ok(!await p.isVisible('[data-action="rescue"]'));
+  await dashboard(p);
+  await save(p);
+  assert.match(await p.textContent('#backupSaved'),/存款 14,500/);
+  await p.click('#backupClose');
+  await p.reload();
+  await p.click('#chipPill');
+  await p.fill('#bankAmount','4000');
+  await p.click('[data-chip-action="withdraw"]');
+  w = await balance();
+  assert.deepEqual([w.balance,w.savings,w.debt,w.ledger[0].net],[4000,10500,6500,8000]);
+  await p.click('[data-chip-close]');
+  await p.click('[data-casino="sicbo"]');
+  await action(p,'sicbo-start');
+  await p.click('#chipPill');
+  assert.equal(await p.locator('#bankAmount').count(),0);
+  await p.click('[data-chip-close]');
+  await p.click('[data-bet="odd"]');
+  const pending = await balance();
+  await p.reload();
+  await p.waitForSelector('[data-action="sicbo-roll"]');
+  assert.deepEqual(await balance(),pending);
+}
+
+async function ruleSheets(p) {
+  await p.goto(url);
+  await p.setViewportSize({width:760,height:540});
+  async function check(title,detail) {
+    await p.click('#helpButton');
+    assert.equal(await p.textContent('#helpTitle'),title+' · 游戏规则');
+    assert.ok((await p.innerText('#helpBody')).includes(detail),title);
+    assert.ok(await p.locator('.help-modal').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+    await p.keyboard.press('Escape');
+  }
+  for (const [key,title] of Object.entries({guess:'猜数字',gomoku:'五子棋',tiles:'2048',puzzle:'数字华容道',
+      mines:'扫雷',pool:'台球',xiangqi:'中国象棋',junqi:'军棋'})) {
+    await nav(p,key);
+    await check(title,key === 'junqi' ? '工兵' : '胜局奖励');
+  }
+  await nav(p,'casino');
+  for (const [game,title] of Object.entries({blackjack:'21 点',threecard:'炸金花',sicbo:'骰宝',mahjong:'麻将',doudizhu:'斗地主'})) {
+    await p.click('[data-casino="'+game+'"]');
+    await check(title,title);
+    await action(p,'back');
+  }
+  await action(p,'treasure');
+  await check('深海寻宝','海沟');
+  await p.click('[data-action="dive-level"][data-index="3"]');
+  assert.equal(await p.textContent('#diveTurns'),'13');
+  await action(p,'back');
+  await action(p,'events');
+  await check('挑战与闲趣杯','首胜');
+}
+
+async function strategy(p) {
+  await p.goto(url);
+  for (const game of ['xiangqi','junqi']) {
+    await nav(p,game);
+    const view = p.locator('#'+game+'View');
+    assert.deepEqual(await view.locator('[data-level]').allTextContents(),['轻松','标准','挑战','大师']);
+    await view.locator('[data-level="master"]').click();
+    const pieces = () => view.locator('[data-cell]').evaluateAll(els => els.map(b => Number(b.dataset.piece)));
+    const initial = await pieces();
+    const from = game === 'xiangqi' ? 64 : 30;
+    const cell = i => view.locator('[data-cell="'+i+'"]');
+    const dest = game === 'xiangqi' ? 67 : 25;
+    await cell(from).click();
+    assert.ok(await cell(dest).isEnabled());
+    await cell(dest).evaluate(b => { b.click(); document.querySelector('[data-game=home]').click(); });
+    await p.waitForTimeout(400);
+    const paused = await pieces();
+    assert.equal(paused[from],0);
+    assert.equal(await view.locator('[data-undo]').isEnabled(),false);
+    await nav(p,game);
+    await view.locator('[data-undo]:enabled').waitFor();
+    assert.notDeepEqual(await pieces(),paused);
+    await view.locator('[data-undo]').click();
+    assert.deepEqual(await pieces(),initial);
+    await cell(from).click();
+    await cell(dest).evaluate(el => el.click());
+    await view.locator('[data-level="easy"]').click();
+    const fresh = await pieces();
+    await p.waitForTimeout(400);
+    assert.deepEqual(await pieces(),fresh);
+    assert.equal(fresh.filter(v=>v>0).length, game === 'xiangqi' ? 16 : 25);
+  }
+}
+
+async function prizes(p) {
+  await p.goto(url);
+  await p.waitForSelector('.library-item');
+  // 只替换测试域的开局，用真实落子、判胜、结算和存档路径。
+  await p.evaluate(k => {
+    const put = Storage.prototype.setItem;
+    window.noSpace = true;
+    Storage.prototype.setItem = function(name, value) {
+      if (window.noSpace && name === k) throw new DOMException('quota','QuotaExceededError');
+      put.call(this,name,value);
+    };
+    LeisureCore.strategy.initial = kind => kind === 'junqi' ?
+      Object.assign(Array(60).fill(0),{1:-1,58:1,6:6,38:-8}) :
+      Object.assign(Array(90).fill(0),{4:-1,85:1,12:5,14:5,49:7,18:5,22:-6});
+  },key);
+  for (const [game,a,b] of [['junqi',6,1],['xiangqi',18,22]]) {
+    await nav(p,game);
+    const view = p.locator('#'+game+'View');
+    await view.locator('[data-level="master"]').click();
+    for (const i of [a,b]) await view.locator('[data-cell="'+i+'"]').click();
+    assert.match(await view.innerText('.match-state'),/获胜/);
+    assert.ok(await view.locator('[data-undo]').isDisabled());
+    if (game === 'junqi') {
+      assert.equal(await account(p),null);
+      await p.evaluate(() => { window.noSpace = false; });
+      await p.click('#retryPrize');
+    }
+    await nav(p,'home');
+    await nav(p,game);
+    assert.equal(JSON.parse(await account(p)).balance, game === 'junqi' ? 16000 : 22000);
+  }
+  await nav(p,'guess');
+  let lo = 1, hi = 1000;
+  for (let step=0; step<10; step++) {
+    await p.fill('#guessInput',String(Math.floor((lo+hi)/2)));
+    await p.press('#guessInput','Enter');
+    if (await p.isDisabled('#guessInput')) break;
+    [lo,hi] = (await p.innerText('#rangeLabel')).match(/\d+/g).map(Number);
+  }
+  await p.waitForSelector('#winOverlay');
+  const saved = JSON.parse(await account(p));
+  assert.equal(saved.ledger.filter(e => e.type === 'win').length,3);
+  assert.ok(saved.balance > 22000);
+  await p.reload();
+  await p.waitForSelector('#guessInput');
+  assert.deepEqual(JSON.parse(await account(p)),saved);
 }
 
 async function run() {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   try {
-    for (const scenario of [resetOnce, resetRetry, wallet, tables, shelf, treasure, pause, sports]) {
+    for (const scenario of [resetOnce, resetRetry, wallet, tables, shelf, treasure, pause, sports, bank, ruleSheets, strategy, prizes]) {
       const context = await browser.newContext({ viewport: { width: 900, height: 600 }, reducedMotion: 'reduce' });
       await context.route('**/*', route => route.request().url().startsWith(url)
         ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }) : route.abort());

@@ -4921,44 +4921,46 @@ html.desktop-app .app-shell {
 
 /* v1.24 · 共用外观。背景、导航和浮层使用同一套明暗色。 */
 :root {
-  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
-  --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
-  --canvas: #f2f3f7;
-  --text: #191b21;
-  --text-2: #555b68;
-  --text-3: #6c7280;
-  --blue: #0769d7;
-  --blue-soft: #0877ef15;
-  --card-bg: rgba(255,255,255,.9);
-  --card-border: #ffffffda;
-  --glass: rgba(255,255,255,.59);
-  --edge: rgba(255,255,255,.95);
-  --separator: rgba(53,65,86,.115);
-  --card-shadow: inset 0 1px 0 var(--edge), 0 1px 2px #203e6810, 0 8px 25px -18px #13345930;
-  --wallpaper: radial-gradient(ellipse at -8% -5%, #c8e2fc, transparent 50%),
-    radial-gradient(ellipse at 5% 108%, #c7ede6, transparent 42%),
-    radial-gradient(ellipse at 102% 10%, #f8e7d8, transparent 39%), var(--canvas);
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", "PingFang SC", "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
+  --font-piece: "Noto Serif SC", "Songti SC", "STKaiti", "KaiTi", serif;
+  --canvas: #eef3f5;
+  --text: #192b37;
+  --text-2: #506170;
+  --text-3: #607282;
+  --blue: #056aa9;
+  --blue-bright: #0d79b8;
+  --blue-soft: #097aaf16;
+  --card-bg: #ffffffea;
+  --card-border: #ffffffd9;
+  --glass: #ffffff9c;
+  --edge: #ffffffeb;
+  --separator: #1b43581a;
+  --card-shadow: inset 0 1px var(--edge), 0 1px 2px #203e680b, 0 9px 30px -19px #1b405b42;
+  --wallpaper: radial-gradient(ellipse at 0% 0%, #cce5f5, transparent 57%),
+    radial-gradient(ellipse at 1% 100%, #cbe9df, transparent 41%),
+    radial-gradient(ellipse at 100% 0%, #f7ecdc, transparent 40%), var(--canvas);
   --pane: clamp(182px, 18vw, 230px);
   --pad: clamp(16px, 2.5vw, 40px);
   --rail: clamp(232px, 23vw, 308px);
   --press: cubic-bezier(.2,.8,.2,1);
 }
 :root[data-scheme=dark] {
-  --canvas: #101115;
-  --text: #f4f5f7;
-  --text-2: #c4cad2;
-  --text-3: #a5acb9;
-  --blue: #69b6ff;
-  --blue-soft: #459fff24;
-  --glass: rgba(45,50,62,.62);
-  --edge: #ffffff16;
-  --card-bg: rgba(35,38,46,.9);
-  --card-border: #ffffff0d;
-  --nav-active: #ffffff21;
-  --card-shadow: inset 0 1px 0 var(--edge), 0 5px 14px -9px #02081477;
-  --wallpaper: radial-gradient(ellipse at 0% -5%, #163551, transparent 50%),
-    radial-gradient(ellipse at 0% 110%, #113530, transparent 40%),
-    radial-gradient(ellipse at 100% 0, #33292a, transparent 40%), var(--canvas);
+  --canvas: #101720;
+  --text: #f1f6fb;
+  --text-2: #c2d1df;
+  --text-3: #a2b5c6;
+  --blue: #78ccff;
+  --blue-soft: #59b4fc26;
+  --glass: #1b2b3ab0;
+  --edge: #e8f6ff20;
+  --card-bg: #1c2836f5;
+  --card-border: #d7edff0e;
+  --nav-active: #d9ecff24;
+  --card-shadow: inset 0 1px 0 var(--edge), 0 8px 17px -12px #020914aa;
+  --wallpaper: radial-gradient(ellipse at 5% 0%, #153552, transparent 47%),
+    radial-gradient(ellipse at 6% 110%, #133734, transparent 44%),
+    radial-gradient(ellipse at 100% 0%, #29293a, transparent 45%), var(--canvas);
 }
 
 html body, html.desktop-app body {
@@ -5020,7 +5022,7 @@ html .app-shell, html.desktop-app .app-shell {
   border-radius: 15px;
   margin: 0;
 }
-.nav-copy strong { font-size: 14px; font-weight: 550; }
+.nav-copy strong { font-size: 14px; font-weight: 530; letter-spacing: .015em; }
 .nav-item.is-active {
   background: var(--nav-active);
   box-shadow: var(--card-shadow);
@@ -5068,9 +5070,9 @@ html .app-shell, html.desktop-app .app-shell {
 .stage { padding: clamp(16px, 3.6vh, 38px) var(--pad) 18px; }
 .stage-header { align-items: center; gap: 13px; margin-bottom: clamp(14px, 2.6vh, 28px); }
 .stage-title { flex: 1; }
-.stage-title h2 { font-size: clamp(27px, 2.6vw, 36px); font-weight: 750; margin: 0; letter-spacing: -.04em; line-height: 1.18; }
+.stage-title h2 { font-size: clamp(27px, 2.6vw, 36px); font-weight: 700; margin: 0; letter-spacing: -.016em; line-height: 1.18; }
 .stage-title p { display: block; font-size: 12px; margin-top: 5px; }
-.stage-title p:empty, [data-view=casino] #chipPill { display: none; }
+.stage-title p:empty { display: none; }
 .stage-header .rank-pill { padding-inline: 9px; }
 .feedback[hidden] { display: none; }
 .gomoku-view .board-frame {
@@ -5216,7 +5218,7 @@ button:not(:disabled):active { transform: scale(.975); }
 }
 .library-item .nav-icon svg { width: 96%; height: 96%; }
 .library-item .nav-icon-gomoku { background: linear-gradient(150deg,#f6cb8c,#b16a2c); }
-.library-item .nav-copy strong { font-size: clamp(14px,1.35vw,18px); font-weight: 640; }
+.library-item .nav-copy strong { font-size: clamp(14px,1.35vw,18px); font-weight: 600; }
 .library-item .nav-copy small { display: block; font-size: 11px; margin-top: 4px; color: var(--text-2); }
 .library-item .nav-copy small:empty { display: none; }
 .library-item:hover { transform: translateY(-3px); box-shadow: 0 14px 28px -13px #13244334; }
@@ -5526,7 +5528,7 @@ html.compact-nav { --pane: 83px; }
   .guess-main { gap: 12px; padding-block: 7px; }
   .guess-main .orb { width: 136px; margin-block: 20px; }
   .guess-main .feedback { min-height: 44px; padding: 7px 12px; }
-  .guess-card { padding: 13px 18px; }
+  .guess-card { min-height: 420px; padding: 13px 18px; }
   .board-card { width: min(100%, max(325px, calc(100dvh - 181px))); padding: 11px; }
   .board-tip, .tip-card p, .control-hint { font-size: 10.5px; }
   .players-card, .gomoku-side .control-card { padding: 10px 13px; }
@@ -5543,6 +5545,7 @@ html.compact-nav { --pane: 83px; }
   .segmented button { font-size: 11px; }
   .guess-submit { min-width: 96px; padding-inline: 12px; }
   .field-suffix { display: none; }
+  .guess-form .number-field input { padding-inline: 14px 8px; }
   .pool-controls { gap: 9px; }
   .reader-shelf-card { padding: 16px; }
   .reader-empty p { font-size: 11px; }
@@ -5617,6 +5620,186 @@ html.compact-nav { --pane: 83px; }
   .casino-game-view .sb-table .sb-area-title { font-size: 14px; }
   .casino-game-view .sb-table .sb-area { padding-inline: 4px; }
   .casino-game-view .sb-table .sb-tray { min-height: 0; }
+}
+
+/* 银行、规则和对弈 */
+.nav-icon-xiangqi { background: linear-gradient(150deg,#ed845e,#a02921); }
+.nav-icon-junqi { background: linear-gradient(150deg,#459785,#145447); }
+#helpButton { display: inline-flex; align-items: center; width: auto; border-radius: 20px; padding: 0 11px; gap: 5px; font-size: 13px; font-weight: 600; }
+#helpButton span { white-space: nowrap; }
+#chipPill .bank-link { color: var(--blue); font-weight: 610; border-left: 1px solid var(--separator); padding-left: 9px; margin-left: 2px; }
+#chipPill b { font-variant-numeric: tabular-nums; }
+@media (max-width: 820px) {
+  .header-actions .rank-pill-dot { display: none; }
+  .header-actions #chipPill { padding-inline: 6px; gap: 5px; }
+  .header-actions #chipPill .bank-link { padding-left: 6px; }
+}
+.help-modal { display: flex; flex-direction: column; max-height: min(82vh,710px); }
+.help-body { overflow-y: auto; padding-right: 8px; scrollbar-width: thin; overscroll-behavior: contain; }
+#retryPrize { position: fixed; bottom: 15px; right: 18px; padding: 10px 16px; background: #a7371a; color: white; border: none; border-radius: 20px; z-index: 12; }
+#minesDifficulty, #poolDifficulty, .match-side .segmented { grid-template-columns: repeat(4,minmax(0,1fr)); }
+#minesDifficulty button, #poolDifficulty button, .match-side .segmented button { min-width: 0; padding-inline: 2px; }
+@media (min-width: 961px) {
+  .library-list { grid-template-columns: repeat(5,minmax(0,1fr)); }
+}
+@media (min-width: 740px) and (max-width: 960px) {
+  .home-view .library-list { grid-template-columns: repeat(5,minmax(0,1fr)); }
+  .home-view .library-item { min-height: 108px; padding: 8px 2px; gap: 7px; }
+  .home-view .library-item .nav-icon { width: 52px; height: 52px; }
+}
+.sidebar .nav-item { height: clamp(33px,5.45vh,49px); flex-shrink: 0; }
+.sidebar { overflow-y: auto; scrollbar-width: thin; }
+@media (max-height: 670px) {
+  .sidebar .nav-item { height: 31px; }
+  .sidebar .nav-item .nav-icon { width: 24px; height: 24px; }
+  .sidebar .brand { margin-bottom: 3px; }
+}
+@media (max-width: 945px) {
+  #helpButton svg { display: none; }
+  #helpButton { font-size: 12px; padding-inline: 7px; }
+  .header-actions .rank-pill-copy small { display: none; }
+}
+.match-layout {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) clamp(214px,24vw,288px);
+  gap: clamp(12px,2vw,32px);
+  height: 100%;
+  min-height: 396px;
+  max-width: 1130px;
+  margin-inline: auto;
+  align-items: center;
+}
+.match-stage { height: 100%; width: 100%; display: grid; place-items: center; container-type: size; }
+.strategy-board {
+  position: relative;
+  isolation: isolate;
+  width: min(98cqw, 87cqh, 796px);
+  aspect-ratio: 9/10;
+  container-type: inline-size;
+  border-radius: 3%;
+  user-select: none;
+  background:
+    repeating-linear-gradient(4deg, #76320007 0 1px, transparent 1.5px 5px),
+    repeating-linear-gradient(177deg, #ffeed325 0 2px, transparent 3px 10px),
+    linear-gradient(128deg,#eeb575,#ffdda2 43%,#f5c886 70%,#e8ad6c);
+  box-shadow: inset 0 0 0 2px #95511a88,inset 0 0 0 4px #fff7c450,
+    inset 0 0 24px #994a136b,0 4px #8b481d,0 10px 24px -10px #5e340d69;
+}
+.board-junqi {
+  width: min(99cqw,72.7cqh,710px);
+  aspect-ratio: 1000/1340;
+  background: linear-gradient(135deg,#274740,#132d2d 61%,#345548);
+  box-shadow: inset 0 0 0 1px #927445, inset 0 2px 3px #ffe8b97a,
+    0 4px 0 #102b27, 0 13px 23px -8px #10291d4d;
+}
+.strategy-lines, .strategy-cells { position: absolute; inset: 0; width: 100%; height: 100%; }
+.strategy-cells { display: grid; grid-template: repeat(10,1fr) / repeat(9,1fr); }
+.board-junqi .strategy-cells {
+  inset: 1.71642% 1.5%; width: auto; height: auto;
+  grid-template: repeat(6,102fr) 70fr repeat(6,102fr) / repeat(5,1fr);
+}
+.board-junqi .strategy-cells::before { content: ''; grid-column: 1/-1; grid-row: 7; }
+.strategy-cells button {
+  position: relative; border: 0; display: grid; place-items: center;
+  min-height: 0; min-width: 0; background: transparent; padding: 0; touch-action: manipulation;
+}
+.strategy-cells button:disabled { opacity: 1; cursor: default; filter: none; }
+.strategy-cells button span {
+  display: grid; position: absolute; place-items: center; width: 85%; height: 85%;
+  font: 720 5.47cqw/1 var(--font-piece);
+  color: #232630;
+  border: .37cqw solid #9e5f26;
+  border-radius: 50%;
+  background: linear-gradient(140deg,#fff7da 3%,#ffe0a1 64%,#e7b265);
+  box-shadow: inset 0 0 0 .43cqw #ffeac0,inset 0 0 0 .72cqw currentColor,
+    0 .44cqw .08cqw #945620,0 .7cqw .7cqw #5d341569;
+  text-shadow: 0 1px #fff5d0;
+  transition: transform .16s var(--press);
+}
+.strategy-cells .red span { color: #b21d13; }
+.board-junqi .strategy-cells button span {
+  --enamel: #183f6b;
+  width: 75%; height: 74%;
+  border: .22cqw solid #9d8f72; border-radius: 1.4cqw;
+  background: linear-gradient(157deg,#fffef7 15%,#f4f5ed 64%,#d9e1da);
+  color: var(--enamel);
+  box-shadow: inset 0 .42cqw .18cqw #fff, inset 0 -.4cqw .25cqw #a47d4922,
+    0 .22cqw #c3af89,0 .6cqw .1cqw #937c55,0 .9cqw .94cqw #23312473;
+  font: 780 4.63cqw/1 var(--font-piece);
+  padding-bottom: .27cqw;
+  text-shadow: 0 .18cqw white;
+  letter-spacing: .045em; text-indent: .045em;
+}
+.board-junqi .strategy-cells button span::before {
+  content: ''; position: absolute; inset: .49cqw; border: max(.8px,.22cqw) solid var(--enamel);
+  opacity: .55; border-radius: .85cqw; pointer-events: none;
+}
+.board-junqi .strategy-cells .red span {
+  --enamel: #a72c1c;
+  background: linear-gradient(157deg,#fffdf4 12%,#fff2d6 65%,#f5dfad);
+}
+.board-junqi .strategy-cells :is([data-piece="1"],[data-piece="-1"]) span {
+  background: linear-gradient(155deg, #ffffff2e, #0002), var(--enamel);
+  color: #ffe9aa; text-shadow: 0 .2cqw #230c08;
+  border-color: #ffe3a0;
+  box-shadow: inset 0 .25cqw .26cqw #ffffff63,0 .54cqw #73572e,0 .8cqw 1cqw #32240e6e;
+}
+.board-junqi .strategy-cells :is([data-piece="1"],[data-piece="-1"]) span::before {
+  border-color: currentColor; opacity: 1;
+}
+.strategy-cells button:enabled:hover span { transform: translateY(-.35cqw); }
+.strategy-cells button:active span { transform: scale(.96); }
+.strategy-cells button.base::before { content: ''; position: absolute; inset: 3% 6%; background: #a78342; border: .36cqw solid #fff1bd; box-shadow: 0 0 0 .28cqw #96723a; border-radius: 2cqw; }
+.strategy-cells button.selected span { outline: .56cqw solid #0075ea; transform: translateY(-.4cqw); }
+.strategy-cells button.landed:not(.selected) span { outline: .42cqw solid #08897a; }
+.board-junqi .strategy-cells button.selected span { outline: .68cqw solid #0079be; transform: translateY(-.45cqw); }
+.board-junqi .strategy-cells button.landed:not(.selected) span { outline-color: #007065; }
+.strategy-cells :is(.origin,.landed:not([data-piece="0"]) span)::after {
+  content: ''; position: absolute; width: 1.6cqw; height: 1.6cqw;
+  background: #04786a; border-radius: 50%; box-shadow: 0 0 0 .25cqw #ffe5aa;
+}
+.strategy-cells button.landed span::after { top: 0; right: 4%; }
+.strategy-cells button.possible::after {
+  content: ''; position: absolute; width: 3.4cqw; height: 3.4cqw;
+  background: #0075ea; box-shadow: 0 0 0 .38cqw #fff; border-radius: 50%;
+}
+.board-junqi .strategy-cells button.possible::after { background: #0074b4; box-shadow: 0 0 0 .45cqw #fff9e7,0 0 0 .85cqw #126ba066; }
+.strategy-cells button.possible.enemy::after { top: 4%; right: 5%; width: 2cqw; height: 2cqw; }
+.match-side {
+  display: flex; flex-direction: column; gap: clamp(16px,3.2vh,30px); min-width: 0;
+  padding: clamp(15px,1.85vw,25px); border: 1px solid var(--card-border); border-radius: 26px;
+  color: var(--text); background: var(--card-bg); box-shadow: var(--card-shadow);
+}
+.match-top, .match-sides > div, .match-caption { display: flex; gap: 10px; align-items: center; }
+.match-sign {
+  flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
+  background: #c33827; color: #fff5d1; font: bold 25px/1 KaiTi,serif;
+  box-shadow: inset 0 0 0 3px #c33827,inset 0 0 0 4px #ffe3ac;
+}
+.match-side small, .match-sides span, .match-caption span { font-size: 12px; color: var(--text-2); }
+.match-state { display: block; margin-top: 3px; font-size: clamp(15px,1.55vw,19px); }
+.match-caption { justify-content: space-between; margin-bottom: 9px; font-size: 13px; }
+.match-caption .match-value { color: var(--blue); font-weight: 650; }
+.match-sides > div { padding-block: 10px; font-size: 14px; }
+.match-sides > div + div { border-top: 1px solid var(--separator); }
+.match-sides i { width: 11px; height: 11px; border-radius: 50%; background: #324c6b; }
+[data-scheme=dark] .match-sides i.enemy { background: #7aa3d1; }
+.match-sides i.red { background: #dc5443; }
+.match-sides .to-move b { color: var(--blue); }
+.match-sides span { margin-left: auto; }
+.match-last { background: var(--card-soft); border-radius: 14px; padding: 12px; }
+.match-last strong { display: block; font-size: 13px; line-height: 1.6; margin-top: 5px; }
+.match-actions { display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px; }
+.match-actions button { font-size: 14px; padding-inline: 8px; width: 100%; min-height: 40px; margin: 0; }
+@media (max-height: 630px) {
+  .match-side { padding: 14px; gap: 12px; }
+  .match-sides > div { padding-block: 7px; }
+  .match-last { padding-block: 8px; }
+}
+@media (max-width: 725px) {
+  .match-layout { grid-template-columns: 1fr; height: auto; }
+  .match-stage { height: min(700px,110vw); }
+  .board-junqi { width: min(98cqw,73cqh); }
 }
 
   </style>
@@ -9228,6 +9411,25 @@ html.compact-nav { --pane: 83px; }
   #diveHint { min-height: auto; grid-column: 1/-1; }
 }
 
+.chip-modal .bank-vault {
+  position: relative; overflow: hidden; padding: 16px 22px; border-radius: 19px;
+  background: radial-gradient(ellipse at top right,#31887f,transparent 70%),linear-gradient(125deg,#163a44,#15544a);
+  color: #fff; box-shadow: inset 0 1px 0 #ffffff46;
+}
+.bank-vault svg { position: absolute; width: 118px; right: 18px; bottom: 12px; color: #ffe7a9bd; }
+.bank-vault strong { display: block; font-size: 28px; font-variant-numeric: tabular-nums; margin: 4px 0; }
+.bank-vault small, .bank-vault span { color: #d3eee5; font-size: 12px; }
+.chip-modal .bank-amount { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 8px; }
+.chip-modal .bank-amount button { margin: 0; min-height: 40px; padding-inline: 14px; font-size: 13px; }
+.chip-modal .bank-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.chip-modal .bank-choices button { margin: 0; width: 100%; }
+#bankFeedback { text-align: center; color: var(--text-2); min-height: 18px; }
+@media (max-height: 630px) {
+  .chip-modal .bank-vault { padding-block: 9px; }
+  .bank-vault svg { width: 85px; }
+  .bank-vault strong { font-size: 23px; margin: 0; }
+}
+
   </style>
   <style>
 /* 玩家称号与挑战进度 */
@@ -9699,7 +9901,7 @@ html.compact-nav { --pane: 83px; }
           </span>
           <span class="nav-copy">
             <strong>猜数字</strong>
-            <small>1 – 300 的直觉游戏</small>
+            <small>1 – 1000 的直觉游戏</small>
           </span>
           <svg class="nav-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path d="M6 3.8L10.2 8 6 12.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -9723,6 +9925,19 @@ html.compact-nav { --pane: 83px; }
           <svg class="nav-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path d="M6 3.8L10.2 8 6 12.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
+        </button>
+
+        <button class="nav-item" type="button" data-game="xiangqi" aria-pressed="false" aria-label="中国象棋">
+          <span class="nav-icon nav-icon-xiangqi" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/><text x="12" y="16.7" text-anchor="middle" fill="currentColor" font-size="13" font-weight="bold">帅</text></svg>
+          </span>
+          <span class="nav-copy"><strong>中国象棋</strong></span>
+        </button>
+        <button class="nav-item" type="button" data-game="junqi" aria-pressed="false" aria-label="军棋">
+          <span class="nav-icon nav-icon-junqi" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V3m0 1c5-4 9 4 15 0v10c-6 4-10-4-15 0Z" fill="currentColor" fill-opacity=".25"/><path d="m12 7 1 2 2 .3-1.6 1.4.4 2.3-1.8-1.2-1.8.7.4-2L9 8.8l2 .2Z" stroke="none" fill="currentColor"/></svg>
+          </span>
+          <span class="nav-copy"><strong>军棋</strong></span>
         </button>
 
         <button class="nav-item" type="button" data-game="tiles" aria-pressed="false">
@@ -9868,7 +10083,7 @@ html.compact-nav { --pane: 83px; }
           <span class="shortcut-keys"><kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>H</kbd></span>
           快速收起
         </p>
-        <p class="version">闲趣 for Desktop · 1.31.0</p>
+        <p class="version">闲趣 for Desktop · 1.32.0</p>
       </footer>
     </aside>
 
@@ -9894,10 +10109,11 @@ html.compact-nav { --pane: 83px; }
             <span class="rank-pill-copy"><small>称号</small><b id="rankTitle">初入闲趣</b></span>
             <em id="rankScore">0 分</em>
           </button>
-          <button class="chip-pill" id="chipPill" type="button" title="前往牌桌">
+          <button class="chip-pill" id="chipPill" type="button" title="银行与筹码账户">
             <span class="chip-pill-dot" aria-hidden="true"></span>
-            <span>筹码</span>
+            <span>可用</span>
             <b id="chipBalance">10,000</b>
+            <span class="bank-link">银行</span>
           </button>
           <button class="icon-button hide-button" id="hideButton" type="button" data-desktop-only aria-label="快速收起" title="快速收起 (Ctrl+Shift+H)">
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -9905,12 +10121,13 @@ html.compact-nav { --pane: 83px; }
               <path d="M4.4 15.6h11.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
             </svg>
           </button>
-          <button class="icon-button" id="helpButton" type="button" aria-label="查看玩法" title="查看玩法">
+          <button class="icon-button" id="helpButton" type="button" aria-label="游戏规则" title="游戏规则">
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.5"/>
               <path d="M8.1 7.7a2 2 0 113.2 1.63c-.8.57-1.3.98-1.3 1.97" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
               <circle cx="10" cy="13.8" r=".9" fill="currentColor"/>
             </svg>
+            <span>游戏规则</span>
           </button>
         </div>
       </header>
@@ -10021,7 +10238,7 @@ html.compact-nav { --pane: 83px; }
                   游戏进行中
                 </span>
                 <div class="guess-top-actions">
-                  <span class="round-info">第 <b id="roundNumber">1</b> 次猜测</span>
+                  <span class="round-info"><b id="roundNumber">1</b> / 10 次</span>
                   <button class="ghost-icon-button" id="resetGuess" type="button" title="重新开始" aria-label="重新开始猜数字">
                     <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
                       <path d="M16.1 8.2A6.4 6.4 0 103.7 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
@@ -10035,7 +10252,7 @@ html.compact-nav { --pane: 83px; }
                 <div class="orb" id="guessOrb" aria-hidden="true">
                   <span class="orb-label">我的猜测</span>
                   <span class="orb-number" id="guessNumber">?</span>
-                  <span class="orb-hint">1 – 300</span>
+                  <span class="orb-hint">1 – 1000</span>
                 </div>
 
                 <div class="feedback" id="feedback" role="status" aria-live="polite" hidden>
@@ -10051,10 +10268,10 @@ html.compact-nav { --pane: 83px; }
                 </div>
 
                 <form class="guess-form" id="guessForm" autocomplete="off" novalidate>
-                  <label class="visually-hidden" for="guessInput">输入 1 到 300 之间的数字</label>
+                  <label class="visually-hidden" for="guessInput">输入 1 到 1000 之间的数字</label>
                   <div class="number-field">
-                    <input id="guessInput" type="number" min="1" max="300" step="1" inputmode="numeric" placeholder="输入 1 – 300" autocomplete="off">
-                    <span class="field-suffix" id="rangeSuffix">1 – 300</span>
+                    <input id="guessInput" type="number" min="1" max="1000" step="1" inputmode="numeric" placeholder="输入 1 – 1000" autocomplete="off">
+                    <span class="field-suffix" id="rangeSuffix">1 – 1000</span>
                   </div>
                   <button class="primary-button guess-submit" id="guessButton" type="submit">
                     猜一下
@@ -10066,7 +10283,7 @@ html.compact-nav { --pane: 83px; }
               <div class="range-wrap">
                 <div class="range-caption">
                   <span>当前可能范围</span>
-                  <strong id="rangeLabel">1 – 300</strong>
+                  <strong id="rangeLabel">1 – 1000</strong>
                 </div>
                 <div class="range-bar" aria-hidden="true">
                   <span class="range-fill" id="rangeFill"></span>
@@ -10238,6 +10455,9 @@ html.compact-nav { --pane: 83px; }
         </section>
 
         <!-- 2048 -->
+        <section class="view strategy-view" id="xiangqiView" aria-labelledby="pageTitle" hidden></section>
+        <section class="view strategy-view" id="junqiView" aria-labelledby="pageTitle" hidden></section>
+
         <section class="view tiles-view" id="tilesView" aria-labelledby="pageTitle" hidden>
           <div class="tiles-layout">
             <section class="card board-card game-board-card">
@@ -10321,6 +10541,7 @@ html.compact-nav { --pane: 83px; }
                     <button type="button" data-level="easy" class="is-active" aria-pressed="true">轻松</button>
                     <button type="button" data-level="normal" aria-pressed="false">标准</button>
                     <button type="button" data-level="hard" aria-pressed="false">挑战</button>
+                    <button type="button" data-level="master" aria-pressed="false">大师</button>
                   </div>
                 </div>
                 <div class="match-stats">
@@ -10421,6 +10642,7 @@ html.compact-nav { --pane: 83px; }
                     <button type="button" data-level="easy" aria-pressed="false">轻松</button>
                     <button type="button" data-level="normal" class="is-active" aria-pressed="true">标准</button>
                     <button type="button" data-level="hard" aria-pressed="false">挑战</button>
+                    <button type="button" data-level="master" aria-pressed="false">大师</button>
                   </div>
                   <button class="secondary-button pool-new" id="poolNew" type="button">新一局</button>
                 </div>
@@ -10687,6 +10909,7 @@ html.compact-nav { --pane: 83px; }
     </section>
   </div>
 
+  <button id="retryPrize" type="button" hidden>奖励未到账 · 重试</button>
   <div class="toast" id="toast" role="status" aria-live="polite">
     <span class="toast-icon" id="toastIcon">✓</span>
     <span id="toastText"></span>
@@ -10717,6 +10940,7 @@ html.compact-nav { --pane: 83px; }
       const opts = options || {};
       this.min = Number.isInteger(opts.min) ? opts.min : 1;
       this.max = Number.isInteger(opts.max) ? opts.max : 300;
+      this.limit = opts.limit || Infinity;
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.reset();
     }
@@ -10766,7 +10990,7 @@ html.compact-nav { --pane: 83px; }
       };
       this.attempts.push(attempt);
 
-      if (status === 'correct') this.finished = true;
+      if (status === 'correct' || this.attempts.length >= this.limit) this.finished = true;
 
       return {
         ok: true,
@@ -11153,7 +11377,18 @@ html.compact-nav { --pane: 83px; }
           let openEnds = 0;
           if (inBounds(pr, pc) && board[pr][pc] === EMPTY) openEnds += 1;
           if (inBounds(r, c) && board[r][c] === EMPTY) openEnds += 1;
-          const value = gomokuRunScore(length, openEnds);
+          let value = gomokuRunScore(length, openEnds);
+          // 连子后隔一格仍有同色棋子，补上跳三和跳四的估值。
+          if (inBounds(r,c) && board[r][c] === EMPTY) {
+            let tail = 0;
+            while (inBounds(r+dr,c+dc) && board[r+dr][c+dc] === player) {
+              tail++;
+              r += dr; c += dc;
+            }
+            if (tail && length+tail >= 4) value += 1e6;
+            else if (tail && length+tail === 3 && inBounds(pr,pc) && !board[pr][pc] &&
+              inBounds(r+dr,c+dc) && !board[r+dr][c+dc]) value += 9e4;
+          }
           if (player === aiPlayer) aiScore += value;
           else opponentScore += value;
         }
@@ -11173,7 +11408,7 @@ html.compact-nav { --pane: 83px; }
 
   // 一个空点每个方向只需要看两边各四格。两位表示一格，3 表示边界。
   // 查表仍使用 PATTERNS 的原始棋形定义，黑白两种结果分开存放。
-  function createGomokuSearch(board, aiPlayer, deadline) {
+  function createGomokuSearch(board, aiPlayer, deadline, unsafe, master) {
     const count = SIZE * SIZE;
     const lines = new Uint16Array(count * 4);
     const near = new Uint8Array(count);
@@ -11266,11 +11501,12 @@ html.compact-nav { --pane: 83px; }
 
     // 只维护当前层原有数量的最佳候选，不再给全部空点分配对象并排序。
     function order(turn, ply, limit, preferred) {
-      const list = moves[ply] || (moves[ply] = new Int16Array(10));
-      const values = scores[ply] || (scores[ply] = new Float64Array(10));
+      const list = moves[ply] || (moves[ply] = new Int16Array(16));
+      const values = scores[ply] || (scores[ply] = new Float64Array(16));
       let length = 0;
       for (let p = 0; p < count; p++) {
         if (!near[p] || occupied[p]) continue;
+        if (!ply && unsafe.has(p)) continue;
         const i = p * 4;
         const pair = types(lines[i]) | (types(lines[i+1]) << 4) |
           (types(lines[i+2]) << 8) | (types(lines[i+3]) << 12);
@@ -11313,7 +11549,7 @@ html.compact-nav { --pane: 83px; }
         if (alpha >= beta) return entry.value;
       }
       const low = alpha, high = beta;
-      const limit = ply === 0 ? 10 : depth >= 5 ? 6 : depth >= 3 ? 9 : 7;
+      const limit = ply === 0 ? (master ? 16 : 12) : depth >= 5 ? 7 : depth >= 3 ? 9 : 7;
       const length = order(turn, ply, limit, hit ? entry.move : -1);
       if (!length) return 0;
       const maximizing = turn === aiPlayer;
@@ -11328,7 +11564,18 @@ html.compact-nav { --pane: 83px; }
         if (hasFiveAt(board, row, col, turn)) {
           value = maximizing ? GOMOKU_SEARCH_WIN - ply : -GOMOKU_SEARCH_WIN + ply;
         } else if (depth === 1) {
-          value = evaluateBoardFor(board, aiPlayer);
+          toggle(pos, turn);
+          const replies = order(3-turn, ply+1, 1, -1);
+          const danger = replies ? scores[ply+1][0] : 0;
+          if (danger >= 1e12) {
+            value = maximizing ? -GOMOKU_SEARCH_WIN + ply+1 : GOMOKU_SEARCH_WIN - ply-1;
+          } else if (danger >= 5e11 && ply < (master ? 16 : 10)) {
+            value = search(3-turn, ply+1, 1, alpha, beta,
+              h1 ^ ZOBRIST.z1[row][col][turn-1], h2 ^ ZOBRIST.z2[row][col][turn-1]);
+          } else if (danger >= 5e9) {
+            value = maximizing ? -GOMOKU_SEARCH_WIN + ply+3 : GOMOKU_SEARCH_WIN - ply-3;
+          } else value = evaluateBoardFor(board, aiPlayer);
+          toggle(pos, turn);
         } else {
           toggle(pos, turn);
           value = search(3 - turn, ply + 1, depth - 1, alpha, beta,
@@ -11490,45 +11737,51 @@ html.compact-nav { --pane: 83px; }
   }
 
   function chooseHardMove(board, player, master, ranked) {
+    const deadline = performance.now() + (master ? 1500 : 650);
     const openFour = ranked.find(function (move) {
       return move.attack.openFour;
     });
     if (openFour) return { row: openFour.row, col: openFour.col };
     // 先查己方的强制胜，再防对手的活四，避免漏掉一步双冲四。
-    const vcf = vcfSearch(board, player, master ? 14 : 10, Date.now() + (master ? 1400 : 800), ranked);
+    const vcf = vcfSearch(board, player, master ? 16 : 12, Date.now() + (master ? 320 : 170), ranked);
     if (vcf) return vcf;
-
-    const blockOpenFour = ranked.find(move => move.defense.openFour);
-    if (blockOpenFour) return { row: blockOpenFour.row, col: blockOpenFour.col };
-
-    const vct = vctSearch(board, player, master ? 9 : 6, Date.now() + (master ? 1200 : 650), ranked);
+    const vct = vctSearch(board, player, master ? 9 : 6, Date.now() + (master ? 280 : 140), ranked);
     if (vct) return vct;
 
-    // 候选排序已有每个空点的攻防棋形，可直接用来识别威胁。
-    const blockFour = ranked.find(move => move.defense.maxType >= TYPE.four);
-    if (blockFour) return { row: blockFour.row, col: blockFour.col };
-
-    // 自己能造出双活三/双四时优先抢攻，这是五子棋最直接的胜法。
-    const doubleAttack = ranked.find(function (move) {
-      return move.attack.threats >= 2 && move.attack.maxType >= TYPE.openThree;
-    });
-    if (doubleAttack) return { row: doubleAttack.row, col: doubleAttack.col };
-
-    const blockDouble = ranked.find(move => move.defense.threats >= 2);
-    if (blockDouble) return { row: blockDouble.row, col: blockDouble.col };
-
-    // 自己能冲四时优先进攻，否则堵住对手的活三。
-    if (!ranked.some(move => move.attack.maxType >= TYPE.four)) {
-      const blockThree = ranked.find(move => move.defense.maxType >= TYPE.openThree);
-      if (blockThree) return { row: blockThree.row, col: blockThree.col };
+    // 没有强制先手时不能把双活三的交点让给对方。
+    const fork = ranked.find(m => m.defense.threats >= 2);
+    if (fork && !ranked.some(m => m.attack.maxType >= TYPE.four || m.defense.openFour)) {
+      return { row: fork.row, col: fork.col };
     }
 
-    // 从浅到深迭代；超时则保留上一层已经算出的最佳落点。
+    // 双方都可能有连续冲四。对每个候选实际落子，排除已证实会输的应手。
+    // 不把“看上去能冲四”当成必走点，同一条线的两端也要分别验证。
+    const unsafe = new Set();
     let best = ranked[0];
-    const deadline = performance.now() + (master ? 1500 : 650);
+    if (master) {
+      const opponent = 3 - player;
+      const until = Date.now() + 210;
+      const threat = vcfSearch(board, opponent, 12, Math.min(until, Date.now()+60));
+      if (threat) {
+        const candidates = ranked.slice(0,16);
+        const direct = ranked.find(m => m.row === threat.row && m.col === threat.col);
+        if (direct && !candidates.includes(direct)) candidates.push(direct);
+        for (const m of candidates) {
+          if (Date.now() >= until) break;
+          board[m.row][m.col] = player;
+          const loses = vcfSearch(board,opponent,12,until);
+          board[m.row][m.col] = EMPTY;
+          if (loses) unsafe.add(m.row*SIZE+m.col);
+        }
+        const safe = candidates.find(m => !unsafe.has(m.row*SIZE+m.col));
+        if (safe) best = safe;
+        else unsafe.clear();
+      }
+    }
+    // 从浅到深迭代。跳四和活四强制应答会在叶子继续搜索。
     // 超时会中断递归，搜索副本随之丢弃，永不污染玩家棋盘。
-    const search = createGomokuSearch(cloneBoard(board), player, deadline);
-    const maxDepth = master ? 10 : 7;
+    const search = createGomokuSearch(cloneBoard(board), player, deadline, unsafe, master);
+    const maxDepth = master ? 12 : 8;
     for (let depth = 2; depth <= maxDepth; depth += 1) {
       try {
         const result = search(depth);
@@ -11563,7 +11816,7 @@ html.compact-nav { --pane: 83px; }
     }
 
     if (level === 'easy') {
-      const poolSize = Math.min(6, ranked.length);
+      const poolSize = Math.min(3, ranked.length);
       const pool = ranked.slice(0, poolSize);
       // 偏向排名靠前的选择，但保留变化。
       const index = Math.min(pool.length - 1, Math.floor(Math.pow(rng(), 1.8) * pool.length));
@@ -11571,7 +11824,11 @@ html.compact-nav { --pane: 83px; }
     }
 
     if (level === 'normal') {
-      return { row: ranked[0].row, col: ranked[0].col };
+      const forced = vcfSearch(board,player,4,Date.now()+35,ranked);
+      if (forced) return forced;
+      const block = ranked.find(move => move.defense.openFour || move.defense.threats >= 2);
+      const choice = block || ranked[0];
+      return { row: choice.row, col: choice.col };
     }
 
     return chooseHardMove(board, player, level === 'master', ranked);
@@ -11728,6 +11985,7 @@ html.compact-nav { --pane: 83px; }
       });
 
       const spawned = this.spawn();
+      if (this.moves % 12 === 0 && !this.won) this.spawn();
       this.over = !this.canMove();
 
       return {
@@ -11750,9 +12008,10 @@ html.compact-nav { --pane: 83px; }
   /* ------------------------------------------------------------------ */
 
   const MINE_LEVELS = {
-    easy: { rows: 9, cols: 9, mines: 14, label: '轻松' },
-    normal: { rows: 12, cols: 12, mines: 32, label: '标准' },
-    hard: { rows: 16, cols: 16, mines: 56, label: '挑战' }
+    easy: { rows: 9, cols: 9, mines: 15, label: '轻松' },
+    normal: { rows: 12, cols: 12, mines: 35, label: '标准' },
+    hard: { rows: 16, cols: 16, mines: 62, label: '挑战' },
+    master: { rows: 16, cols: 16, mines: 72, label: '大师' }
   };
 
   class Minesweeper {
@@ -11956,22 +12215,24 @@ html.compact-nav { --pane: 83px; }
     }
 
     shuffle() {
-      const steps = this.size * this.size * 80;
-      let previousBlank = -1;
-      for (let step = 0; step < steps; step += 1) {
-        const blank = this.tiles.indexOf(0);
-        const options = this.neighborsOf(blank).filter(function (index) {
-          return index !== previousBlank;
-        });
-        if (options.length === 0) continue;
-        const target = options[Math.floor(this.random() * options.length)];
-        this.swap(blank, target);
-        previousBlank = blank;
+      // 从多个合法滑动序列中选离终点更远的一局，保留可解性。
+      const size = this.size;
+      let best, distance = -1, previousBlank = -1;
+      for (let sample = 0; sample < 8; sample++) {
+        for (let step = 0; step < size*size*24 + 1; step++) {
+          const blank = this.tiles.indexOf(0);
+          const options = this.neighborsOf(blank).filter(i => i !== previousBlank);
+          this.swap(blank, options[Math.floor(this.random()*options.length)]);
+          previousBlank = blank;
+        }
+        const score = this.tiles.reduce((sum,v,i) => v ? sum + Math.abs(i%size - (v-1)%size)
+          + Math.abs(Math.floor(i/size)-Math.floor((v-1)/size)) : sum, 0);
+        if (score > distance) { distance = score; best = this.tiles.slice(); }
       }
+      this.tiles = best;
       this.moves = 0;
       this.started = false;
-      this.solved = this.isSolved();
-      if (this.solved) this.shuffle();
+      this.solved = false;
     }
 
     neighborsOf(index) {
@@ -13147,7 +13408,12 @@ html.compact-nav { --pane: 83px; }
           let cut = Math.abs(approach - targetAngle);
           while (cut > Math.PI) cut = Math.abs(cut - Math.PI * 2);
           if (cut > 1.24) continue;
-          const score =
+          // 用碰撞后的白球切向方向评估落袋风险。
+          const tangent = Math.sin(approach-targetAngle);
+          const scratch = ['hard','master'].includes(this.difficulty) && Math.abs(tangent) > 0.12 &&
+            this.pockets.some(hole => pointSegmentDistance(hole.x,hole.y,ghostX,ghostY,
+              ghostX-uy*tangent*430,ghostY+ux*tangent*430) < r*1.65);
+          const score = (scratch ? 0.25 : 1) *
             (1 / (1 + cueDistance / 260)) *
             (1 / (1 + targetDistance / 340)) *
             Math.cos(cut) *
@@ -13175,13 +13441,14 @@ html.compact-nav { --pane: 83px; }
       }
       const best = this.bestPotShot(targets);
       const error = {
-        easy: 0.02,
-        normal: 0.004,
-        hard: 0.0008
+        easy: 0.014,
+        normal: 0.0028,
+        hard: 0.00055,
+        master: 0.00012
       }[this.difficulty] || 0.004;
       if (best) {
         const angle = best.angle + (this.random() * 2 - 1) * error;
-        const power = clamp(best.power + (this.random() * 2 - 1) * 8, 24, 88);
+        const power = clamp(best.power + (this.random() * 2 - 1) * ({ easy: 7, normal: 5, hard: 3, master: 1 }[this.difficulty] || 5), 24, 88);
         return { angle: angle, power: power };
       }
 
@@ -13256,7 +13523,319 @@ html.compact-nav { --pane: 83px; }
     }
   }
 
+  // 两套规则共享局面表示。正数是先走的红方，负数是电脑，0 表示空位。
+  // 规则和搜索封装在同一个工厂中，以便在离线 Worker 中执行。
+  function createStrategyGames() {
+    const levels = { easy: '轻松', normal: '标准', hard: '挑战', master: '大师' };
+    const chinese = ['','帅','仕','相','马','车','炮','兵'];
+    const black = ['','将','士','象','马','车','炮','卒'];
+    const army = ['','军旗','地雷','炸弹','工兵','排长','连长','营长','团长','旅长','师长','军长','司令'];
+    const camps = new Set([11,13,17,21,23,36,38,42,46,48]);
+    const bases = new Set([1,3,56,58]);
+    const orthogonal = [[-1,0],[1,0],[0,1],[0,-1]];
+    const diagonal = [[1,1],[1,-1],[-1,1],[-1,-1]];
+    const horse = [[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[-1,2],[1,-2],[-1,-2]];
+    const inside = (r,c) => r >= 0 && r < 10 && c >= 0 && c < 9;
+    const name = (kind,p) => (kind === 'junqi' ? army : p < 0 ? black : chinese)[Math.abs(p)];
+
+    // 公路与铁路同时用于走子和画线。前线之间仅有左、中、右三条通道。
+    const roads = Array.from({ length: 60 }, () => []);
+    const rails = roads.map(() => []);
+    for (let i = 0; i < 60; i++) {
+      const r = Math.floor(i / 5), c = i % 5;
+      for (const [dr,dc] of [...orthogonal,...diagonal]) {
+        const y = r + dr, x = c + dc, j = y * 5 + x;
+        if (y < 0 || y > 11 || x < 0 || x > 4) continue;
+        if (dr && dc && !camps.has(i) && !camps.has(j)) continue;
+        const bridge = r + y === 11;
+        if (bridge && c % 2) continue;
+        roads[i].push(j);
+        if (bridge || (!dr && [1,5,6,10].includes(r)) ||
+            (!dc && (c === 0 || c === 4) && r >= 1 && y >= 1 && r <= 10 && y <= 10)) rails[i].push(j);
+      }
+    }
+
+    function initial(kind, random = Math.random) {
+      const board = Array(kind === 'junqi' ? 60 : 90).fill(0);
+      for (const side of [-1,1]) {
+        const place = (i,p) => { board[side === 1 ? board.length - 1 - i : i] = p * side; };
+        if (kind === 'xiangqi') {
+          [5,4,3,2,1,2,3,4,5].forEach((p,i) => place(i,p));
+          [19,25].forEach(i => place(i,6));
+          [27,29,31,33,35].forEach(i => place(i,7));
+        } else {
+          const free = Array.from({ length: 30 }, (_,i) => i).filter(i => !camps.has(i));
+          const put = (piece, valid) => {
+            const options = free.filter(valid);
+            const i = options[Math.floor(random() * options.length)];
+            free.splice(free.indexOf(i), 1);
+            place(i, piece);
+          };
+          put(1, i => bases.has(i));
+          for (let n = 0; n < 3; n++) put(2, i => i < 10 && !bases.has(i));
+          put(5, i => bases.has(i));
+          for (let n = 0; n < 2; n++) put(3, i => i < 25);
+          for (const piece of [4,4,4,5,5,6,6,6,7,7,8,8,9,9,10,10,11,12]) put(piece, () => true);
+        }
+      }
+      return board;
+    }
+
+    function checked(b,side) {
+      const king = b.indexOf(side);
+      if (king < 0) return true;
+      const r = Math.floor(king / 9), c = king % 9;
+      for (const [dr,dc] of orthogonal) {
+        let screen = false;
+        for (let d = 1; inside(r + dr*d,c + dc*d); d++) {
+          const p = b[king + (9*dr+dc)*d];
+          if (!p) continue;
+          if (screen) {
+            if (p === -6*side) return true;
+            break;
+          }
+          if (p === -5*side || (!dc && p === -side)) return true;
+          if (d === 1 && p === -7*side && (dr === -side || !dr)) return true;
+          screen = true;
+        }
+      }
+      for (const [dr,dc] of horse) {
+        if (inside(r+dr,c+dc) && b[king+dr*9+dc] === -4*side &&
+            !b[king + 9*Math.sign(dr) + Math.sign(dc)]) return true;
+      }
+      return false;
+    }
+
+    function chessMoves(b, side) {
+      const moves = [];
+      for (let from = 0; from < 90; from++) {
+        const piece = b[from];
+        if (piece * side <= 0) continue;
+        const r = Math.floor(from/9), c = from % 9;
+        const ownHalf = y => side > 0 ? y >= 5 : y < 5;
+        const add = (y,x) => {
+          if (!inside(y,x)) return;
+          const to = y*9+x, target = b[to];
+          if (target * side > 0 || target === -side) return;
+          b[from] = 0;
+          b[to] = piece;
+          if (!checked(b,side)) moves.push({ from,to,piece,target,result: piece });
+          b[from] = piece;
+          b[to] = target;
+        };
+        const type = Math.abs(piece);
+        if (type <= 2) {
+          for (const [dr,dc] of type === 1 ? orthogonal : diagonal) {
+            const y = r + dr, x = c + dc;
+            if (x >= 3 && x <= 5 && (side > 0 ? y >= 7 : y <= 2)) add(y,x);
+          }
+        } else if (type === 3) {
+          for (const [dr,dc] of diagonal) {
+            if (ownHalf(r+2*dr) && !b[from+dr*9+dc]) add(r+2*dr,c+2*dc);
+          }
+        } else if (type === 4) {
+          for (const [dr,dc] of horse) {
+            if (!b[from+Math.trunc(dr/2)*9+Math.trunc(dc/2)]) add(r+dr,c+dc);
+          }
+        } else if (type === 7) {
+          add(r-side,c);
+          if (!ownHalf(r)) { add(r,c-1); add(r,c+1); }
+        } else {
+          for (const [dr,dc] of orthogonal) {
+            let screen = false;
+            for (let y = r+dr,x = c+dc; inside(y,x); y+=dr,x+=dc) {
+              if (!b[y*9+x]) {
+                if (!screen) add(y,x);
+              } else if (type === 5 || screen) {
+                add(y,x);
+                break;
+              } else screen = true;
+            }
+          }
+        }
+      }
+      return moves;
+    }
+
+    // 炸弹同归于尽，工兵排雷，其他部队大吃小。所有地雷清除后才能夺旗。
+    function armyMoves(b,side) {
+      const moves = [];
+      const guarded = b.includes(-side*2);
+      for (let from = 0; from < 60; from++) {
+        const piece = b[from], rank = piece*side;
+        if (rank < 3 || bases.has(from)) continue;
+        const destinations = new Set(roads[from]);
+        if (rank === 4) {
+          const seen = new Set([from]);
+          for (const i of seen) {
+            for (const j of rails[i]) {
+              if (!b[j]) seen.add(j);
+              destinations.add(j);
+            }
+          }
+        } else {
+          for (const start of rails[from]) {
+            const delta = start-from;
+            for (let i=from; rails[i].includes(i+delta); i+=delta) {
+              destinations.add(i+delta);
+              if (b[i+delta]) break;
+            }
+          }
+        }
+        for (const to of destinations) {
+          const target = b[to], defender = -target*side;
+          if (defender < 0 || (target && camps.has(to)) || (defender === 1 && guarded)) continue;
+          let result = piece;
+          if (target) {
+            if (rank === 3 || defender === 3 || rank === defender) result = 0;
+            else if (defender === 2 ? rank !== 4 : rank < defender) result = target;
+          }
+          moves.push({ from,to,piece,target,result });
+        }
+      }
+      return moves;
+    }
+
+    const legal = (kind,b,side) => kind === 'xiangqi' ? chessMoves(b,side) : armyMoves(b,side);
+    function play(b,m) {
+      const next = b.slice();
+      next[m.from] = 0;
+      next[m.to] = m.result;
+      return next;
+    }
+    const key = (b,turn) => turn + ':' + b.join(',');
+    function outcome(kind,b,turn,history,quiet) {
+      if (!b.includes(turn)) return { winner: -turn, text: '夺取军旗' };
+      if (!legal(kind,b,turn).length) return {
+        winner: -turn, text: kind === 'xiangqi' ? (checked(b,turn) ? '将死' : '困毙') : '无子可走'
+      };
+      const position = key(b,turn);
+      if (quiet >= 120 || history.filter(item => item === position).length >= 3) {
+        return { winner: 0, text: quiet >= 120 ? '连续 120 步未吃子' : '三次重复局面' };
+      }
+      return null;
+    }
+
+    const values = {
+      xiangqi: [0,20000,220,235,425,970,460,105],
+      junqi: [0,20000,370,590,330,115,145,185,250,335,460,620,840]
+    };
+    function evaluate(kind,b,turn) {
+      const chess = kind === 'xiangqi';
+      const value = values[kind];
+      let score = 0;
+      const redFlag = chess ? -1 : b.indexOf(1), blueFlag = chess ? -1 : b.indexOf(-1);
+      const noRedMines = !chess && !b.includes(2), noBlueMines = !chess && !b.includes(-2);
+      for (let i = 0; i < b.length; i++) {
+        if (!b[i]) continue;
+        const side = Math.sign(b[i]), type = Math.abs(b[i]);
+        const j = side > 0 ? b.length-1-i : i;
+        let v = value[type];
+        if (chess) {
+          const y = Math.floor(j/9), center = 4-Math.abs(4-j%9);
+          if (type === 7) v += y >= 5 ? 75+center*12-Math.abs(7-y)*8 : y*5;
+          if (type === 4) v += center*10+Math.min(y,9-y)*9;
+          if (type === 5 || type === 6) v += center*4+Math.min(y,7)*3;
+        } else if (type > 2) {
+          const target = side > 0 ? blueFlag : redFlag;
+          const distance = Math.abs(Math.floor(i/5)-Math.floor(target/5))+Math.abs(i%5-target%5);
+          if (bases.has(i)) v = 25;
+          else {
+            v += (15-distance) * ((side > 0 ? noBlueMines : noRedMines) ? 19 : 6);
+            if (camps.has(i)) v += 38;
+            if (rails[i].length) v += type === 4 ? 46 : 14;
+            if (type === 4 && !(side > 0 ? noBlueMines : noRedMines)) v += 130;
+          }
+        }
+        score += side * v;
+      }
+      return score * turn;
+    }
+
+    function choose(kind,board,side,difficulty,history = []) {
+      const tier = Math.max(0,Object.keys(levels).indexOf(difficulty));
+      const limit = [2,3,5,7][tier];
+      const deadline = performance.now() + [110,260,550,1050][tier];
+      const mate = 100000, timeout = {};
+      const table = new Map(), path = new Set(), value = values[kind];
+      const chess = kind === 'xiangqi';
+      const root = legal(kind,board,side);
+      if (!root.length) return null;
+      // 标准起手先出马护中卒，避免浅层搜索用炮换掉有车保护的马。
+      if (chess && tier >= 2 && side === -1 && history.length === 2 && !checked(board,side)) {
+        const start = initial(kind);
+        const first = chessMoves(start,1).find(m => key(play(start,m),-1) === key(board,-1));
+        if (first && !first.target) {
+          const right = first.from % 9 > 4;
+          const reply = root.find(m => m.from === (right ? 7 : 1) && m.to === (right ? 24 : 20));
+          if (reply) return { from: reply.from, to: reply.to };
+        }
+      }
+      let best = root[0], nodes = 0;
+      function search(b,turn,depth,ply,alpha,beta) {
+        if ((++nodes & 63) === 0 && performance.now() > deadline) throw timeout;
+        if (!b.includes(turn)) return -mate + ply;
+        const position = key(b,turn);
+        if (ply && (path.has(position) || history.filter(k => k === position).length >= 2)) return 0;
+        const cached = table.get(position);
+        if (cached && cached.depth >= depth) return cached.score;
+        const inCheck = chess && checked(b,turn);
+        const moves = ply ? legal(kind,b,turn) : root;
+        if (!moves.length) return -mate + ply;
+        // 到达常规深度后先算完吃回和应将，再评估子力，减少贪吃失子。
+        let score = -Infinity;
+        if (depth <= 0) {
+          const stand = evaluate(kind,b,turn);
+          if (depth <= -[0,1,3,5][tier]) return stand;
+          if (!inCheck) {
+            score = stand;
+            if (score >= beta) return score;
+            alpha = Math.max(alpha, score);
+          }
+        }
+        const preferred = ply ? cached?.move : best;
+        for (const m of moves) {
+          const gain = m.result === m.target ? 0 : value[Math.abs(m.target)];
+          m.order = (preferred?.from === m.from && preferred.to === m.to ? 1000000 : 0)
+            + (m.target ? gain*10 - value[Math.abs(m.piece)] : 0);
+        }
+        moves.sort((a,b) => b.order - a.order);
+        const start = alpha;
+        let move = null;
+        path.add(position);
+        for (const m of moves) {
+          if (depth <= 0 && !inCheck && !m.target) continue;
+          const next = play(b,m);
+          const current = -search(next,-turn,depth-1,ply+1,-beta,-alpha);
+          if (current > score) { score = current; move = m; }
+          alpha = Math.max(score,alpha);
+          if (alpha >= beta) break;
+        }
+        path.delete(position);
+        if (score > start && score < beta && depth > 0) table.set(position,{ depth,score,move });
+        if (!ply && move) best = move;
+        return score;
+      }
+      for (let depth=1; depth<=limit; depth++) {
+        try {
+          if (Math.abs(search(board,side,depth,0,-Infinity,Infinity)) > mate-100) break;
+        } catch (error) {
+          if (error !== timeout) throw error;
+          break;
+        }
+      }
+      return { from: best.from, to: best.to };
+    }
+
+    function workerSource() {
+      return `const engine = (${createStrategyGames.toString()})();
+        self.onmessage = e => self.postMessage(engine.choose(...e.data));`;
+    }
+    return { levels, name, initial, legal, play, checked, key, outcome, choose, workerSource, camps, bases, roads, rails };
+  }
+
   return {
+    strategy: createStrategyGames(),
     SIZE: SIZE,
     EMPTY: EMPTY,
     BLACK: BLACK,
@@ -13422,11 +14001,25 @@ html.compact-nav { --pane: 83px; }
     return game;
   }
 
+  // 表中各档由轻松到大师。每局只在实际胜出时调用一次，不把固定奖品计作牌桌净赢。
+  const WIN_PRIZES = {
+    guess: ['猜数字', 150, 300, 500],
+    gomoku: ['五子棋', 500, 1200, 2600, 5000],
+    xiangqi: ['中国象棋', 800, 1800, 3500, 6000],
+    junqi: ['军棋', 800, 1800, 3500, 6000],
+    tiles2048: ['2048', 3000],
+    mines: ['扫雷', 500, 1200, 2500, 4000],
+    puzzle: ['数字华容道', 500, 1200, 2500, 4000],
+    pool: ['台球', 800, 1800, 3500, 6000],
+    practice: ['台球单杆练习', 100, 200, 300]
+  };
+
   class ChipWallet {
     constructor(options) {
       const opts = options || {};
       this.key = opts.key || STORAGE_KEY;
       this.balance = START_BALANCE;
+      this.savings = 0;
       this.debt = 0;
       this.initialCapital = START_BALANCE;
       this.repaidPrincipalTotal = 0;
@@ -13473,6 +14066,14 @@ html.compact-nav { --pane: 83px; }
           if (Array.isArray(events.days)) this.events.days = [...new Set(events.days.filter(d => typeof d === 'string'))];
           if (events.badges && typeof events.badges === 'object') this.events.badges = events.badges;
           if (validTreasure(events.treasure)) this.events.treasure = events.treasure;
+        }
+        if (Object.hasOwn(saved, 'savings')) {
+          if (!Number.isSafeInteger(saved.savings) || saved.savings < 0) {
+            this.readOnly = true;
+            this.storageError = '存款记录异常，已保护原始存档。请检查本机备份。';
+            return;
+          }
+          this.savings = saved.savings;
         }
         const balance = Number(saved.balance);
         const debt = Number(saved.debt);
@@ -13616,6 +14217,7 @@ html.compact-nav { --pane: 83px; }
     moneyFields() {
       return {
         balance: this.balance,
+        savings: this.savings,
         debt: this.debt,
         initialCapital: this.initialCapital,
         repaidPrincipalTotal: this.repaidPrincipalTotal,
@@ -13635,6 +14237,10 @@ html.compact-nav { --pane: 83px; }
       try {
         if (window.localStorage.getItem(this.key) !== this.lastRaw) {
           this.storageError = '另一个窗口已更新存档，请重开闲趣后再操作';
+          return false;
+        }
+        if (!Number.isSafeInteger(this.balance) || !Number.isSafeInteger(this.balance + this.savings)) {
+          this.storageError = '筹码总额超出可保存范围，本次操作未写入';
           return false;
         }
         const money = this.moneyFields();
@@ -13720,7 +14326,8 @@ html.compact-nav { --pane: 83px; }
         debtDelta: Math.floor(Number(debtDelta) || 0),
         balance: this.balance,
         debt: this.debt,
-        net: this.balance - this.debt,
+        savings: this.savings,
+        net: this.netWorth(),
         time: new Date().toISOString()
       });
       if (this.ledger.length > 300) this.ledger.length = 300;
@@ -13919,8 +14526,42 @@ html.compact-nav { --pane: 83px; }
       return this.repay(this.debt);
     }
 
+    transfer(direction, amount) {
+      if (this.round || this.table || this.eventActive || this.writingTurn) {
+        return { ok: false, message: '请先结算牌局或退出赛事' };
+      }
+      const deposit = direction === 'deposit';
+      if ((!deposit && direction !== 'withdraw') || !Number.isSafeInteger(amount) || amount <= 0) {
+        return { ok: false, message: '请输入正整数筹码' };
+      }
+      if (amount > (deposit ? this.balance : this.savings)) {
+        return { ok: false, message: deposit ? '可用筹码不足' : '银行存款不足' };
+      }
+      const change = deposit ? -amount : amount;
+      if (!Number.isSafeInteger(this.balance + change) || !Number.isSafeInteger(this.savings - change)) {
+        return { ok: false, message: '转入账户已达上限' };
+      }
+      this.balance += change;
+      this.savings -= change;
+      this.record(direction, deposit ? '存入银行' : '从银行取出', change, 0);
+      if (!this.commitMoney()) return this.failedWrite();
+      return { ok: true, amount };
+    }
+
+    awardWin(game, level) {
+      const entry = Object.hasOwn(WIN_PRIZES, game) && WIN_PRIZES[game];
+      const amount = entry && Number.isInteger(level) && entry[level + 1];
+      if (!Number.isSafeInteger(amount) || !Number.isSafeInteger(this.balance + amount) || this.writingTurn) {
+        return { ok: false, message: '暂时无法发放奖励，请检查钱包' };
+      }
+      this.balance += amount;
+      this.record('win', entry[0] + ' · 获胜奖励', amount, 0);
+      if (!this.commitMoney()) return this.failedWrite();
+      return { ok: true, amount };
+    }
+
     netWorth() {
-      return this.balance - this.debt;
+      return this.balance + this.savings - this.debt;
     }
 
     profit() {
@@ -13943,7 +14584,7 @@ html.compact-nav { --pane: 83px; }
     }
 
     rescueAvailable() {
-      return !this.eventActive && this.balance < 500 && this.lastRescue !== todayKey();
+      return !this.eventActive && this.balance + this.savings < 500 && this.lastRescue !== todayKey();
     }
 
     claimRescue() {
@@ -14577,6 +15218,12 @@ html.compact-nav { --pane: 83px; }
       const high = hand.values[0];
       const pressure = Math.log2(this.currentStake / this.bet);
       const strong = hand.category >= 2 || (hand.category === 1 && hand.kickers[0] >= 10);
+      // 多家加注时尽早放弃边缘牌，单挑时按公开赔率保留大单张。
+      const raises = opponents.reduce((sum, item) => sum + item.player.raises, 0);
+      if (!strong && (raises >= 2 || pressure >= 2) && hand.category === 0 &&
+          (opponents.length > 1 || high < 13 || this.callCost(index) * 5 > this.pot)) return this.fold(index);
+      if (hand.category >= 3 && pressure < 2 && this.currentStake * 2 <= this.maxStake &&
+          opponents.length > 1 && this.random() < 0.5 + this.strength * 0.16) return this.raise(index);
       if (this.canCompare()) {
         const chance = hand.category >= 4 ? 0.72 : hand.category >= 2 ? 0.55 : hand.category >= 1 ? 0.4 : 0.18;
         if (this.random() < chance + this.strength * (strong ? 0.1 : -0.06)) {
@@ -14944,7 +15591,7 @@ html.compact-nav { --pane: 83px; }
     const allIn = moves.filter((move) => move.cards.length === hand.length);
     if (allIn.length) return allIn[0];
 
-    if (strategy?.strength) {
+    if (strategy) {
       const counts = ddzCounts(hand);
       const score = (move) => {
         const spent = ddzCounts(move.cards);
@@ -14952,15 +15599,27 @@ html.compact-nav { --pane: 83px; }
         const bomb = type === 'bomb' || type === 'rocket';
         let cost = rank - move.cards.length * 3;
         for (const value of Object.keys(spent)) {
-          if (spent[value] < counts[value]) cost += counts[value] === 4 ? 42 : 5 * strategy.strength;
+          if (spent[value] < counts[value]) cost += counts[value] === 4 ? 42 : 6 + 4 * strategy.strength;
         }
         if (bomb) cost += strategy.danger ? 8 : 42;
         // 对手只剩一张时，尽量不领单。必须接单时用大牌拦截。
         if (strategy.danger && type === 'single') cost += (lastPattern ? 0 : 55) - rank * 2;
-        if (strategy.strength === 2) {
-          const left = hand.filter(card => !move.cards.includes(card));
-          if (classifyDdz(left)) cost -= 50;
+        const left = hand.filter(card => !move.cards.includes(card));
+        if (classifyDdz(left)) cost -= 60;
+        // 统计余牌中能一起走的牌数。残局再检查能否拆成两手出完。
+        else if (strategy.strength && left.length <= 9) {
+          const options = generateDdzMoves(left);
+          let longest = 0;
+          for (const option of options) {
+            longest = Math.max(longest, option.cards.length);
+            if (strategy.strength === 2 && classifyDdz(left.filter(c => !option.cards.includes(c)))) {
+              cost -= 18;
+              break;
+            }
+          }
+          cost -= 1.5 * longest;
         }
+        if (strategy.pairDanger && type === 'pair') cost += lastPattern ? -2 * rank : 35;
         return cost;
       };
       return moves.map(move => ({ move, cost: score(move) })).sort((a, b) => a.cost - b.cost)[0].move;
@@ -15194,7 +15853,9 @@ html.compact-nav { --pane: 83px; }
       const danger = this.hands.some((hand, seat) =>
         (seat === this.landlord) !== (index === this.landlord) && hand.length === 1);
       const move = chooseDdzMove(this.hands[index], this.lastPlay?.pattern, this.random, {
-        strength: this.strength, danger
+        strength: this.strength, danger,
+        pairDanger: this.hands.some((hand, seat) =>
+          (seat === this.landlord) !== (index === this.landlord) && hand.length === 2)
       });
       if (move) return this.play(index, move.cards);
       return this.pass(index);
@@ -15488,7 +16149,7 @@ html.compact-nav { --pane: 83px; }
     return best;
   }
 
-  function chooseMjDiscard(hand, meldCount, visible) {
+  function chooseMjDiscard(hand, meldCount, visible, defense) {
     if (!hand.length) return null;
     const counts = new Array(34).fill(0);
     hand.forEach((tile) => {
@@ -15539,6 +16200,8 @@ html.compact-nav { --pane: 83px; }
             if (mjShanten(counts, meldCount) < bestShanten) outs += remaining[draw];
             counts[draw] -= 1;
           }
+          // 只参考公开牌河。后盘同向听优先打出对手近期舍过的安全张。
+          if (defense && bestShanten > 0) outs += defense[kind];
           if (outs > bestOuts || (outs === bestOuts && keepValue[kind] < keepValue[bestKind])) {
             bestOuts = outs;
             bestKind = kind;
@@ -15689,6 +16352,10 @@ html.compact-nav { --pane: 83px; }
           this.finishWin(index, '点炮', false, false);
           return true;
         }
+      }
+      // 先检查所有人的胡牌，避免前一家碰牌抢走后家的胡牌。
+      for (let index = 1; index < 4; index += 1) {
+        if (index === from) continue;
         if (this.canKong(index, tile)) {
           let removed = 0;
           this.hands[index] = this.hands[index].filter((item) => {
@@ -15708,6 +16375,10 @@ html.compact-nav { --pane: 83px; }
           return true;
         }
         if (this.canPong(index, tile)) {
+          const counts = mjCounts(this.hands[index]);
+          const before = mjShanten(counts, this.melds[index].length);
+          counts[tile.kind] -= 2;
+          if (mjShanten(counts, this.melds[index].length + 1) > before) continue;
           let removed = 0;
           this.hands[index] = this.hands[index].filter((item) => {
             if (removed < 2 && item.kind === tile.kind) {
@@ -15869,8 +16540,14 @@ html.compact-nav { --pane: 83px; }
     aiDiscard() {
       if (this.phase !== 'discard' || this.current === 0) return null;
       const index = this.current;
-      const visible = this.strength ? this.discards.map(d => d.tile).concat(this.melds.flat(2)) : null;
-      const tile = chooseMjDiscard(this.hands[index], this.melds[index].length, visible);
+      const visible = this.discards.map(d => d.tile).concat(this.melds.flat(2));
+      const defense = new Array(34).fill(0);
+      if (this.discards.length >= 24 && this.strength) {
+        for (const discard of this.discards.slice(-16)) {
+          if (discard.player !== index) defense[discard.tile.kind] += this.strength;
+        }
+      }
+      const tile = chooseMjDiscard(this.hands[index], this.melds[index].length, visible, defense);
       if (!tile) return null;
       return this.discard(index, tile.id);
     }
@@ -16107,7 +16784,8 @@ html.compact-nav { --pane: 83px; }
   const TREASURE_LEVELS = Object.freeze([
     { name: '浅湾', pairs: 6, turns: 12, prize: 1000 },
     { name: '珊瑚礁', pairs: 8, turns: 14, prize: 2000 },
-    { name: '深海', pairs: 10, turns: 16, prize: 4000 }
+    { name: '深海', pairs: 10, turns: 16, prize: 4000 },
+    { name: '海沟', pairs: 10, turns: 13, prize: 6000 }
   ].map(Object.freeze));
 
   function validTreasure(state) {
@@ -16254,7 +16932,7 @@ html.compact-nav { --pane: 83px; }
       this.wallet.eventActive = false;
     }
 
-    // 比赛进度、门票和首通奖共用钱包存档。失败时恢复比赛筹码、原牌序和奖励资格。
+    // 比赛进度、门票和通关奖共用钱包存档。失败时恢复比赛筹码、原牌序和奖励资格。
     play(game, action, ...args) {
       const session = this.session;
       if (!session || session.result || game.wallet !== session.bank ||
@@ -16299,11 +16977,16 @@ html.compact-nav { --pane: 83px; }
         if (session.day !== day) {
           message = '日期已更新，请参加今天的挑战';
         } else if (won) {
-          if (!this.data.days.includes(day)) this.data.days.push(day);
+          const first = !this.data.days.includes(day);
+          if (first) {
+            this.data.days.push(day);
+            this.wallet.balance += 500;
+            this.wallet.record('prize', '每日挑战 · 首胜', 500, 0);
+          }
           badges.daily ||= day;
           const { month, monthCount } = this.status();
           if (monthCount >= MONTHLY_GOAL) badges[month] ||= day;
-          message = '今日挑战已完成 · 仅记录成绩与徽章';
+          message = first ? '今日首胜 · 获得 500 筹码' : '今天已领取首胜奖励';
           next = false;
         } else message = '本局未净胜，可免费再试';
       } else {
@@ -16313,11 +16996,9 @@ html.compact-nav { --pane: 83px; }
           this.data.cupWins += 1;
           badges.cup ||= day;
           next = false;
-          if (this.data.cupWins === 1) {
-            this.wallet.balance += CUP_PRIZE;
-            this.wallet.record('prize', '闲趣杯首次通关', CUP_PRIZE, 0);
-            message = '首次通关 · 获得冠军徽章和 2,000 筹码';
-          } else message = '再次通关 · 已更新夺冠记录';
+          this.wallet.balance += CUP_PRIZE;
+          this.wallet.record('prize', '闲趣杯通关', CUP_PRIZE, 0);
+          message = (this.data.cupWins === 1 ? '首次夺冠 · 获得冠军徽章和 ' : '再次夺冠 · 获得 ') + '2,000 筹码';
         } else if (cup.balance < TABLE_TIERS.normal.minBet) {
           this.data.cup = null;
           next = false;
@@ -16332,6 +17013,7 @@ html.compact-nav { --pane: 83px; }
 
   return {
     ChipWallet,
+    WIN_PRIZES,
     TableEvents,
     TreasureGame,
     TREASURE_LEVELS,
@@ -16390,6 +17072,7 @@ html.compact-nav { --pane: 83px; }
   let allInBet = false;
   let timer = null;
   let chipModal = null;
+  let chipOrigin = null;
 
   let bj = null;
   let tc = null;
@@ -16553,6 +17236,9 @@ html.compact-nav { --pane: 83px; }
     document.querySelectorAll('[data-chip-balance]').forEach((element) => {
       element.textContent = money(chips());
     });
+    document.querySelectorAll('[data-chip-savings]').forEach(element => {
+      element.textContent = money(wallet.savings);
+    });
     document.querySelectorAll('[data-chip-debt]').forEach((element) => {
       element.textContent = money(debt);
     });
@@ -16592,7 +17278,8 @@ html.compact-nav { --pane: 83px; }
   }
 
   function openChipModal(tab) {
-    if (events.session) return;
+    if (events.session) return toast('请先返回挑战页，再打开银行');
+    chipOrigin = document.activeElement;
     ensureChipModal();
     chipModal.dataset.tab = tab || 'loan';
     chipModal.dataset.trigger = tab || 'loan';
@@ -16604,8 +17291,10 @@ html.compact-nav { --pane: 83px; }
   function closeChipModal() {
     if (chipModal) chipModal.hidden = true;
     document.querySelector('.app-shell').inert = false;
-    refreshScreen();
-    root.querySelector(`[data-action="${chipModal.dataset.trigger}"]`)?.focus({ preventScroll: true });
+    if (document.documentElement.dataset.view === 'casino') refreshScreen();
+    const origin = chipOrigin?.isConnected ? chipOrigin :
+      root.querySelector(`[data-action="${chipModal.dataset.trigger}"]`);
+    origin?.focus({ preventScroll: true });
   }
 
   function refreshScreen() {
@@ -16627,6 +17316,13 @@ html.compact-nav { --pane: 83px; }
       renderChipModal(chipModal.dataset.tab);
       return;
     }
+    const presetAmount = event.target.closest('[data-bank-amount]');
+    if (presetAmount) {
+      const input = chipModal.querySelector('#bankAmount');
+      input.value = presetAmount.dataset.bankAmount;
+      input.focus();
+      return;
+    }
     const preset = event.target.closest('[data-loan-preset]');
     if (preset) {
       const input = chipModal.querySelector('#chipLoanAmount');
@@ -16640,7 +17336,20 @@ html.compact-nav { --pane: 83px; }
     const action = event.target.closest('[data-chip-action]');
     if (!action) return;
     const type = action.getAttribute('data-chip-action');
-    if (type === 'borrow') {
+    if (type === 'deposit' || type === 'withdraw') {
+      const raw = chipModal.querySelector('#bankAmount').value.trim();
+      const result = wallet.transfer(type, /^\d+$/.test(raw) ? Number(raw) : 0);
+      if (!result.ok) {
+        chipModal.querySelector('#bankFeedback').textContent = result.message;
+        sound('error');
+        return;
+      }
+      sound('click');
+      renderChipModal('bank');
+      chipModal.querySelector('#bankFeedback').textContent =
+        `已${type === 'deposit' ? '存入' : '取出'} ${money(result.amount)} 筹码`;
+      if (document.documentElement.dataset.view === 'casino') refreshScreen();
+    } else if (type === 'borrow') {
       const input = chipModal.querySelector('#chipLoanAmount');
       const result = wallet.borrow(Number(input ? input.value : 0));
       if (!result.ok) {
@@ -16708,7 +17417,6 @@ html.compact-nav { --pane: 83px; }
     const focused = document.activeElement;
     const debt = wallet.debt || 0;
     const net = wallet.netWorth();
-    const profit = wallet.profit();
     const activeTab = tab || 'loan';
     const creditLevel = wallet.creditLevel();
     const creditLimit = wallet.creditLimit();
@@ -16725,20 +17433,42 @@ html.compact-nav { --pane: 83px; }
       <b>${nextLevel ? `${money(progress.repaid)} / ${money(nextLevel.min)}` : '信用已封顶'}</b>
     </div>`;
     const summary = `<div class="chip-modal-summary">
-      <div><span>现金</span><b data-chip-balance>${money(chips())}</b></div>
+      <div><span>可用筹码</span><b data-chip-balance>${money(chips())}</b></div>
+      <div><span>银行存款</span><b data-chip-savings>${money(wallet.savings)}</b></div>
       <div><span>负债</span><b data-chip-debt>${money(debt)}</b></div>
       <div><span>净资产</span><b data-chip-net class="${net < 0 ? 'is-negative' : ''}">${money(net)}</b></div>
-      <div><span>净资产变化</span><b data-chip-profit class="${profit >= 0 ? 'is-positive' : 'is-negative'}">${
-        profit >= 0 ? '+' : '-'
-      }${money(Math.abs(profit))}</b></div>
     </div>`;
     const tabs = `<div class="chip-modal-tabs">
+      <button type="button" data-chip-tab="bank" class="${activeTab === 'bank' ? 'is-active' : ''}">银行</button>
       <button type="button" data-chip-tab="loan" class="${activeTab === 'loan' ? 'is-active' : ''}">借款</button>
       <button type="button" data-chip-tab="repay" class="${activeTab === 'repay' ? 'is-active' : ''}">还款</button>
       <button type="button" data-chip-tab="ledger" class="${activeTab === 'ledger' ? 'is-active' : ''}">流水</button>
     </div>`;
     let body = '';
-    if (activeTab === 'loan' && wallet.round) {
+    if (activeTab === 'bank') {
+      body = `<div class="chip-modal-body">
+        <div class="bank-vault">
+          <svg viewBox="0 0 110 76" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+            <path d="M12 26 55 5l43 21Z M16 64h78M10 71h90M24 32v26m20-26v26m22-26v26m20-26v26" stroke-linejoin="round" stroke-linecap="round"/>
+            <circle cx="55" cy="18" r="3"/>
+          </svg>
+          <span>银行存款</span><strong>${money(wallet.savings)}</strong>
+          <small>存款不参与下注</small>
+        </div>
+        ${wallet.round ? '<p class="chip-modal-note">结算或离桌后可存取筹码。</p>' : `
+        <label class="chip-input-label" for="bankAmount">存取金额</label>
+        <div class="chip-input-row bank-amount">
+          <input id="bankAmount" type="text" inputmode="numeric" maxlength="16" autocomplete="off" placeholder="输入整数" aria-describedby="bankFeedback">
+          <button type="button" data-bank-amount="${wallet.balance}" class="secondary-button">全存</button>
+          <button type="button" data-bank-amount="${wallet.savings}" class="secondary-button">全取</button>
+        </div>
+        <div class="bank-choices">
+          <button type="button" class="primary-button" data-chip-action="deposit" ${wallet.balance ? '' : 'disabled'}>存入</button>
+          <button type="button" class="secondary-button" data-chip-action="withdraw" ${wallet.savings ? '' : 'disabled'}>取出</button>
+        </div>
+        <p id="bankFeedback" class="chip-modal-note" role="status">存取不计息，不收手续费</p>`}
+      </div>`;
+    } else if (activeTab === 'loan' && wallet.round) {
       body = `<div class="chip-modal-body">
         <div class="chip-bank-rule"><b>牌局进行中</b><span>结算或离桌后可新增借款。现在仍可还款、查看流水。</span></div>
       </div>`;
@@ -16837,7 +17567,7 @@ html.compact-nav { --pane: 83px; }
                     return `<div class="chip-ledger-row ${entry.amount >= 0 ? 'is-in' : 'is-out'}">
                       <div class="chip-ledger-main"><strong>${escapeHtml(entry.label)}</strong><small>${time} · 余额 ${money(
                         entry.balance
-                      )}</small></div>
+                      )}${Number.isSafeInteger(entry.savings) ? ' · 存款 ' + money(entry.savings) : ''}</small></div>
                       <div class="chip-ledger-value"><b>${amountText}</b>${debtText ? `<small>${debtText}</small>` : ''}</div>
                     </div>`;
                   })
@@ -16849,9 +17579,9 @@ html.compact-nav { --pane: 83px; }
     }
     chipModal.innerHTML = `<section class="chip-modal" role="dialog" aria-modal="true" aria-label="筹码账户">
       <button class="chip-modal-close" type="button" data-chip-close aria-label="关闭">×</button>
-      <div class="chip-modal-head"><span class="casino-kicker">CHIP BANK</span><h3>筹码账户</h3><p>虚拟借贷 · 九出十三归</p></div>
+      <div class="chip-modal-head"><h3>筹码账户</h3></div>
       ${summary}
-      ${creditLine}
+      ${['loan', 'repay'].includes(activeTab) ? creditLine : ''}
       ${tabs}
       ${body}
       <p class="chip-modal-foot">仅本机虚拟数据。</p>
@@ -17235,6 +17965,7 @@ html.compact-nav { --pane: 83px; }
           <span class="chip-wallet-label">我的筹码</span>
           <b class="chip-wallet-value" data-chip-balance>${money(chips())}</b>
           <div class="chip-wallet-debt">
+            存款 <b data-chip-savings>${money(wallet.savings)}</b><span>·</span>
             负债 <b data-chip-debt>${money(wallet.debt || 0)}</b>
             <span>·</span>
             净资产 <b data-chip-net>${money(wallet.netWorth())}</b>
@@ -17248,7 +17979,8 @@ html.compact-nav { --pane: 83px; }
           <progress value="${progress}" max="1" aria-label="信用升级进度"></progress>
           <p>${progressText}</p>
           <div class="chip-wallet-actions">
-            <button class="chip-wallet-button" type="button" data-action="loan">借款</button>
+            <button class="chip-wallet-button" type="button" data-action="bank">银行</button>
+            <button class="chip-wallet-button is-ghost" type="button" data-action="loan">借款</button>
             <button class="chip-wallet-button is-ghost" type="button" data-action="repay">还款</button>
             <button class="chip-wallet-button is-ghost" type="button" data-action="ledger">流水</button>
             <button class="chip-wallet-button" type="button" data-action="daily">${
@@ -17393,7 +18125,7 @@ html.compact-nav { --pane: 83px; }
     root.innerHTML = shell('深海寻宝', '', `<section class="dive">
       <div class="dive-water">
         ${seaFloor}
-        <div class="dive-grid" role="group" aria-label="寻宝翻牌" style="--cols:${level === 2 ? 5 : 4};--rows:${level === 0 ? 3 : 4}">
+        <div class="dive-grid" role="group" aria-label="寻宝翻牌" style="--cols:${level >= 2 ? 5 : 4};--rows:${level === 0 ? 3 : 4}">
           ${deck.map((_, i) => `<button type="button" class="dive-card" data-action="dive-flip" data-index="${i}">
             <span class="dive-cover">${diveBack}</span><span class="dive-face" aria-hidden="true"></span>
           </button>`).join('')}
@@ -17512,7 +18244,7 @@ html.compact-nav { --pane: 83px; }
       <div class="event-daily">
         <div><span class="casino-kicker">${s.day}</span>
           <h4>每日挑战 · ${name}</h4>
-          <p>用 10,000 练习筹码净赢一局。免费重试，只记成绩和徽章。</p>
+          <p>用 10,000 练习筹码净赢一局。每天首胜奖励 500 筹码。</p>
         </div>
         <button class="primary-button" type="button" data-action="event-daily">${s.completed ? '已完成 · 再练一次' : '免费挑战'}</button>
       </div>
@@ -17527,7 +18259,7 @@ html.compact-nav { --pane: 83px; }
         <ol>${stages}</ol>
         <p>每关净赢一局晋级。带 10,000 独立筹码入场，低于 50 淘汰。可随时续玩，不能借款、领补给或转出筹码。</p>
         <div class="event-cup-entry">
-          <span>${cup ? `剩余 ${money(cup.balance)} 杯赛筹码` : s.cupWins ? '首通奖已领取，重玩只记成绩' : '首次通关奖励 2,000 筹码和冠军徽章'}</span>
+          <span>${cup ? `剩余 ${money(cup.balance)} 杯赛筹码` : '每次夺冠奖励 2,000 筹码，首冠获得徽章'}</span>
           <button class="primary-button" type="button" data-action="event-cup" ${!cup && !wallet.canBet(1000) ? 'disabled' : ''}>
             ${cup ? `继续第 ${cup.stage + 1} 关` : wallet.canBet(1000) ? '报名 · 1,000 筹码' : '报名需要 1,000 筹码'}
           </button>
@@ -18336,6 +19068,7 @@ html.compact-nav { --pane: 83px; }
         renderLobby();
         return;
       }
+      if (action === 'bank') return openChipModal('bank');
       if (action === 'loan') {
         sound('click');
         return openChipModal('loan');
@@ -18596,6 +19329,11 @@ html.compact-nav { --pane: 83px; }
 
   global.LeisureCasino = {
     init,
+    bank() { openChipModal('bank'); },
+    awardWin(game, level) { return wallet.awardWin(game, level); },
+    ruleKey() {
+      return treasureOpen ? 'treasure' : activeGame || (eventMenu ? 'events' : 'casino');
+    },
     pending() {
       if (!wallet?.table) return null;
       const g = wallet.round;
@@ -18608,7 +19346,7 @@ html.compact-nav { --pane: 83px; }
       return {
         blocked: !!wallet.readOnly || !!wallet.storageError,
         inEvent: !!events.session,
-        balance: wallet.balance, debt: wallet.debt, raw: wallet.lastRaw
+        balance: wallet.balance, savings: wallet.savings, debt: wallet.debt, raw: wallet.lastRaw
       };
     },
     eventStatus() {
@@ -19486,6 +20224,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     sound: 'leisure.guess.sound.v1',
     wins: 'leisure.gomoku.wins.v1',
     difficulty: 'leisure.gomoku.difficulty.v1',
+    xiangqi: 'xianqu.xiangqi.level.v1',
+    junqi: 'xianqu.junqi.level.v1',
     tilesBest: 'leisure.tiles.best.v1',
     minesBest: 'leisure.mines.best.v1',
     minesLevel: 'leisure.mines.level.v1',
@@ -19586,7 +20326,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   } catch {
     return retry('游戏存档尚未初始化', '请检查本机存储空间与写入权限，然后重试。');
   }
-  try { localStorage.setItem('xianqu.data.version', '1.31.0'); } catch {}
+  try { localStorage.setItem('xianqu.data.version', '1.32.0'); } catch {}
 
   /* ------------------------------------------------------------------ */
   /* 玩家称号与挑战进度                                                  */
@@ -19603,15 +20343,17 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   ];
   const HARD_CHALLENGES = {
     gomoku: '五子棋 · 大师难度',
-    mines: '扫雷 · 高级 16×16',
-    pool: '台球 · 挑战难度',
+    xiangqi: '中国象棋 · 大师难度',
+    junqi: '军棋 · 大师难度',
+    mines: '扫雷 · 挑战或大师',
+    pool: '台球 · 挑战或大师',
     puzzle: '数字华容道 · 6×6',
     guess: '猜数字 · 9 次以内猜中'
   };
   const WIN_POINTS = {
     gomoku: { easy: 10, normal: 30, hard: 80, master: 140 },
-    mines: { easy: 15, normal: 35, hard: 80 },
-    pool: { easy: 15, normal: 35, hard: 80 }
+    mines: { easy: 15, normal: 35, hard: 80, master: 140 },
+    pool: { easy: 15, normal: 35, hard: 80, master: 140 }
   };
 
   function loadProgress() {
@@ -19657,6 +20399,36 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if (rankModal && !rankModal.hidden) renderRankModal();
   }
 
+  const waitingPrizes = [];
+  function prizeTier(id) {
+    const level = { gomoku: gomoku.difficulty, pool: poolDifficultyValue, mines: minesLevel };
+    if (id === 'guess') return guessGame.attempts.length <= 7 ? 2 : guessGame.attempts.length <= 9 ? 1 : 0;
+    if (id === 'tiles2048') return 0;
+    if (id === 'practice') return poolDrill;
+    if (id === 'puzzle') return puzzleSize-3;
+    return Object.keys(Core.strategy.levels).indexOf(matchViews[id]?.level() || level[id]);
+  }
+  function payPrizes(promotion) {
+    let awarded = 0;
+    while (waitingPrizes.length) {
+      const result = window.LeisureCasino.awardWin(...waitingPrizes[0]);
+      if (!result.ok) {
+        $('#retryPrize').hidden = false;
+        showToast(result.message, '!');
+        return;
+      }
+      awarded += result.amount;
+      waitingPrizes.shift();
+    }
+    $('#retryPrize').hidden = true;
+    const prefix = typeof promotion === 'string' ? promotion + ' · ' : '';
+    if (awarded) showToast(prefix + '获胜奖励 +' + awarded.toLocaleString('zh-CN') + ' 筹码');
+  }
+  function awardWin(id, promotion) {
+    waitingPrizes.push([id, prizeTier(id)]);
+    payPrizes(promotion);
+  }
+
   function recordWinProgress(gameId, points, isHard) {
     const value = Math.floor(Number(points) || 0);
     if (value <= 0) return;
@@ -19667,10 +20439,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     saveProgress();
     const after = currentTitle();
     updateRankUI();
-    if (after.index > before.index) {
-      showToast(`称号升级：${after.name}`);
-      Sound.win();
-    }
+    const promoted = after.index > before.index;
+    if (promoted) Sound.win();
+    awardWin(gameId, promoted ? '称号升级为' + after.name : '');
   }
 
   function ensureRankModal() {
@@ -19733,14 +20504,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         <div><small>当前称号</small><strong>${current.name}</strong><span>${current.desc}</span></div>
         <div class="rank-hero-score"><b>${progress.points}</b><small>挑战积分</small></div>
       </div>
-      <div class="rank-progress-copy"><span>${next ? `下一称号：${next.name}` : '最高称号已达成'}</span><b>${hardCount} / 5 项高难已征服</b></div>
+      <div class="rank-progress-copy"><span>${next ? `下一称号：${next.name}` : '最高称号已达成'}</span><b>${hardCount} / ${Object.keys(HARD_CHALLENGES).length} 项高难已征服</b></div>
       <div class="rank-bar"><span style="width:${next ? Math.min(100, Math.round((progress.points / next.points) * 100)) : 100}%"></span></div>
       <p class="rank-next-note">${progressText}</p>
       <div class="rank-section-label">称号阶梯</div>
       <div class="rank-list">${titleRows}</div>
       <div class="rank-section-label">高难度挑战 <small>不同玩法分别计数</small></div>
       <div class="rank-hard-grid">${hardRows}</div>
-      <p class="chip-modal-foot">高难度挑战：五子棋大师、扫雷高级、台球挑战、6×6 华容道、猜数字 9 次内。</p>
     </section>`;
   }
 
@@ -19865,7 +20635,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   /* ------------------------------------------------------------------ */
 
   let activeGame = 'guess';
-  let guessGame = new Core.GuessGame({ min: 1, max: 300 });
+  let guessGame = new Core.GuessGame({ min: 1, max: 1000, limit: 10 });
   let bestScore = loadBest();
   let winRecord = loadWinRecord();
   let winTimer = null;
@@ -19877,7 +20647,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   let tilesWinAcknowledged = false;
 
   let minesGame = null;
-  let minesLevel = ['easy', 'normal', 'hard'].includes(readStorage(STORAGE.minesLevel, 'easy'))
+  let minesLevel = ['easy', 'normal', 'hard', 'master'].includes(readStorage(STORAGE.minesLevel, 'easy'))
     ? readStorage(STORAGE.minesLevel, 'easy')
     : 'easy';
   let minesBest = readJsonStorage(STORAGE.minesBest, {});
@@ -19911,7 +20681,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   let replaying = false;
   let lastClack = 0;
   let poolDifficultyValue = readStorage(STORAGE.poolDifficulty, 'normal');
-  if (!['easy', 'normal', 'hard'].includes(poolDifficultyValue)) poolDifficultyValue = 'normal';
+  if (!['easy', 'normal', 'hard', 'master'].includes(poolDifficultyValue)) poolDifficultyValue = 'normal';
   let poolGame = null;
   let poolAimAngle = 0;
   let poolPointer = { x: 0, y: 0, inside: false };
@@ -20138,7 +20908,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
 
   const library = {
-    guess: '猜数字', gomoku: '五子棋', tiles: '2048', mines: '扫雷',
+    guess: '猜数字', gomoku: '五子棋', xiangqi: '中国象棋', junqi: '军棋', tiles: '2048', mines: '扫雷',
     puzzle: '数字华容道', pool: '台球', casino: '牌桌', reader: '小说阅读'
   };
 
@@ -20147,6 +20917,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const icons = {
       guess: '<circle cx="40" cy="42" r="26" fill="#0d5cbf"/><circle cx="40" cy="38" r="26" fill="#ffffff"/><text x="40" y="53" font-size="42" fill="#146de0">?</text>',
       gomoku: '<rect x="8" y="8" width="64" height="64" rx="15" fill="#f8d49b"/><path stroke="#996a31" stroke-width="1.4" d="M25 10V70M40 10V70M55 10V70M10 25H70M10 40H70M10 55H70"/><g fill="#18202b"><circle cx="25" cy="25" r="10"/><circle cx="55" cy="55" r="10"/></g><g fill="#fffdfa"><circle cx="55" cy="25" r="10"/><circle cx="25" cy="55" r="10"/></g><circle cx="40" cy="40" r="10" fill="#293340"/><circle cx="36" cy="36" r="2.6" fill="#ffffff8a"/>',
+      xiangqi: '<circle cx="40" cy="43" r="31" fill="#943326"/><circle cx="40" cy="39" r="31" fill="#ffe4aa"/><circle cx="40" cy="39" r="26" stroke="#b3361e" stroke-width="2" fill="none"/><text x="40" y="51" fill="#b3361e" font-size="33">帅</text>',
+      junqi: '<g transform="rotate(-10 40 40)"><path d="M17 67V10" stroke="#fff3cd" stroke-width="4" stroke-linecap="round"/><path fill="#ffdf99" d="M19 13C40 3 48 29 69 15V53C45 65 38 40 19 51Z"/><path fill="#b4362a" d="m41 22 4 8 10 2-7 6 1 10-8-5-9 3 2-9-6-8 9 1Z"/></g>',
       tiles: '<g transform="rotate(-15 34 30)"><rect x="13" y="13" width="37" height="39" rx="9" fill="#fff0b6"/><text x="31" y="40" fill="#bc6c1a" font-size="25">2</text></g><g transform="rotate(9 52 51)"><rect x="31" y="31" width="39" height="40" rx="10" fill="#c65d13"/><rect x="31" y="27" width="39" height="40" rx="10" fill="#ffe4a2"/><text x="50" y="56" fill="#bc5816" font-size="26">4</text></g>',
       mines: '<path d="M40 12V68M12 40H68M20 20L60 60M20 60L60 20" stroke="#fff1ec" stroke-linecap="round" stroke-width="5"/><circle cx="40" cy="40" r="21" fill="#fff9ef"/><circle cx="34" cy="34" r="6" fill="#ec5259"/>',
       puzzle: '<path d="M15 23Q15 15 23 15H56Q65 15 65 23V56Q65 65 56 65H23Q15 65 15 56Z" stroke="#e8fffd" stroke-width="3" fill="#08666355"/><g fill="#fff"><rect x="20" y="20" width="18" height="18" rx="5"/><rect x="42" y="20" width="18" height="18" rx="5"/><rect x="20" y="42" width="18" height="18" rx="5"/></g>',
@@ -20168,6 +20940,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       guess: bestScore ? `最佳 ${bestScore} 次` : '',
       tiles: tilesBestScore ? `最高 ${tilesBestScore.toLocaleString('zh-CN')} 分` : '',
       gomoku: winRecord.count ? `今天已赢 ${winRecord.count} 局` : '',
+      xiangqi: '楚河汉界', junqi: '双人明棋',
       reader: readerBooks.length ? `书架中有 ${readerBooks.length} 本书` : ''
     };
     keys.forEach(key => {
@@ -20282,14 +21055,14 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     function describe(item) {
       if (item.personalOnly) return item.ids?.length ? '旧版个人备份 · 书架 ' + item.ids.length + ' 本' : '旧版个人设置';
       return [
-        item.title, '余额 ' + item.balance.toLocaleString('zh-CN'), '负债 ' + item.debt.toLocaleString('zh-CN'),
+        item.title, '余额 ' + item.balance.toLocaleString('zh-CN'), '存款 ' + (item.savings || 0).toLocaleString('zh-CN'), '负债 ' + item.debt.toLocaleString('zh-CN'),
         item.ids ? '书架 ' + item.ids.length + ' 本' : '未含书架'
       ].join(' · ');
     }
     function current() {
-      const { balance, debt, raw, blocked } = window.LeisureCasino.backupStatus();
+      const { balance, savings, debt, raw, blocked } = window.LeisureCasino.backupStatus();
       if (blocked || raw !== localStorage.getItem(WALLET_KEY)) throw Error('wallet');
-      return { balance, debt, title: currentTitle().name, ids: readerBooks.map(b => b.id) };
+      return { balance, savings, debt, title: currentTitle().name, ids: readerBooks.map(b => b.id) };
     }
     function missing() {
       return saved && (keys.some(k => typeof saved.values[k] === 'string' && localStorage.getItem(k) === null)
@@ -20422,7 +21195,16 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const settings = options || {};
     if (nextGame !== 'home' && !Object.hasOwn(library, nextGame)) return;
     const previousGame = activeGame;
+    matchViews[previousGame]?.stop();
     activeGame = nextGame;
+    if (nextGame === 'junqi' || nextGame === 'xiangqi') {
+      matchViews[nextGame] ||= attachStrategy(nextGame);
+      matchViews[nextGame].resume();
+    }
+    const ruleLabel = ['home','reader'].includes(nextGame) ? '使用帮助' : '游戏规则';
+    $('span',helpButton).textContent = ruleLabel;
+    helpButton.title = ruleLabel;
+    helpButton.setAttribute('aria-label', ruleLabel);
     document.documentElement.dataset.view = nextGame;
     if (nextGame === 'home') renderHome();
     else {
@@ -20440,6 +21222,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       home: $('#homeView'),
       guess: guessView,
       gomoku: gomokuView,
+      xiangqi: $('#xiangqiView'),
+      junqi: $('#junqiView'),
       tiles: tilesView,
       mines: minesView,
       puzzle: puzzleView,
@@ -20652,7 +21436,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const settings = options || {};
     window.clearTimeout(winTimer);
     winTimer = null;
-    guessGame = new Core.GuessGame({ min: 1, max: 300 });
+    guessGame = new Core.GuessGame({ min: 1, max: 1000, limit: 10 });
     guessInput.disabled = false;
     guessButton.disabled = false;
     guessInput.value = '';
@@ -20665,7 +21449,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     updateRangeUI();
     updateGuessStats();
     renderHistory();
-    guessInput.setAttribute('aria-label', '输入 1 到 300 之间的数字');
+    guessInput.setAttribute('aria-label', '输入 1 到 1000 之间的数字');
 
     if (settings.focus) {
       window.setTimeout(() => guessInput.focus({ preventScroll: true }), 60);
@@ -20678,7 +21462,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 
     const raw = guessInput.value.trim();
     if (!raw) {
-      showFeedback('error', '还没有输入', '先写下一个 1 到 300 之间的数字。');
+      showFeedback('error', '还没有输入', '先写下一个 1 到 1000 之间的数字。');
       triggerFormError();
       Sound.error();
       guessInput.focus();
@@ -20700,6 +21484,16 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     updateGuessStats();
     updateRangeUI();
 
+    if (result.finished && result.status !== 'correct') {
+      setGuessStatus('次数用尽', true);
+      guessInput.disabled = true;
+      guessButton.disabled = true;
+      setOrb(guessGame.secret, 'high');
+      showFeedback('error', '答案是 ' + guessGame.secret, '点右上角的重开按钮再试一局。');
+      Sound.lose();
+      resetGuessButton.focus();
+      return;
+    }
     if (result.status === 'high') {
       showFeedback('high', '太大了', `答案小于 ${value}`);
       setGuessStatus('范围缩小中', false);
@@ -20725,6 +21519,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     setGuessStatus('本局完成', true);
     Sound.correct();
 
+    recordWinProgress('guess', result.attempts <= 9 ? 40 : 20, result.attempts <= 9);
     winTimer = window.setTimeout(() => {
       winTimer = null;
       if (!guessGame.finished) return;
@@ -20736,7 +21531,6 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const attempts = guessGame.attempts.length;
     const previousBest = bestScore;
     const isRecord = previousBest === null || attempts < previousBest;
-    recordWinProgress('guess', attempts <= 9 ? 40 : attempts <= 12 ? 20 : 10, attempts <= 9);
 
     if (isRecord) {
       bestScore = attempts;
@@ -20793,6 +21587,294 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   /* ------------------------------------------------------------------ */
   /* 五子棋                                                              */
   /* ------------------------------------------------------------------ */
+
+  /* 中国象棋与双人明棋 */
+  const strategy = Core.strategy;
+  const matchViews = {};
+  function boardArt(kind) {
+    if (kind === 'xiangqi') {
+      let lines = 'M350 50L550 250M550 50L350 250M350 750L550 950M550 750L350 950';
+      for (let i=50; i<=950; i+=100) lines += `M50 ${i}h800`;
+      for (let i=50; i<=850; i+=100) lines += `M${i} 50v400m0 100v400`;
+      let corners = '';
+      for (const y of [250,350,650,750]) {
+        for (const x of y === 250 || y === 750 ? [150,750] : [50,250,450,650,850]) {
+          for (const dx of [-1,1]) for (const dy of [-1,1]) {
+            if (x+dx*20 >= 50 && x+dx*20 <= 850) corners += `M${x+dx*25} ${y+dy*9}h${-16*dx}v${16*dy}`;
+          }
+        }
+      }
+      return `<svg viewBox="0 0 900 1000" aria-hidden="true" class="strategy-lines">
+        <rect x="42" y="42" width="816" height="916" fill="none" stroke="#83471f" stroke-width="5"/>
+        <path d="${lines}M50 450v100M850 450v100" stroke="#75441f" stroke-width="2.8" fill="none"/>
+        <path d="${corners}" stroke="#75441f" stroke-width="3" fill="none"/>
+        <g text-anchor="middle" font-family="KaiTi, STKaiti, SimSun, serif" font-size="56" fill="#683816">
+          <text x="239" y="519">楚　河</text><text x="661" y="519">汉　界</text>
+        </g></svg>`;
+    }
+    // 棋盘线段取自走子图，桥面仅跨过三条实际存在的铁路线。
+    const x = i => 112+194*(i%5);
+    const y = i => 74+102*Math.floor(i/5)+(i>=30 ? 70 : 0);
+    const path = tracks => tracks.map((row,i) => row.filter(j => j>i)
+      .map(j => `M${x(i)} ${y(i)}L${x(j)} ${y(j)}`).join('')).join('');
+    const rails = path(strategy.rails);
+    const camp = `<circle r="39" fill="#f7f0d4" stroke="#317466" stroke-width="4"/>
+      <circle r="32" fill="#357968" stroke="#bcdfc7" stroke-width="2"/>
+      <path d="M-22 12 0-15 22 12ZM-5-19 6-9M5-19-6-9" fill="#fff3ce" stroke="#fff3ce" stroke-width="3" stroke-linecap="round"/>
+      <path d="M-7 14 0-4 7 14Z" fill="#357968"/>`;
+    return `<svg viewBox="0 0 1000 1340" aria-hidden="true" class="strategy-lines">
+      <defs>
+        <clipPath id="mapInset"><rect x="20" y="20" width="960" height="1300" rx="24"/></clipPath>
+        <linearGradient id="mapPaper" x2="0" y2="1">
+          <stop stop-color="#c1d8cf"/><stop offset=".47" stop-color="#eef0dc"/>
+          <stop offset=".54" stop-color="#f9eacf"/><stop offset="1" stop-color="#e5c89e"/>
+        </linearGradient>
+        <linearGradient id="mapWater" x2="0" y2="1">
+          <stop stop-color="#609995"/><stop offset=".5" stop-color="#b7d8c7"/><stop offset="1" stop-color="#689590"/>
+        </linearGradient>
+        <pattern id="mapWeave" width="32" height="32" patternUnits="userSpaceOnUse">
+          <path d="M0 32V0H32" fill="none" stroke="#897a53" stroke-opacity=".15" stroke-width="2"/>
+        </pattern>
+        <g id="ridge" fill="none" stroke="#477867" stroke-width="2">
+          ${Array.from({length:14},(_,i) => `<path d="M-20 ${80+i*14}Q110 ${128+i*15} 173 ${60+i*16}T340 ${46+i*13}T561 ${54+i*18}T796 ${42+i*17}T1030 ${20+i*16}"/>`).join('')}
+        </g>
+        <g id="pass">
+          <path fill="#a2bc9f" d="M0 49 37 24 59 27 108 0 143 26 163 19 216 42 246 17 288 5 350 46Z"/>
+          <path fill="#598977" d="M0 49 48 36 85 42 136 14 155 20 170 8 227 40 280 26 350 49Z"/>
+          <path fill="#386d60" d="M0 51 67 45 118 49 165 30 204 37 215 33 252 45 298 41 350 52Z"/>
+          <path fill="#f1f4db" d="M140 35 170 8 161 26 171 23 164 29ZM45 34 108 0 90 20 92 13Z"/>
+        </g>
+      </defs>
+      <rect x="9" y="9" width="982" height="1322" rx="32" fill="none" stroke="#e6c17a" stroke-width="3"/>
+      <g clip-path="url(#mapInset)">
+        <rect width="1000" height="1340" fill="url(#mapPaper)"/>
+        <rect width="1000" height="1340" fill="url(#mapWeave)"/>
+        <g opacity=".16"><use href="#ridge" y="18"/><use href="#ridge" y="300"/>
+          <use href="#ridge" transform="rotate(180 500 670) translate(0 62)"/>
+          <use href="#ridge" transform="rotate(180 500 670) translate(0 330)"/></g>
+        <path d="M0 643C150 615 310 653 498 637S829 649 1000 630V708C850 731 705 684 500 707S126 684 0 713Z" fill="url(#mapWater)" stroke="#f9f3da" stroke-width="7"/>
+        <g stroke="#fff8db" stroke-linecap="round" stroke-width="3" opacity=".87">
+          <path d="M31 667h38m110 7h62m18-20h41m8 14h55m18 15h71m99-24h54m37 25h45m10-23h26m26 10h51m-33-15h81m92 12h63"/>
+        </g>
+        <use href="#pass" x="135" y="603" opacity=".85"/>
+        <use href="#pass" transform="translate(867 613) scale(-.94 1)"/>
+        <use href="#pass" transform="translate(466 724) scale(-.85 -.73)" opacity=".8"/>
+        <use href="#pass" transform="translate(554 728) scale(.92 -.83)" opacity=".8"/>
+        ${[112,500,888].map(cx=>`<g transform="translate(${cx} 670)">
+          <rect x="-27" y="-58" width="54" height="116" rx="6" fill="#976942" stroke="#67452e" stroke-width="3"/>
+          <path d="M-21-54V54M21-54V54" stroke="#edc896" stroke-width="6" stroke-dasharray="8 3"/>
+        </g>`).join('')}
+        <path d="${path(strategy.roads)}" stroke="#736543" stroke-opacity=".85" stroke-width="4"/>
+        <path d="${rails}" stroke="#393f36" stroke-width="23"/>
+        <path d="${rails}" stroke="#f8e6b9" stroke-width="14" stroke-dasharray="11 7"/>
+        ${strategy.roads.map((_,i) => `<g transform="translate(${x(i)} ${y(i)})">${strategy.camps.has(i) ? camp :
+          `<rect x="-50" y="-23" width="100" height="46" rx="12" stroke="#706348" stroke-width="4" fill="#f4e8c8"/>`}</g>`).join('')}
+      </g>
+    </svg>`;
+  }
+
+  function attachStrategy(kind) {
+    const view = $('#' + kind + 'View');
+    const chess = kind === 'xiangqi', columns = chess ? 9 : 5;
+    const levels = Object.keys(strategy.levels);
+    const key = STORAGE[kind];
+    let level = readStorage(key,'normal');
+    if (!levels.includes(level)) level = 'normal';
+    let board, turn, result, moves, snapshots, selected, log, history, quiet;
+    let worker, timer, generation = 0;
+    const opponent = chess ? '黑方' : '蓝方';
+    const reward = () => window.CasinoCore.WIN_PRIZES[kind][levels.indexOf(level)+1];
+    const where = i => String.fromCharCode(65 + i%columns) + (Math.floor(i/columns)+1);
+    const coordinate = i => where(i) + ' ' + (board[i] ? (board[i] > 0 ? '红方' : opponent) +
+      strategy.name(kind,board[i]) : !chess && strategy.camps.has(i) ? '行营' : '空位');
+    view.innerHTML = `<div class="match-layout">
+      <div class="match-stage">
+        <div class="strategy-board board-${kind}" role="group" aria-label="${library[kind]}棋盘">
+          ${boardArt(kind)}
+          <div class="strategy-cells"></div>
+        </div>
+      </div>
+      <aside class="match-side">
+        <div class="match-top"><span class="match-sign">${chess ? '帅' : '旗'}</span>
+          <div><small>红方 · 你</small><strong class="match-state" role="status"></strong></div>
+        </div>
+        <div class="match-difficulty">
+          <div class="match-caption"><b>对手难度</b><span class="match-value"></span></div>
+          <div class="segmented" role="group" aria-label="对手难度">
+            ${levels.map(k => `<button type="button" data-level="${k}">${strategy.levels[k]}</button>`).join('')}
+          </div>
+        </div>
+        <div class="match-sides"></div>
+        <div class="match-last"></div>
+        <div class="match-actions">
+          <button class="secondary-button" type="button" data-undo>悔棋</button>
+          <button class="primary-button" type="button" data-restart>新一局</button>
+        </div>
+      </aside>
+    </div>`;
+    const grid = $('.strategy-cells',view);
+    const cells = Array.from({length: chess ? 90 : 60}, (_,i) => {
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.dataset.cell = i;
+      grid.append(cell);
+      return cell;
+    });
+
+    function paint() {
+      const last = log.at(-1);
+      const targets = moves.filter(m => m.from === selected).map(m => m.to);
+      cells.forEach((cell,i) => {
+        const p = board[i];
+        const target = targets.includes(i);
+        cell.className = [p > 0 ? 'red' : p < 0 ? 'enemy' : '', target ? 'possible' : '',
+          selected === i ? 'selected' : '', last?.from === i ? 'origin' : '', last?.to === i ? 'landed' : '',
+          !chess && strategy.bases.has(i) ? 'base' : ''].join(' ');
+        cell.disabled = !!result || turn < 0 || (p <= 0 && !target);
+        cell.setAttribute('aria-label', coordinate(i) + (target ? ' 可落子' : ''));
+        cell.setAttribute('aria-pressed', String(selected === i));
+        if (cell.dataset.piece !== String(p)) {
+          cell.dataset.piece = p;
+          cell.innerHTML = p ? `<span>${strategy.name(kind,p)}</span>` : '';
+        }
+      });
+      const inCheck = chess && strategy.checked(board,turn);
+      const status = $('.match-state',view);
+      status.textContent = result ? (result.winner > 0 ? '你获胜了' : result.winner < 0 ? '小白获胜' : '和棋') :
+        turn < 0 ? (inCheck ? '将军 · 小白应将' : '小白思考中') :
+        selected >= 0 ? strategy.name(kind,board[selected]) + (targets.length ? ' · 请选择落点' : ' · 不能移动') :
+        inCheck ? '被将军，请应将' : log.length ? '轮到你走棋' : '你执红先行';
+      $('.match-value',view).textContent = '胜局 +' + reward().toLocaleString('zh-CN');
+      $$('[data-level]',view).forEach(btn => {
+        const on = btn.dataset.level === level;
+        btn.classList.toggle('is-active',on);
+        btn.setAttribute('aria-pressed',String(on));
+      });
+      $('.match-sides',view).innerHTML = [1,-1].map(side => {
+        const count = board.filter(v => v*side > 0).length;
+        const mines = board.filter(p => p === 2*side).length;
+        return `<div class="${turn === side && !result ? 'to-move' : ''}">
+          <i class="${side === 1 ? 'red' : 'enemy'}"></i>
+          <b>${side === 1 ? '你' : '小白'}</b>
+          <span>${chess ? count+' 子' : mines+' 雷 · '+count+' 子'}</span></div>`;
+      }).join('');
+      const instruction = chess ? '选中红子，点击标记处走棋。' : '排掉三颗地雷，再夺旗。';
+      const detail = result ? result.text : last ? describe(last) : instruction;
+      const hints = { 1: '军旗不能移动。地雷全部清除后才能夺旗。', 2: '地雷不能移动。工兵可排雷，炸弹可炸雷。', 3: '炸弹与碰到的棋子一起移除。', 4: '工兵可沿铁路转弯，遇雷能排除并留下。' };
+      const selectedHint = !chess && selected >= 0 && (strategy.bases.has(selected) && board[selected] !== 1 ?
+        '进入大本营后不能移动。' : hints[board[selected]]);
+      $('.match-last',view).innerHTML = `<small>${selectedHint ? '走法提示' : result ? '对局结束' : last ? '第 '+log.length+' 步' : chess ? '楚河汉界' : '明棋 · 圆形帐篷为行营'}</small>
+        <strong>${selectedHint || detail}</strong>`;
+      $('[data-undo]',view).disabled = !!result || turn < 0 || log.length < 2;
+      $('[data-restart]',view).textContent = result ? '再来一局' : '新一局';
+    }
+
+    function describe(m) {
+      const actor = m.piece > 0 ? '你' : '小白';
+      const a = strategy.name(kind,m.piece), b = strategy.name(kind,m.target);
+      if (m.target) return actor+'的'+a + (m.result === m.piece ? '吃掉' + b :
+        m.result ? '不敌' + b : '与'+b+'同归于尽');
+      return actor+' · '+a+'　'+where(m.from)+' → '+where(m.to);
+    }
+
+    function stop() {
+      generation++;
+      clearTimeout(timer);
+      worker?.terminate();
+      worker = null;
+    }
+    function resume() {
+      stop();
+      if (windowPaused || activeGame !== kind || turn > 0 || result) return;
+      const id = generation, start = performance.now();
+      const args = [kind,board,turn,level,history];
+      function receive(reply) {
+        if (generation !== id) return;
+        timer = setTimeout(() => {
+          if (generation !== id || windowPaused || activeGame !== kind || turn !== -1) return;
+          const move = moves.find(m => m.from === reply?.from && m.to === reply?.to);
+          if (move) commit(move);
+        },Math.max(0,280-(performance.now()-start)));
+      }
+      const fallback = () => {
+        if (generation === id) receive(strategy.choose(...args));
+      };
+      let url;
+      try {
+        url = URL.createObjectURL(new Blob([strategy.workerSource()],{type:'text/javascript'}));
+        worker = new Worker(url);
+        worker.onmessage = e => receive(e.data);
+        worker.onerror = e => { e.preventDefault(); fallback(); };
+        worker.postMessage(args);
+      } catch { fallback(); }
+      finally { if (url) URL.revokeObjectURL(url); }
+    }
+    function commit(m) {
+      stop();
+      snapshots.push({ board,quiet });
+      board = strategy.play(board,m);
+      turn *= -1;
+      selected = -1;
+      quiet = m.target ? 0 : quiet+1;
+      history.push(strategy.key(board,turn));
+      log.push(m);
+      result = strategy.outcome(kind,board,turn,history,quiet);
+      moves = result ? [] : strategy.legal(kind,board,turn);
+      if (result?.winner === 1) {
+        recordWinProgress(kind, WIN_POINTS.gomoku[level], level === 'master');
+        Sound.win();
+      } else if (result?.winner === -1) Sound.lose();
+      else Sound.click();
+      paint();
+      resume();
+    }
+    function reset() {
+      stop();
+      board = strategy.initial(kind);
+      turn = 1;
+      selected = -1;
+      result = null;
+      moves = strategy.legal(kind,board,turn);
+      quiet = 0;
+      history = [strategy.key(board,turn)];
+      snapshots = [];
+      log = [];
+      paint();
+    }
+    view.addEventListener('click', e => {
+      const button = e.target.closest('button');
+      if (!button || button.disabled || activeGame !== kind) return;
+      if (button.dataset.level) {
+        if (button.dataset.level === level) return;
+        level = button.dataset.level;
+        writeStorage(key,level);
+        return reset();
+      }
+      if (button.hasAttribute('data-restart')) return reset();
+      if (turn !== 1 || result) return;
+      if (button.hasAttribute('data-undo') && log.length >= 2) {
+        const snapshot = snapshots.at(-2);
+        board = snapshot.board;
+        quiet = snapshot.quiet;
+        log.splice(-2);
+        history.splice(-2);
+        snapshots.splice(-2);
+        moves = strategy.legal(kind,board,turn);
+        selected = -1;
+        return paint();
+      }
+      const i = Number(button.dataset.cell);
+      const move = moves.find(m => m.from === selected && m.to === i);
+      if (move) return commit(move);
+      if (board[i] > 0) {
+        selected = selected === i ? -1 : i;
+        Sound.click();
+        paint();
+      }
+    });
+    reset();
+    return { stop, resume, level: () => level };
+  }
 
   const LEVEL_LABELS = {
     easy: '轻松随意',
@@ -21806,6 +22888,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const paused = hostHidden || document.hidden;
     if (paused === windowPaused) return;
     windowPaused = paused;
+    if (paused) matchViews[activeGame]?.stop();
+    else matchViews[activeGame]?.resume();
     minesClock.sync();
     puzzleClock.sync();
     if (activeGame === 'gomoku' && gomoku.status === 'thinking') {
@@ -21839,7 +22923,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       recordWinProgress(
         'mines',
         WIN_POINTS.mines[minesLevel] || 15,
-        minesLevel === 'hard'
+        minesLevel === 'hard' || minesLevel === 'master'
       );
       Sound.win();
     } else {
@@ -22879,7 +23963,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if (event?.type === 'practice') {
       if (!replaying) {
         practiceShots++;
-        if (event.hit) practiceHits++;
+        if (event.hit) {
+          practiceHits++;
+          awardWin('practice');
+        }
       }
       replaying = false;
       updatePoolUI();
@@ -23022,7 +24109,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       recordWinProgress(
         'pool',
         WIN_POINTS.pool[poolDifficultyValue] || 20,
-        poolDifficultyValue === 'hard'
+        poolDifficultyValue === 'hard' || poolDifficultyValue === 'master'
       );
     }
     showMiniResult(poolResult, {
@@ -23912,7 +24999,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   /* 键盘 ------------------------------------------------------------------ */
 
   function handleGameKeys(event) {
-    if (!helpModal.hidden || $('dialog[open]') || (rankModal && !rankModal.hidden)) return;
+    if ($(".chip-modal-backdrop:not([hidden])") || !helpModal.hidden || $('dialog[open]') || (rankModal && !rankModal.hidden)) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const target = event.target;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
@@ -23951,6 +25038,20 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   /* ------------------------------------------------------------------ */
 
   const HELP_CONTENT = {
+    xiangqi: [
+      { title: '红先黑后', text: '点击红子，再点标记处移动或吃子。将死对方或让对方无合法走法即胜。被将军时必须应将，不能让将帅直接照面。' },
+      { title: '车、马、炮', text: '车沿横竖直走。马走日，紧邻起点的直行方向有棋子就蹩马腿。炮移动同车，吃子时必须隔一个炮架。' },
+      { title: '帅、仕、相、兵', text: '将帅在九宫内直走一步，仕士斜走一步。相象斜走两格，不能过河或塞象眼。兵卒向前一步，过河后也可横走，不能后退。' },
+      { title: '和棋与悔棋', text: '同一局面且同一方走棋出现三次，或连续 120 步未吃子判和。轮到你时可撤回双方上一轮。切换难度会重新开局。' }
+    ],
+    junqi: [
+      { title: '先排雷，再夺旗', text: '双人明棋，每方 25 子，红方先行。先消灭蓝方全部三颗地雷，再吃掉军旗。对方无子可走也算胜。上方为蓝方，双方阵型每局随机。' },
+      { title: '大小顺序', text: '司令 ＞ 军长 ＞ 师长 ＞ 旅长 ＞ 团长 ＞ 营长 ＞ 连长 ＞ 排长 ＞ 工兵。大吃小，同级相遇一起移除，小攻大则小的一方阵亡。' },
+      { title: '工兵、炸弹和地雷', text: '工兵能排雷并留下。炸弹与碰到的棋子一起移除，也能炸雷。其他棋子碰雷阵亡。军旗与地雷不能移动，军旗受地雷保护时不能进攻。' },
+      { title: '公路和铁路', text: '选中红子后，亮点为可达位置。细线公路每次一步，粗虚线铁路可直行多站。工兵能沿连通铁路连续转弯，任何棋子都不能穿过其他棋子。' },
+      { title: '行营和大本营', text: '圆形行营可以斜进斜出，营内的棋子不能被攻击。双方底线第二、第四格是大本营，进入后不能再移动。前线只在左、中、右三条路相通。' },
+      { title: '入门示例', text: '用行营保护工兵，等铁路清空后绕到敌方后排排雷。最后一颗雷消失后，让可移动的棋子攻入军旗所在的大本营。三次重复局面或连续 120 步没有交战判和。切换难度会重新布阵。' }
+    ],
     home: [
       { title: '快速打开', text: '在首页或左侧栏选择游戏和书架。最近打开按访问顺序排列，点击标题旁的侧栏图标可以腾出更多空间。' },
       { title: '免费赢筹码', text: '点「免费赢筹码」进入深海寻宝。每次通关都有奖励，余额为零也能玩。' },
@@ -23960,7 +25061,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     guess: [
       {
         title: '生成一个秘密数字',
-        text: '每局开始时，程序会在 1 到 300 之间随机选一个整数，不会联网，也不会偷偷换答案。'
+        text: '从 1 到 1000 随机选一个整数，10 次内猜中即胜。重复或无效输入不消耗次数。'
       },
       {
         title: '输入并提交猜测',
@@ -23986,7 +25087,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       },
       {
         title: '选择你的对手',
-        text: '挑战最多推演 7 层，大师最多 10 层。最小化、收起到托盘或切走页面时，小白会暂停思考。'
+        text: '挑战最多推演 8 层，大师最多 12 层，另算必须应答的冲四。最小化、收起到托盘或切走页面时，小白会暂停思考。'
       },
       {
         title: '悔棋与复盘',
@@ -24000,7 +25101,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       },
       {
         title: '目标 2048',
-        text: '每移动一次会生成一个新方块。尽量把最大数字保持在角落，减少来回摇摆。'
+        text: '每次有效移动出现一个新方块，达成目标前每满 12 步有空位就多一个。尽量把最大数字保持在角落，减少来回摇摆。'
       },
       {
         title: '得分与最佳成绩',
@@ -24021,8 +25122,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         text: '左键翻开格子，右键插旗。数字表示周围八格的地雷数量；在数字上再点一次，若周围旗数正确，会展开相邻格子。'
       },
       {
-        title: '三档棋盘',
-        text: '轻松是 9×9、标准是 12×12、挑战是 16×16。切换难度会立即开始新局。'
+        title: '四档棋盘',
+        text: '轻松 9×9 有 15 雷，标准 12×12 有 35 雷，挑战与大师均为 16×16，分别有 62 和 72 雷。'
       },
       {
         title: '计时与纪录',
@@ -24039,8 +25140,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         text: '把数字按 1、2、3… 的顺序从左到右、从上到下排好，右下角留空。'
       },
       {
-        title: '3×3 与 4×4',
-        text: '3×3 是 8 个数字，4×4 是 15 个数字。切换尺寸会重新打乱。'
+        title: '四种尺寸',
+        text: '从 3×3 到 6×6，按合法滑动打乱，切换尺寸会重新开始。'
       },
       {
         title: '步数与最佳纪录',
@@ -24050,7 +25151,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     pool: [
       {
         title: '单杆练习',
-        text: '选择直线、薄切或长台，击球后可重摆或回放上一杆。回放不计次数，练习不影响称号。'
+        text: '选择直线、薄切或长台，击球后可重摆或回放上一杆。进球且母球未落袋即得 100 / 200 / 300 筹码。回放不发奖、不计次数，练习不影响称号。'
       },
       {
         title: '三种比赛模式',
@@ -24090,11 +25191,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     casino: [
       {
         title: '筹码',
-        text: '初始 10,000 筹码。每天可以在牌桌领取 2,000；余额低于 500 时还能领取一次 1,000 救济。筹码只在本机娱乐，不涉及现金、充值或提现。'
+        text: '初始 10,000 筹码。每天可以在牌桌领取 2,000；可用与存款合计低于 500 时还能领取一次 1,000 救济。点击顶部筹码可打开银行，存款不参与下注，牌局结束后可存取。筹码只在本机娱乐，不涉及现金、充值或提现。'
       },
       {
         title: '深海寻宝',
-        text: '免费翻牌，每翻两张算一次，找齐相同图案就能获得筹码。浅湾 12 次找 6 对得 1,000，珊瑚礁 14 次找 8 对得 2,000，深海 16 次找 10 对得 4,000。失败不扣筹码，每次通关都能再赚。切换海域会重新发牌。'
+        text: '免费翻牌，每翻两张算一次，找齐相同图案就能获得筹码。浅湾 12 次找 6 对得 1,000，珊瑚礁 14 次找 8 对得 2,000，深海 16 次找 10 对得 4,000，海沟 13 次找 10 对得 6,000。失败不扣筹码，每次通关都能再赚。切换海域会重新发牌。'
       },
       {
         title: '继续牌局',
@@ -24102,7 +25203,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       },
       {
         title: '挑战与闲趣杯',
-        text: '每日挑战免费，21 点、骰宝、炸金花按日轮换，净赢一局记一天。本月累计完成 5 天获得月度徽章，每日挑战不奖励筹码，不改变称号。\n\n每次报名闲趣杯用 1,000 筹码，带 10,000 独立筹码依次过三关，每关净赢一局晋级。低于 50 筹码淘汰，离桌可续赛。杯赛中不能借款、领补给或转出筹码。首次夺冠得 2,000 筹码和冠军徽章，重玩不重复发奖。'
+        text: '每日挑战免费，21 点、骰宝、炸金花按日轮换，净赢一局记一天。本月累计完成 5 天获得月度徽章，当天首胜奖励 500 筹码，不改变称号。\n\n每次报名闲趣杯用 1,000 筹码，带 10,000 独立筹码依次过三关，每关净赢一局晋级。低于 50 筹码淘汰，离桌可续赛。杯赛中不能借款、领补给或转出筹码。每次夺冠得 2,000 筹码，首冠另送徽章。'
       },
       {
         title: '信用与桌型',
@@ -24114,15 +25215,19 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       },
       {
         title: '21 点',
-        text: '庄家软 17 要牌，明牌为 A 时先问保险，再和 10 点牌一样检查黑杰克。保险最多为原注一半，庄家黑杰克时 1 赔 2。天然黑杰克赔 6:5。\n\n首两张同点数可再押一注分牌，最多四手。分 A 后每手只补一张。其他手牌首两张 9–11 点可加倍。分牌后的 21 点赔 1:1。各手依次操作，统一结算后可点「复盘」查看每手盈亏。'
+        text: '目标是在不超过 21 点的前提下超过庄家，平点退注。A 作 1 或 11，花牌作 10，可要牌或停牌。庄家软 17 要牌，明牌为 A 时先问保险，再和 10 点牌一样检查黑杰克。保险最多为原注一半，庄家黑杰克时 1 赔 2。天然黑杰克赔 6:5。\n\n首两张同点数可再押一注分牌，最多四手。分 A 后每手只补一张。其他手牌首两张 9–11 点可加倍。分牌后的 21 点赔 1:1。各手依次操作，统一结算后可点「复盘」查看每手盈亏。'
       },
       {
         title: '炸金花',
         text: '与稳守、激进、诈唬三位对手同桌。闷跟只付明牌的一半，也可看牌后跟注、加倍或弃牌。第 5 轮起或只剩两家时，付两倍单注选择对手比牌。牌型从大到小为豹子、顺金、金花、拖拉机、对子、单张。特殊 235 只吃豹子。高额桌和豪客桌的 AI 会参考公开行动调整策略，发牌概率不变。'
       },
       {
-        title: '斗地主 / 麻将',
-        text: '斗地主支持 1/2/3 分抢地主、春天、炸弹翻倍与完整牌型；麻将采用休闲推倒胡，可吃、碰、杠、胡，并带基础番型。AI 农民会配合让牌，麻将 AI 按向听数选择弃牌。'
+        title: '斗地主',
+        text: '三人轮流叫 1 到 3 分，最高分为地主，拿三张底牌先出。两位农民组队，任一人出完即获胜。跟牌须同型同张数且更大，也可不出。两家不出后重新领出。支持顺子、连对、飞机、四带二、炸弹和王炸。炸弹与春天翻倍。'
+      },
+      {
+        title: '麻将',
+        text: '四人推倒胡。摸一张打一张，可吃上家的顺子、碰同牌、开杠补牌。四组顺子或刻子加一对将即可胡，另支持七对。可自摸或接弃牌胡，清一色、混一色、碰碰胡等按番结算，牌墙摸完流局。'
       },
       {
         title: '骰宝',
@@ -24135,6 +25240,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     home: '使用闲趣',
     guess: '猜数字',
     gomoku: '五子棋',
+    xiangqi: '中国象棋',
+    junqi: '军棋',
     tiles: '2048',
     mines: '扫雷',
     puzzle: '数字华容道',
@@ -24145,8 +25252,26 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 
   function openHelpModal() {
     lastFocusedElement = document.activeElement;
-    const entries = HELP_CONTENT[activeGame] || HELP_CONTENT.guess;
-    helpTitle.textContent = HELP_TITLES[activeGame] || '玩法';
+    const rules = activeGame === 'casino' ? window.LeisureCasino.ruleKey() : activeGame;
+    const titles = { blackjack: '21 点', threecard: '炸金花', doudizhu: '斗地主', mahjong: '麻将',
+      sicbo: '骰宝', treasure: '深海寻宝', events: '挑战与闲趣杯' };
+    let entries = [...HELP_CONTENT[activeGame]];
+    if (titles[rules]) {
+      const selected = [titles[rules]];
+      if (rules !== 'treasure' && rules !== 'events') selected.push('继续牌局','自动还款','挑战与闲趣杯');
+      entries = selected.map(title => entries.find(e => e.title === title));
+    }
+    const prizes = window.CasinoCore.WIN_PRIZES[rules === 'tiles' ? 'tiles2048' : rules];
+    if (prizes) {
+      const reward = prizes.slice(1).map(n => n.toLocaleString('zh-CN')).join(' / ');
+      const label = rules === 'guess' ? '用 10 次、8 至 9 次、7 次以内猜中，分别获得' :
+        rules === 'tiles' ? '每局首次合成 2048 获得' : rules === 'puzzle' ? '按 3 至 6 阶分别获得' :
+          '轻松、标准、挑战、大师分别获得';
+      entries.unshift({ title: '胜局奖励', text: label + ' ' + reward + ' 筹码。' });
+    }
+    helpTitle.textContent = (titles[rules] || HELP_TITLES[activeGame]) +
+      (['home','reader'].includes(activeGame) ? '' : ' · 游戏规则');
+    helpBody.scrollTop = 0;
     helpBody.innerHTML = entries
       .map(
         (entry, index) => `
@@ -24160,7 +25285,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       )
       .join('');
 
-    if (window.chrome && window.chrome.webview) {
+    if (activeGame === 'home' && window.chrome && window.chrome.webview) {
       helpBody.innerHTML +=
         '<p class="help-note">桌面版快捷键：按 Ctrl + Shift + H 可快速收起到右下角托盘。</p>';
     }
@@ -24447,9 +25572,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (!button || button.dataset.level === poolDifficultyValue) return;
       poolDifficultyValue = button.dataset.level;
       writeStorage(STORAGE.poolDifficulty, poolDifficultyValue);
-      if (poolGame) poolGame.difficulty = poolDifficultyValue;
-      updatePoolUI();
-      showToast(`小白难度：${button.textContent}`);
+      resetPoolGame();
+      showToast('难度已切换，新一局开始');
     });
     poolNewButton.addEventListener('click', resetPoolGame);
     $('#poolDrills').addEventListener('click', e => {
@@ -24582,7 +25706,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       updateHeaderChips(window.LeisureCasino.getBalance());
     }
     if (chipPill) {
-      chipPill.addEventListener('click', () => setActiveGame('casino'));
+      chipPill.addEventListener('click', () => window.LeisureCasino.bank());
+      $('#retryPrize').addEventListener('click', payPrizes);
     }
     const rankCard = $('#rankCard');
     if (rankCard) {

@@ -18,6 +18,7 @@
       const opts = options || {};
       this.min = Number.isInteger(opts.min) ? opts.min : 1;
       this.max = Number.isInteger(opts.max) ? opts.max : 300;
+      this.limit = opts.limit || Infinity;
       this.random = typeof opts.random === 'function' ? opts.random : Math.random;
       this.reset();
     }
@@ -67,7 +68,7 @@
       };
       this.attempts.push(attempt);
 
-      if (status === 'correct') this.finished = true;
+      if (status === 'correct' || this.attempts.length >= this.limit) this.finished = true;
 
       return {
         ok: true,
@@ -454,7 +455,18 @@
           let openEnds = 0;
           if (inBounds(pr, pc) && board[pr][pc] === EMPTY) openEnds += 1;
           if (inBounds(r, c) && board[r][c] === EMPTY) openEnds += 1;
-          const value = gomokuRunScore(length, openEnds);
+          let value = gomokuRunScore(length, openEnds);
+          // 连子后隔一格仍有同色棋子，补上跳三和跳四的估值。
+          if (inBounds(r,c) && board[r][c] === EMPTY) {
+            let tail = 0;
+            while (inBounds(r+dr,c+dc) && board[r+dr][c+dc] === player) {
+              tail++;
+              r += dr; c += dc;
+            }
+            if (tail && length+tail >= 4) value += 1e6;
+            else if (tail && length+tail === 3 && inBounds(pr,pc) && !board[pr][pc] &&
+              inBounds(r+dr,c+dc) && !board[r+dr][c+dc]) value += 9e4;
+          }
           if (player === aiPlayer) aiScore += value;
           else opponentScore += value;
         }
@@ -474,7 +486,7 @@
 
   // 一个空点每个方向只需要看两边各四格。两位表示一格，3 表示边界。
   // 查表仍使用 PATTERNS 的原始棋形定义，黑白两种结果分开存放。
-  function createGomokuSearch(board, aiPlayer, deadline) {
+  function createGomokuSearch(board, aiPlayer, deadline, unsafe, master) {
     const count = SIZE * SIZE;
     const lines = new Uint16Array(count * 4);
     const near = new Uint8Array(count);
@@ -567,11 +579,12 @@
 
     // 只维护当前层原有数量的最佳候选，不再给全部空点分配对象并排序。
     function order(turn, ply, limit, preferred) {
-      const list = moves[ply] || (moves[ply] = new Int16Array(10));
-      const values = scores[ply] || (scores[ply] = new Float64Array(10));
+      const list = moves[ply] || (moves[ply] = new Int16Array(16));
+      const values = scores[ply] || (scores[ply] = new Float64Array(16));
       let length = 0;
       for (let p = 0; p < count; p++) {
         if (!near[p] || occupied[p]) continue;
+        if (!ply && unsafe.has(p)) continue;
         const i = p * 4;
         const pair = types(lines[i]) | (types(lines[i+1]) << 4) |
           (types(lines[i+2]) << 8) | (types(lines[i+3]) << 12);
@@ -614,7 +627,7 @@
         if (alpha >= beta) return entry.value;
       }
       const low = alpha, high = beta;
-      const limit = ply === 0 ? 10 : depth >= 5 ? 6 : depth >= 3 ? 9 : 7;
+      const limit = ply === 0 ? (master ? 16 : 12) : depth >= 5 ? 7 : depth >= 3 ? 9 : 7;
       const length = order(turn, ply, limit, hit ? entry.move : -1);
       if (!length) return 0;
       const maximizing = turn === aiPlayer;
@@ -629,7 +642,18 @@
         if (hasFiveAt(board, row, col, turn)) {
           value = maximizing ? GOMOKU_SEARCH_WIN - ply : -GOMOKU_SEARCH_WIN + ply;
         } else if (depth === 1) {
-          value = evaluateBoardFor(board, aiPlayer);
+          toggle(pos, turn);
+          const replies = order(3-turn, ply+1, 1, -1);
+          const danger = replies ? scores[ply+1][0] : 0;
+          if (danger >= 1e12) {
+            value = maximizing ? -GOMOKU_SEARCH_WIN + ply+1 : GOMOKU_SEARCH_WIN - ply-1;
+          } else if (danger >= 5e11 && ply < (master ? 16 : 10)) {
+            value = search(3-turn, ply+1, 1, alpha, beta,
+              h1 ^ ZOBRIST.z1[row][col][turn-1], h2 ^ ZOBRIST.z2[row][col][turn-1]);
+          } else if (danger >= 5e9) {
+            value = maximizing ? -GOMOKU_SEARCH_WIN + ply+3 : GOMOKU_SEARCH_WIN - ply-3;
+          } else value = evaluateBoardFor(board, aiPlayer);
+          toggle(pos, turn);
         } else {
           toggle(pos, turn);
           value = search(3 - turn, ply + 1, depth - 1, alpha, beta,
@@ -791,45 +815,51 @@
   }
 
   function chooseHardMove(board, player, master, ranked) {
+    const deadline = performance.now() + (master ? 1500 : 650);
     const openFour = ranked.find(function (move) {
       return move.attack.openFour;
     });
     if (openFour) return { row: openFour.row, col: openFour.col };
     // 先查己方的强制胜，再防对手的活四，避免漏掉一步双冲四。
-    const vcf = vcfSearch(board, player, master ? 14 : 10, Date.now() + (master ? 1400 : 800), ranked);
+    const vcf = vcfSearch(board, player, master ? 16 : 12, Date.now() + (master ? 320 : 170), ranked);
     if (vcf) return vcf;
-
-    const blockOpenFour = ranked.find(move => move.defense.openFour);
-    if (blockOpenFour) return { row: blockOpenFour.row, col: blockOpenFour.col };
-
-    const vct = vctSearch(board, player, master ? 9 : 6, Date.now() + (master ? 1200 : 650), ranked);
+    const vct = vctSearch(board, player, master ? 9 : 6, Date.now() + (master ? 280 : 140), ranked);
     if (vct) return vct;
 
-    // 候选排序已有每个空点的攻防棋形，可直接用来识别威胁。
-    const blockFour = ranked.find(move => move.defense.maxType >= TYPE.four);
-    if (blockFour) return { row: blockFour.row, col: blockFour.col };
-
-    // 自己能造出双活三/双四时优先抢攻，这是五子棋最直接的胜法。
-    const doubleAttack = ranked.find(function (move) {
-      return move.attack.threats >= 2 && move.attack.maxType >= TYPE.openThree;
-    });
-    if (doubleAttack) return { row: doubleAttack.row, col: doubleAttack.col };
-
-    const blockDouble = ranked.find(move => move.defense.threats >= 2);
-    if (blockDouble) return { row: blockDouble.row, col: blockDouble.col };
-
-    // 自己能冲四时优先进攻，否则堵住对手的活三。
-    if (!ranked.some(move => move.attack.maxType >= TYPE.four)) {
-      const blockThree = ranked.find(move => move.defense.maxType >= TYPE.openThree);
-      if (blockThree) return { row: blockThree.row, col: blockThree.col };
+    // 没有强制先手时不能把双活三的交点让给对方。
+    const fork = ranked.find(m => m.defense.threats >= 2);
+    if (fork && !ranked.some(m => m.attack.maxType >= TYPE.four || m.defense.openFour)) {
+      return { row: fork.row, col: fork.col };
     }
 
-    // 从浅到深迭代；超时则保留上一层已经算出的最佳落点。
+    // 双方都可能有连续冲四。对每个候选实际落子，排除已证实会输的应手。
+    // 不把“看上去能冲四”当成必走点，同一条线的两端也要分别验证。
+    const unsafe = new Set();
     let best = ranked[0];
-    const deadline = performance.now() + (master ? 1500 : 650);
+    if (master) {
+      const opponent = 3 - player;
+      const until = Date.now() + 210;
+      const threat = vcfSearch(board, opponent, 12, Math.min(until, Date.now()+60));
+      if (threat) {
+        const candidates = ranked.slice(0,16);
+        const direct = ranked.find(m => m.row === threat.row && m.col === threat.col);
+        if (direct && !candidates.includes(direct)) candidates.push(direct);
+        for (const m of candidates) {
+          if (Date.now() >= until) break;
+          board[m.row][m.col] = player;
+          const loses = vcfSearch(board,opponent,12,until);
+          board[m.row][m.col] = EMPTY;
+          if (loses) unsafe.add(m.row*SIZE+m.col);
+        }
+        const safe = candidates.find(m => !unsafe.has(m.row*SIZE+m.col));
+        if (safe) best = safe;
+        else unsafe.clear();
+      }
+    }
+    // 从浅到深迭代。跳四和活四强制应答会在叶子继续搜索。
     // 超时会中断递归，搜索副本随之丢弃，永不污染玩家棋盘。
-    const search = createGomokuSearch(cloneBoard(board), player, deadline);
-    const maxDepth = master ? 10 : 7;
+    const search = createGomokuSearch(cloneBoard(board), player, deadline, unsafe, master);
+    const maxDepth = master ? 12 : 8;
     for (let depth = 2; depth <= maxDepth; depth += 1) {
       try {
         const result = search(depth);
@@ -864,7 +894,7 @@
     }
 
     if (level === 'easy') {
-      const poolSize = Math.min(6, ranked.length);
+      const poolSize = Math.min(3, ranked.length);
       const pool = ranked.slice(0, poolSize);
       // 偏向排名靠前的选择，但保留变化。
       const index = Math.min(pool.length - 1, Math.floor(Math.pow(rng(), 1.8) * pool.length));
@@ -872,7 +902,11 @@
     }
 
     if (level === 'normal') {
-      return { row: ranked[0].row, col: ranked[0].col };
+      const forced = vcfSearch(board,player,4,Date.now()+35,ranked);
+      if (forced) return forced;
+      const block = ranked.find(move => move.defense.openFour || move.defense.threats >= 2);
+      const choice = block || ranked[0];
+      return { row: choice.row, col: choice.col };
     }
 
     return chooseHardMove(board, player, level === 'master', ranked);
@@ -1029,6 +1063,7 @@
       });
 
       const spawned = this.spawn();
+      if (this.moves % 12 === 0 && !this.won) this.spawn();
       this.over = !this.canMove();
 
       return {
@@ -1051,9 +1086,10 @@
   /* ------------------------------------------------------------------ */
 
   const MINE_LEVELS = {
-    easy: { rows: 9, cols: 9, mines: 14, label: '轻松' },
-    normal: { rows: 12, cols: 12, mines: 32, label: '标准' },
-    hard: { rows: 16, cols: 16, mines: 56, label: '挑战' }
+    easy: { rows: 9, cols: 9, mines: 15, label: '轻松' },
+    normal: { rows: 12, cols: 12, mines: 35, label: '标准' },
+    hard: { rows: 16, cols: 16, mines: 62, label: '挑战' },
+    master: { rows: 16, cols: 16, mines: 72, label: '大师' }
   };
 
   class Minesweeper {
@@ -1257,22 +1293,24 @@
     }
 
     shuffle() {
-      const steps = this.size * this.size * 80;
-      let previousBlank = -1;
-      for (let step = 0; step < steps; step += 1) {
-        const blank = this.tiles.indexOf(0);
-        const options = this.neighborsOf(blank).filter(function (index) {
-          return index !== previousBlank;
-        });
-        if (options.length === 0) continue;
-        const target = options[Math.floor(this.random() * options.length)];
-        this.swap(blank, target);
-        previousBlank = blank;
+      // 从多个合法滑动序列中选离终点更远的一局，保留可解性。
+      const size = this.size;
+      let best, distance = -1, previousBlank = -1;
+      for (let sample = 0; sample < 8; sample++) {
+        for (let step = 0; step < size*size*24 + 1; step++) {
+          const blank = this.tiles.indexOf(0);
+          const options = this.neighborsOf(blank).filter(i => i !== previousBlank);
+          this.swap(blank, options[Math.floor(this.random()*options.length)]);
+          previousBlank = blank;
+        }
+        const score = this.tiles.reduce((sum,v,i) => v ? sum + Math.abs(i%size - (v-1)%size)
+          + Math.abs(Math.floor(i/size)-Math.floor((v-1)/size)) : sum, 0);
+        if (score > distance) { distance = score; best = this.tiles.slice(); }
       }
+      this.tiles = best;
       this.moves = 0;
       this.started = false;
-      this.solved = this.isSolved();
-      if (this.solved) this.shuffle();
+      this.solved = false;
     }
 
     neighborsOf(index) {
@@ -2448,7 +2486,12 @@
           let cut = Math.abs(approach - targetAngle);
           while (cut > Math.PI) cut = Math.abs(cut - Math.PI * 2);
           if (cut > 1.24) continue;
-          const score =
+          // 用碰撞后的白球切向方向评估落袋风险。
+          const tangent = Math.sin(approach-targetAngle);
+          const scratch = ['hard','master'].includes(this.difficulty) && Math.abs(tangent) > 0.12 &&
+            this.pockets.some(hole => pointSegmentDistance(hole.x,hole.y,ghostX,ghostY,
+              ghostX-uy*tangent*430,ghostY+ux*tangent*430) < r*1.65);
+          const score = (scratch ? 0.25 : 1) *
             (1 / (1 + cueDistance / 260)) *
             (1 / (1 + targetDistance / 340)) *
             Math.cos(cut) *
@@ -2476,13 +2519,14 @@
       }
       const best = this.bestPotShot(targets);
       const error = {
-        easy: 0.02,
-        normal: 0.004,
-        hard: 0.0008
+        easy: 0.014,
+        normal: 0.0028,
+        hard: 0.00055,
+        master: 0.00012
       }[this.difficulty] || 0.004;
       if (best) {
         const angle = best.angle + (this.random() * 2 - 1) * error;
-        const power = clamp(best.power + (this.random() * 2 - 1) * 8, 24, 88);
+        const power = clamp(best.power + (this.random() * 2 - 1) * ({ easy: 7, normal: 5, hard: 3, master: 1 }[this.difficulty] || 5), 24, 88);
         return { angle: angle, power: power };
       }
 
@@ -2557,7 +2601,319 @@
     }
   }
 
+  // 两套规则共享局面表示。正数是先走的红方，负数是电脑，0 表示空位。
+  // 规则和搜索封装在同一个工厂中，以便在离线 Worker 中执行。
+  function createStrategyGames() {
+    const levels = { easy: '轻松', normal: '标准', hard: '挑战', master: '大师' };
+    const chinese = ['','帅','仕','相','马','车','炮','兵'];
+    const black = ['','将','士','象','马','车','炮','卒'];
+    const army = ['','军旗','地雷','炸弹','工兵','排长','连长','营长','团长','旅长','师长','军长','司令'];
+    const camps = new Set([11,13,17,21,23,36,38,42,46,48]);
+    const bases = new Set([1,3,56,58]);
+    const orthogonal = [[-1,0],[1,0],[0,1],[0,-1]];
+    const diagonal = [[1,1],[1,-1],[-1,1],[-1,-1]];
+    const horse = [[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[-1,2],[1,-2],[-1,-2]];
+    const inside = (r,c) => r >= 0 && r < 10 && c >= 0 && c < 9;
+    const name = (kind,p) => (kind === 'junqi' ? army : p < 0 ? black : chinese)[Math.abs(p)];
+
+    // 公路与铁路同时用于走子和画线。前线之间仅有左、中、右三条通道。
+    const roads = Array.from({ length: 60 }, () => []);
+    const rails = roads.map(() => []);
+    for (let i = 0; i < 60; i++) {
+      const r = Math.floor(i / 5), c = i % 5;
+      for (const [dr,dc] of [...orthogonal,...diagonal]) {
+        const y = r + dr, x = c + dc, j = y * 5 + x;
+        if (y < 0 || y > 11 || x < 0 || x > 4) continue;
+        if (dr && dc && !camps.has(i) && !camps.has(j)) continue;
+        const bridge = r + y === 11;
+        if (bridge && c % 2) continue;
+        roads[i].push(j);
+        if (bridge || (!dr && [1,5,6,10].includes(r)) ||
+            (!dc && (c === 0 || c === 4) && r >= 1 && y >= 1 && r <= 10 && y <= 10)) rails[i].push(j);
+      }
+    }
+
+    function initial(kind, random = Math.random) {
+      const board = Array(kind === 'junqi' ? 60 : 90).fill(0);
+      for (const side of [-1,1]) {
+        const place = (i,p) => { board[side === 1 ? board.length - 1 - i : i] = p * side; };
+        if (kind === 'xiangqi') {
+          [5,4,3,2,1,2,3,4,5].forEach((p,i) => place(i,p));
+          [19,25].forEach(i => place(i,6));
+          [27,29,31,33,35].forEach(i => place(i,7));
+        } else {
+          const free = Array.from({ length: 30 }, (_,i) => i).filter(i => !camps.has(i));
+          const put = (piece, valid) => {
+            const options = free.filter(valid);
+            const i = options[Math.floor(random() * options.length)];
+            free.splice(free.indexOf(i), 1);
+            place(i, piece);
+          };
+          put(1, i => bases.has(i));
+          for (let n = 0; n < 3; n++) put(2, i => i < 10 && !bases.has(i));
+          put(5, i => bases.has(i));
+          for (let n = 0; n < 2; n++) put(3, i => i < 25);
+          for (const piece of [4,4,4,5,5,6,6,6,7,7,8,8,9,9,10,10,11,12]) put(piece, () => true);
+        }
+      }
+      return board;
+    }
+
+    function checked(b,side) {
+      const king = b.indexOf(side);
+      if (king < 0) return true;
+      const r = Math.floor(king / 9), c = king % 9;
+      for (const [dr,dc] of orthogonal) {
+        let screen = false;
+        for (let d = 1; inside(r + dr*d,c + dc*d); d++) {
+          const p = b[king + (9*dr+dc)*d];
+          if (!p) continue;
+          if (screen) {
+            if (p === -6*side) return true;
+            break;
+          }
+          if (p === -5*side || (!dc && p === -side)) return true;
+          if (d === 1 && p === -7*side && (dr === -side || !dr)) return true;
+          screen = true;
+        }
+      }
+      for (const [dr,dc] of horse) {
+        if (inside(r+dr,c+dc) && b[king+dr*9+dc] === -4*side &&
+            !b[king + 9*Math.sign(dr) + Math.sign(dc)]) return true;
+      }
+      return false;
+    }
+
+    function chessMoves(b, side) {
+      const moves = [];
+      for (let from = 0; from < 90; from++) {
+        const piece = b[from];
+        if (piece * side <= 0) continue;
+        const r = Math.floor(from/9), c = from % 9;
+        const ownHalf = y => side > 0 ? y >= 5 : y < 5;
+        const add = (y,x) => {
+          if (!inside(y,x)) return;
+          const to = y*9+x, target = b[to];
+          if (target * side > 0 || target === -side) return;
+          b[from] = 0;
+          b[to] = piece;
+          if (!checked(b,side)) moves.push({ from,to,piece,target,result: piece });
+          b[from] = piece;
+          b[to] = target;
+        };
+        const type = Math.abs(piece);
+        if (type <= 2) {
+          for (const [dr,dc] of type === 1 ? orthogonal : diagonal) {
+            const y = r + dr, x = c + dc;
+            if (x >= 3 && x <= 5 && (side > 0 ? y >= 7 : y <= 2)) add(y,x);
+          }
+        } else if (type === 3) {
+          for (const [dr,dc] of diagonal) {
+            if (ownHalf(r+2*dr) && !b[from+dr*9+dc]) add(r+2*dr,c+2*dc);
+          }
+        } else if (type === 4) {
+          for (const [dr,dc] of horse) {
+            if (!b[from+Math.trunc(dr/2)*9+Math.trunc(dc/2)]) add(r+dr,c+dc);
+          }
+        } else if (type === 7) {
+          add(r-side,c);
+          if (!ownHalf(r)) { add(r,c-1); add(r,c+1); }
+        } else {
+          for (const [dr,dc] of orthogonal) {
+            let screen = false;
+            for (let y = r+dr,x = c+dc; inside(y,x); y+=dr,x+=dc) {
+              if (!b[y*9+x]) {
+                if (!screen) add(y,x);
+              } else if (type === 5 || screen) {
+                add(y,x);
+                break;
+              } else screen = true;
+            }
+          }
+        }
+      }
+      return moves;
+    }
+
+    // 炸弹同归于尽，工兵排雷，其他部队大吃小。所有地雷清除后才能夺旗。
+    function armyMoves(b,side) {
+      const moves = [];
+      const guarded = b.includes(-side*2);
+      for (let from = 0; from < 60; from++) {
+        const piece = b[from], rank = piece*side;
+        if (rank < 3 || bases.has(from)) continue;
+        const destinations = new Set(roads[from]);
+        if (rank === 4) {
+          const seen = new Set([from]);
+          for (const i of seen) {
+            for (const j of rails[i]) {
+              if (!b[j]) seen.add(j);
+              destinations.add(j);
+            }
+          }
+        } else {
+          for (const start of rails[from]) {
+            const delta = start-from;
+            for (let i=from; rails[i].includes(i+delta); i+=delta) {
+              destinations.add(i+delta);
+              if (b[i+delta]) break;
+            }
+          }
+        }
+        for (const to of destinations) {
+          const target = b[to], defender = -target*side;
+          if (defender < 0 || (target && camps.has(to)) || (defender === 1 && guarded)) continue;
+          let result = piece;
+          if (target) {
+            if (rank === 3 || defender === 3 || rank === defender) result = 0;
+            else if (defender === 2 ? rank !== 4 : rank < defender) result = target;
+          }
+          moves.push({ from,to,piece,target,result });
+        }
+      }
+      return moves;
+    }
+
+    const legal = (kind,b,side) => kind === 'xiangqi' ? chessMoves(b,side) : armyMoves(b,side);
+    function play(b,m) {
+      const next = b.slice();
+      next[m.from] = 0;
+      next[m.to] = m.result;
+      return next;
+    }
+    const key = (b,turn) => turn + ':' + b.join(',');
+    function outcome(kind,b,turn,history,quiet) {
+      if (!b.includes(turn)) return { winner: -turn, text: '夺取军旗' };
+      if (!legal(kind,b,turn).length) return {
+        winner: -turn, text: kind === 'xiangqi' ? (checked(b,turn) ? '将死' : '困毙') : '无子可走'
+      };
+      const position = key(b,turn);
+      if (quiet >= 120 || history.filter(item => item === position).length >= 3) {
+        return { winner: 0, text: quiet >= 120 ? '连续 120 步未吃子' : '三次重复局面' };
+      }
+      return null;
+    }
+
+    const values = {
+      xiangqi: [0,20000,220,235,425,970,460,105],
+      junqi: [0,20000,370,590,330,115,145,185,250,335,460,620,840]
+    };
+    function evaluate(kind,b,turn) {
+      const chess = kind === 'xiangqi';
+      const value = values[kind];
+      let score = 0;
+      const redFlag = chess ? -1 : b.indexOf(1), blueFlag = chess ? -1 : b.indexOf(-1);
+      const noRedMines = !chess && !b.includes(2), noBlueMines = !chess && !b.includes(-2);
+      for (let i = 0; i < b.length; i++) {
+        if (!b[i]) continue;
+        const side = Math.sign(b[i]), type = Math.abs(b[i]);
+        const j = side > 0 ? b.length-1-i : i;
+        let v = value[type];
+        if (chess) {
+          const y = Math.floor(j/9), center = 4-Math.abs(4-j%9);
+          if (type === 7) v += y >= 5 ? 75+center*12-Math.abs(7-y)*8 : y*5;
+          if (type === 4) v += center*10+Math.min(y,9-y)*9;
+          if (type === 5 || type === 6) v += center*4+Math.min(y,7)*3;
+        } else if (type > 2) {
+          const target = side > 0 ? blueFlag : redFlag;
+          const distance = Math.abs(Math.floor(i/5)-Math.floor(target/5))+Math.abs(i%5-target%5);
+          if (bases.has(i)) v = 25;
+          else {
+            v += (15-distance) * ((side > 0 ? noBlueMines : noRedMines) ? 19 : 6);
+            if (camps.has(i)) v += 38;
+            if (rails[i].length) v += type === 4 ? 46 : 14;
+            if (type === 4 && !(side > 0 ? noBlueMines : noRedMines)) v += 130;
+          }
+        }
+        score += side * v;
+      }
+      return score * turn;
+    }
+
+    function choose(kind,board,side,difficulty,history = []) {
+      const tier = Math.max(0,Object.keys(levels).indexOf(difficulty));
+      const limit = [2,3,5,7][tier];
+      const deadline = performance.now() + [110,260,550,1050][tier];
+      const mate = 100000, timeout = {};
+      const table = new Map(), path = new Set(), value = values[kind];
+      const chess = kind === 'xiangqi';
+      const root = legal(kind,board,side);
+      if (!root.length) return null;
+      // 标准起手先出马护中卒，避免浅层搜索用炮换掉有车保护的马。
+      if (chess && tier >= 2 && side === -1 && history.length === 2 && !checked(board,side)) {
+        const start = initial(kind);
+        const first = chessMoves(start,1).find(m => key(play(start,m),-1) === key(board,-1));
+        if (first && !first.target) {
+          const right = first.from % 9 > 4;
+          const reply = root.find(m => m.from === (right ? 7 : 1) && m.to === (right ? 24 : 20));
+          if (reply) return { from: reply.from, to: reply.to };
+        }
+      }
+      let best = root[0], nodes = 0;
+      function search(b,turn,depth,ply,alpha,beta) {
+        if ((++nodes & 63) === 0 && performance.now() > deadline) throw timeout;
+        if (!b.includes(turn)) return -mate + ply;
+        const position = key(b,turn);
+        if (ply && (path.has(position) || history.filter(k => k === position).length >= 2)) return 0;
+        const cached = table.get(position);
+        if (cached && cached.depth >= depth) return cached.score;
+        const inCheck = chess && checked(b,turn);
+        const moves = ply ? legal(kind,b,turn) : root;
+        if (!moves.length) return -mate + ply;
+        // 到达常规深度后先算完吃回和应将，再评估子力，减少贪吃失子。
+        let score = -Infinity;
+        if (depth <= 0) {
+          const stand = evaluate(kind,b,turn);
+          if (depth <= -[0,1,3,5][tier]) return stand;
+          if (!inCheck) {
+            score = stand;
+            if (score >= beta) return score;
+            alpha = Math.max(alpha, score);
+          }
+        }
+        const preferred = ply ? cached?.move : best;
+        for (const m of moves) {
+          const gain = m.result === m.target ? 0 : value[Math.abs(m.target)];
+          m.order = (preferred?.from === m.from && preferred.to === m.to ? 1000000 : 0)
+            + (m.target ? gain*10 - value[Math.abs(m.piece)] : 0);
+        }
+        moves.sort((a,b) => b.order - a.order);
+        const start = alpha;
+        let move = null;
+        path.add(position);
+        for (const m of moves) {
+          if (depth <= 0 && !inCheck && !m.target) continue;
+          const next = play(b,m);
+          const current = -search(next,-turn,depth-1,ply+1,-beta,-alpha);
+          if (current > score) { score = current; move = m; }
+          alpha = Math.max(score,alpha);
+          if (alpha >= beta) break;
+        }
+        path.delete(position);
+        if (score > start && score < beta && depth > 0) table.set(position,{ depth,score,move });
+        if (!ply && move) best = move;
+        return score;
+      }
+      for (let depth=1; depth<=limit; depth++) {
+        try {
+          if (Math.abs(search(board,side,depth,0,-Infinity,Infinity)) > mate-100) break;
+        } catch (error) {
+          if (error !== timeout) throw error;
+          break;
+        }
+      }
+      return { from: best.from, to: best.to };
+    }
+
+    function workerSource() {
+      return `const engine = (${createStrategyGames.toString()})();
+        self.onmessage = e => self.postMessage(engine.choose(...e.data));`;
+    }
+    return { levels, name, initial, legal, play, checked, key, outcome, choose, workerSource, camps, bases, roads, rails };
+  }
+
   return {
+    strategy: createStrategyGames(),
     SIZE: SIZE,
     EMPTY: EMPTY,
     BLACK: BLACK,
