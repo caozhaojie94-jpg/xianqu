@@ -5685,20 +5685,8 @@ html.compact-nav { --pane: 83px; }
   box-shadow: inset 0 0 0 2px #95511a88,inset 0 0 0 4px #fff7c450,
     inset 0 0 24px #994a136b,0 4px #8b481d,0 10px 24px -10px #5e340d69;
 }
-.board-junqi {
-  width: min(99cqw,72.7cqh,710px);
-  aspect-ratio: 1000/1340;
-  background: linear-gradient(135deg,#274740,#132d2d 61%,#345548);
-  box-shadow: inset 0 0 0 1px #927445, inset 0 2px 3px #ffe8b97a,
-    0 4px 0 #102b27, 0 13px 23px -8px #10291d4d;
-}
 .strategy-lines, .strategy-cells { position: absolute; inset: 0; width: 100%; height: 100%; }
 .strategy-cells { display: grid; grid-template: repeat(10,1fr) / repeat(9,1fr); }
-.board-junqi .strategy-cells {
-  inset: 1.71642% 1.5%; width: auto; height: auto;
-  grid-template: repeat(6,102fr) 70fr repeat(6,102fr) / repeat(5,1fr);
-}
-.board-junqi .strategy-cells::before { content: ''; grid-column: 1/-1; grid-row: 7; }
 .strategy-cells button {
   position: relative; border: 0; display: grid; place-items: center;
   min-height: 0; min-width: 0; background: transparent; padding: 0; touch-action: manipulation;
@@ -5717,43 +5705,10 @@ html.compact-nav { --pane: 83px; }
   transition: transform .16s var(--press);
 }
 .strategy-cells .red span { color: #b21d13; }
-.board-junqi .strategy-cells button span {
-  --enamel: #183f6b;
-  width: 75%; height: 74%;
-  border: .22cqw solid #9d8f72; border-radius: 1.4cqw;
-  background: linear-gradient(157deg,#fffef7 15%,#f4f5ed 64%,#d9e1da);
-  color: var(--enamel);
-  box-shadow: inset 0 .42cqw .18cqw #fff, inset 0 -.4cqw .25cqw #a47d4922,
-    0 .22cqw #c3af89,0 .6cqw .1cqw #937c55,0 .9cqw .94cqw #23312473;
-  font: 780 4.63cqw/1 var(--font-piece);
-  padding-bottom: .27cqw;
-  text-shadow: 0 .18cqw white;
-  letter-spacing: .045em; text-indent: .045em;
-}
-.board-junqi .strategy-cells button span::before {
-  content: ''; position: absolute; inset: .49cqw; border: max(.8px,.22cqw) solid var(--enamel);
-  opacity: .55; border-radius: .85cqw; pointer-events: none;
-}
-.board-junqi .strategy-cells .red span {
-  --enamel: #a72c1c;
-  background: linear-gradient(157deg,#fffdf4 12%,#fff2d6 65%,#f5dfad);
-}
-.board-junqi .strategy-cells :is([data-piece="1"],[data-piece="-1"]) span {
-  background: linear-gradient(155deg, #ffffff2e, #0002), var(--enamel);
-  color: #ffe9aa; text-shadow: 0 .2cqw #230c08;
-  border-color: #ffe3a0;
-  box-shadow: inset 0 .25cqw .26cqw #ffffff63,0 .54cqw #73572e,0 .8cqw 1cqw #32240e6e;
-}
-.board-junqi .strategy-cells :is([data-piece="1"],[data-piece="-1"]) span::before {
-  border-color: currentColor; opacity: 1;
-}
 .strategy-cells button:enabled:hover span { transform: translateY(-.35cqw); }
 .strategy-cells button:active span { transform: scale(.96); }
-.strategy-cells button.base::before { content: ''; position: absolute; inset: 3% 6%; background: #a78342; border: .36cqw solid #fff1bd; box-shadow: 0 0 0 .28cqw #96723a; border-radius: 2cqw; }
 .strategy-cells button.selected span { outline: .56cqw solid #0075ea; transform: translateY(-.4cqw); }
 .strategy-cells button.landed:not(.selected) span { outline: .42cqw solid #08897a; }
-.board-junqi .strategy-cells button.selected span { outline: .68cqw solid #0079be; transform: translateY(-.45cqw); }
-.board-junqi .strategy-cells button.landed:not(.selected) span { outline-color: #007065; }
 .strategy-cells :is(.origin,.landed:not([data-piece="0"]) span)::after {
   content: ''; position: absolute; width: 1.6cqw; height: 1.6cqw;
   background: #04786a; border-radius: 50%; box-shadow: 0 0 0 .25cqw #ffe5aa;
@@ -5763,7 +5718,6 @@ html.compact-nav { --pane: 83px; }
   content: ''; position: absolute; width: 3.4cqw; height: 3.4cqw;
   background: #0075ea; box-shadow: 0 0 0 .38cqw #fff; border-radius: 50%;
 }
-.board-junqi .strategy-cells button.possible::after { background: #0074b4; box-shadow: 0 0 0 .45cqw #fff9e7,0 0 0 .85cqw #126ba066; }
 .strategy-cells button.possible.enemy::after { top: 4%; right: 5%; width: 2cqw; height: 2cqw; }
 .match-side {
   display: flex; flex-direction: column; gap: clamp(16px,3.2vh,30px); min-width: 0;
@@ -5799,7 +5753,145 @@ html.compact-nav { --pane: 83px; }
 @media (max-width: 725px) {
   .match-layout { grid-template-columns: 1fr; height: auto; }
   .match-stage { height: min(700px,110vw); }
-  .board-junqi { width: min(98cqw,73cqh); }
+}
+
+/* 军棋。棋盘与 SVG 共用站点，四国每条边各六排，棋面方向始终朝向玩家。 */
+.army-layout { --jade: #146957; --jade-tint: #13776216; max-width: 1210px; grid-template-columns: minmax(0,1fr) clamp(225px,24vw,302px); gap: clamp(10px,1.6vw,28px); }
+[data-scheme=dark] .army-layout { --jade: #88dac0; --jade-tint: #83d2b71e; }
+.army-map {
+  width: min(99cqw,71.8cqh,775px); aspect-ratio: 1000/1360; border-radius: 4.4%;
+  background: linear-gradient(145deg,#386451,#0b2823 44%,#2c4f43);
+  box-shadow: inset 0 0 0 1px #0e3731, inset 0 1px 3px #f7e1ad77,
+    0 4px 0 #0d3029,0 15px 32px -12px #112f28a6;
+}
+.army-map.cross { width: min(99cqw,97cqh,1060px); aspect-ratio: 1; border-radius: 2.6%; }
+.field-cells { position: absolute; inset: 0; }
+.field-cells button {
+  --tile-w: 15.35cqw; --tile-h: 7.65cqw; --thick: .47cqw; --corner: 1.33cqw; --type: 4.65cqw;
+  position: absolute; translate: -50% -50%; padding: 0;
+  width: 18.9%; height: 7.46%; display: grid; place-items: center; background: none;
+  border: 0; outline-offset: -2px; border-radius: var(--corner); touch-action: manipulation;
+}
+.cross .field-cells button {
+  --tile-w: 5.23cqw; --tile-h: 4.7cqw; --thick: .24cqw; --corner: .76cqw;
+  --type: 2.18cqw; width: 5.65%; height: 5.65%;
+}
+.field-cells button:not(:disabled):active { transform: none; }
+.field-cells button:disabled { opacity: 1; filter: none; cursor: default; }
+.army-layout [data-seat="0"] { --ink: #aa3021; --back: #bf4734; --glaze: #ffe6be; }
+.army-layout [data-seat="1"] { --ink: #1b4677; --back: #285d94; --glaze: #d2e6f5; }
+.army-layout [data-seat="2"] { --ink: #0f614b; --back: #138164; --glaze: #b7ecd5; }
+.army-layout [data-seat="3"] { --ink: #82410d; --back: #b57128; --glaze: #f6d180; }
+.army-layout [data-seat="-1"] { --ink: #143c3d; --back: #376d67; }
+.field-cells button span {
+  display: grid; place-items: center; position: relative; width: var(--tile-w); height: var(--tile-h);
+  border-radius: var(--corner); color: var(--ink); white-space: nowrap;
+  background: linear-gradient(159deg,#fffef3 8%,color-mix(in srgb, var(--glaze),white 46%) 64%,var(--glaze));
+  box-shadow: inset 0 var(--thick) var(--thick) #fff9,inset 0 calc(var(--thick)*-1) var(--thick) #a074342e,
+    0 var(--thick) #c6ab7d,0 calc(1.45 * var(--thick)) #827049,
+    0 calc(2 * var(--thick)) calc(2.8 * var(--thick)) #011d19ba;
+  font: 820 var(--type)/1 var(--font-piece); text-shadow: 0 1px #fff;
+  transition: transform .17s var(--press), outline .12s ease;
+}
+.field-cells button span::before {
+  content: ''; position: absolute; inset: calc(1.1 * var(--thick)); opacity: .57;
+  border: max(1px,.185cqw) solid currentColor; border-radius: calc(.59 * var(--corner));
+}
+.field-cells button:is(.standard,.face-down) span {
+  color: #ffe1a2; background: linear-gradient(155deg,#fff2,transparent 45%,#0817183d),var(--back);
+  text-shadow: 0 1px #351d0c; box-shadow: inset 0 0 0 1px #f3d291, inset 0 2px 2px #fff5,
+    0 var(--thick) #9b753b,0 calc(2 * var(--thick)) calc(2 * var(--thick)) #011e19b3;
+}
+.field-cells .face-down span { overflow: hidden; }
+.field-cells .face-down span::after {
+  position: absolute; content: ''; inset: 14% 12%;
+  background: repeating-linear-gradient(135deg,#ffffff1f 0 1px,transparent 1px 4px);
+  mask-image: linear-gradient(90deg,black,transparent 39% 61%,black);
+}
+.field-cells .face-down svg { height: 65%; position: absolute; }
+.cross .field-cells button span { font-family: var(--font-ui); font-weight: 710; }
+.cross .field-cells button:not(.face-down) span::before { inset: auto 17% 4%; height: .26cqw; background: currentColor; border: none; opacity: .78; }
+.cross .field-cells button[data-seat="3"]:not(.face-down,.standard) span { background: linear-gradient(150deg,#fff1c4,#ffcd67); }
+.cross .field-cells button[data-seat="2"]:not(.face-down,.standard) span { background: linear-gradient(150deg,#dafff0,#91e4bf); }
+.cross .field-cells button[data-seat="0"]:not(.face-down,.standard) span { background: linear-gradient(150deg,#fff6ed,#ffc9b4); }
+.field-cells .fort:not(:has(span))::before {
+  content: ''; position: absolute; width: 58%; height: 56%; border-radius: var(--corner);
+  border: 2px solid #d1aa5b; background: #896c3f;
+}
+.field-cells :is(.possible,.origin)::after {
+  content: ''; position: absolute; width: calc(var(--type)*.78); height: calc(var(--type)*.78);
+  background: #ffda74; border-radius: 50%; box-shadow: 0 0 0 2px #2e4733,0 0 0 4px #edc360aa;
+}
+.field-cells .origin:not(.possible)::after { background: #a5fff0; box-shadow: 0 0 0 1px #144632,0 0 0 3px #7aeaca9e; }
+.field-cells .possible.attack::after { top: 0; right: 0; background: #d64121; box-shadow: 0 0 0 2px #ffe99c; }
+.field-cells button.landed span { outline: max(2px,var(--thick)) solid #7dffe6; }
+.field-cells button:enabled:hover span { transform: translateY(-.42cqw); }
+.field-cells button:active span { transform: scale(.96); }
+.field-cells button.selected span, .field-cells button.possible.attack span {
+  outline: max(2px,var(--thick)) solid #ffcc52; transform: translateY(-.45cqw);
+}
+.field-cells button.selected span { background: linear-gradient(#fff1ae,#ffca56); }
+.field-cells button span { pointer-events: none; }
+.cross .field-cells button:is(:hover,:focus-visible) span { transform: translateY(-.27cqw); }
+.field-lens:not([hidden]) {
+  position: absolute; inset: 2% auto auto 2%; width: 30%; height: 30%; display: grid; place-content: center;
+  pointer-events: none; border-radius: 7%; color: #f8d899; background: #0e3432f5; text-align: center;
+}
+.field-lens small { font-size: 3cqw; font-weight: 600; }
+.field-lens strong {
+  display: block; margin-top: 2cqw; padding: 1.2cqw 2cqw; font: bold 7cqw/1.2 var(--font-piece);
+  border-radius: 1.6cqw; background: var(--glaze); color: var(--ink);
+  box-shadow: inset 0 0 0 .44cqw #fff7db,0 .56cqw #b89968;
+}
+.army-panel { padding: clamp(14px,1.8vw,24px); gap: clamp(13px,2.45vh,24px); }
+.army-panel .match-state { font-size: clamp(14px,1.4vw,19px); line-height: 1.35; }
+.army-panel .match-top small { white-space: nowrap; }
+.army-seal {
+  flex: none; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center;
+  color: #ffefbd; background: linear-gradient(145deg,var(--back),var(--ink)); box-shadow: inset 0 1px #ffffff50,0 4px 9px -5px var(--back);
+}
+.army-seal svg { width: 69%; }
+.formation { margin-left: auto; border: 0; padding: 6px 10px; border-radius: 10px; font-size: 12px; color: var(--jade); background: var(--jade-tint); white-space: nowrap; font-weight: 670; }
+.army-modes { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); background: var(--card-soft); border-radius: 16px; padding: 4px; gap: 3px; }
+.army-modes button {
+  grid-column: span 2; border: 0; padding: 0; min-width: 0; height: clamp(28px,4.3vh,36px);
+  border-radius: 12px; font: 600 clamp(12px,1.04vw,14px)/1 var(--font-ui);
+  color: var(--text-2); background: transparent; transition: background .18s ease,transform .18s var(--press);
+}
+.army-modes button:nth-child(n+4) { grid-column: span 3; }
+.army-modes button:not(.is-active):hover, .formation:hover { background: var(--jade-tint); }
+.army-modes button.is-active, .formation[aria-pressed=true] { color: #fff; background: #166d5a; box-shadow: 0 3px 6px -3px #104f45aa; }
+.army-modes button:active { transform: scale(.96); }
+.army-panel .match-caption .match-value { color: var(--jade); }
+.army-sides { display: grid; gap: 2px; }
+.army-sides > div { display: flex; align-items: center; gap: 7px; font-size: 13px; padding: 6px 7px; border-radius: 9px; }
+.army-sides svg { width: 19px; height: 19px; color: var(--back); fill: currentColor; }
+.army-sides span { margin-left: auto; color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.army-sides .active { background: var(--jade-tint); }
+.army-sides .out { opacity: .62; }
+.army-panel .match-last { min-height: 78px; }
+.army-panel .match-actions .primary-button { background: #136955; color: #fff; box-shadow: 0 4px 10px -5px #095a4588; }
+.army-panel .match-actions .primary-button:hover { background: #0e594a; }
+@media (max-height: 715px), (max-width: 950px) {
+  .army-panel { padding: 14px; gap: 11px; border-radius: 20px; }
+  .army-panel .match-top { gap: 7px; }
+  .army-panel .match-top small { font-size: 11px; }
+  .army-seal { width: 34px; height: 34px; border-radius: 11px; }
+  .army-panel .match-last { padding: 7px 10px; min-height: 58px; }
+  .army-panel .match-last strong { font-size: 12px; margin-top: 1px; line-height: 1.4; }
+  .army-panel .match-caption { margin-bottom: 5px; }
+  .army-sides > div { padding: 4px 6px; }
+  .army-panel .match-actions button { min-height: 34px; }
+}
+@media (max-height: 590px) {
+  .army-panel { padding: 11px; gap: 7px; }
+  .army-sides > div { padding-block: 2px; }
+  .army-panel .match-last { min-height: 48px; padding: 4px 8px; }
+  .army-panel .match-last small { display: none; }
+}
+@media (max-width: 725px) {
+  .army-layout { grid-template-columns: 1fr; }
+  .army-layout .match-stage:has(.cross) { height: min(700px,92vw); }
 }
 
   </style>
@@ -10083,7 +10175,7 @@ html.compact-nav { --pane: 83px; }
           <span class="shortcut-keys"><kbd>Ctrl</kbd><span>+</span><kbd>Shift</kbd><span>+</span><kbd>H</kbd></span>
           快速收起
         </p>
-        <p class="version">闲趣 for Desktop · 1.32.0</p>
+        <p class="version">闲趣 for Desktop · 1.33.0</p>
       </footer>
     </aside>
 
@@ -13657,44 +13749,450 @@ html.compact-nav { --pane: 83px; }
       return moves;
     }
 
-    // 炸弹同归于尽，工兵排雷，其他部队大吃小。所有地雷清除后才能夺旗。
-    function armyMoves(b,side) {
-      const moves = [];
-      const guarded = b.includes(-side*2);
-      for (let from = 0; from < 60; from++) {
-        const piece = b[from], rank = piece*side;
-        if (rank < 3 || bases.has(from)) continue;
-        const destinations = new Set(roads[from]);
-        if (rank === 4) {
-          const seen = new Set([from]);
-          for (const i of seen) {
-            for (const j of rails[i]) {
-              if (!b[j]) seen.add(j);
-              destinations.add(j);
-            }
-          }
-        } else {
-          for (const start of rails[from]) {
-            const delta = start-from;
-            for (let i=from; rails[i].includes(i+delta); i+=delta) {
-              destinations.add(i+delta);
-              if (b[i+delta]) break;
-            }
+    // 红、蓝、绿、金按顺时针行动，同号为同盟。0 为空位，13 为暗子，99 为中立背面。
+    // 双人保留原有 ±1..12 的棋子与站位编号，四国另外两军使用 ±21..32。
+    function createField() {
+      const modes = { open:'双人明棋', dark:'双人暗棋', flip:'翻棋', four:'四国军棋', fourOpen:'四国明棋' };
+      const colors = ['红','蓝','绿','金'];
+      const count = [0,1,3,2,3,3,3,2,2,2,2,1,1];
+      const multi = mode => mode === 'four' || mode === 'fourOpen';
+      const secret = mode => mode === 'dark' || mode === 'four';
+      const code = (s,r) => (s%2 ? -1 : 1) * (r + (s>=2 ? 20 : 0));
+      const owner = p => !p || p === 99 ? -1 : (Math.abs(p)>20 ? 2 : 0) + (p<0 ? 1 : 0);
+      const rank = p => p === 99 ? 0 : Math.abs(p)%20;
+      const label = p => p === 99 ? '待翻' : army[rank(p)] || '暗子';
+      const friendly = (s,t) => s%2 === t%2;
+      const home = i => [2,0,1,3][Math.floor(i/30)];
+      const depth = i => Math.floor((i%60 < 30 ? i%60 : 59-i%60)/5);
+      function makeMap(four) {
+        const size = four ? 129 : 60;
+        const points = Array.from({length:size},(_,i) => {
+          if (!four) return [i%5,Math.floor(i/5)+(i>=30 ? .78 : 0)];
+          if (i>=120) return [6+(i-120)%3*2,6+Math.floor((i-120)/3)*2];
+          const x = i%5+6, y = Math.floor(i%60/5)+(i%60>=30 ? 5 : 0);
+          return i<60 ? [x,y] : [y,16-x];
+        });
+        const lanes = points.map(() => []), tracks = points.map(() => []);
+        const tents = new Set(), forts = new Set();
+        function link(i,j,track) {
+          lanes[i].push(j); lanes[j].push(i);
+          if (track) { tracks[i].push(j); tracks[j].push(i); }
+        }
+        for (let i=0; i<(four ? 120 : 60); i++) {
+          if (camps.has(i%60)) tents.add(i);
+          if (bases.has(i%60)) forts.add(i);
+          for (const n of roads[i%60]) {
+            const j = n + i-i%60;
+            if (j<=i || (four && home(i)!==home(j))) continue;
+            link(i,j,rails[i%60].includes(n));
           }
         }
-        for (const to of destinations) {
-          const target = b[to], defender = -target*side;
-          if (defender < 0 || (target && camps.has(to)) || (defender === 1 && guarded)) continue;
-          let result = piece;
-          if (target) {
-            if (rank === 3 || defender === 3 || rank === defender) result = 0;
-            else if (defender === 2 ? rank !== 4 : rank < defender) result = target;
+        if (four) {
+          // 九个中枢站连接四条前线。每侧只有左、中、右三处入口。
+          for (let i=120; i<129; i++) {
+            const [x,y] = points[i];
+            if (x<10) link(i,i+1,true);
+            if (y<10) link(i,i+3,true);
+            if (y===6) link(i,25+x-6,true);
+            if (y===10) link(i,30+x-6,true);
+            if (x===6) link(i,85+10-y,true);
+            if (x===10) link(i,90+10-y,true);
           }
-          moves.push({ from,to,piece,target,result });
         }
+        // 方向用坐标计算，跨过宽站距时仍可直行。工兵单独按铁路网搜索。
+        const rays = points.map(([x,y],i) => tracks[i].map(j => {
+          const dx = Math.sign(points[j][0]-x), dy = Math.sign(points[j][1]-y);
+          const line = [];
+          while (j !== undefined) {
+            line.push(j);
+            const [cx,cy] = points[j];
+            j = tracks[j].find(k => Math.sign(points[k][0]-cx)===dx && Math.sign(points[k][1]-cy)===dy);
+          }
+          return line;
+        }));
+        return { points, lanes, tracks, tents, forts, rays };
       }
-      return moves;
+      const pair = makeMap(false), cross = makeMap(true);
+      const layout = mode => multi(mode) ? cross : pair;
+      function shuffle(a,random) {
+        for (let i=a.length-1; i>0; i--) {
+          const j = Math.floor(random()*(i+1));
+          [a[i],a[j]] = [a[j],a[i]];
+        }
+        return a;
+      }
+      function start(mode='open',random=Math.random,seed) {
+        if (!Object.hasOwn(modes,mode)) throw Error('军棋模式无效');
+        const four = multi(mode), seats = four ? 4 : 2;
+        let board = seed ? seed.slice() : initial('junqi',random);
+        if (four && !seed) {
+          board = board.map(p => p<0 ? code(2,-p) : p)
+            .concat(initial('junqi',random).map(p => p>0 ? code(3,p) : p),Array(9).fill(0));
+        }
+        if (mode==='flip' && !seed) {
+          const pool = shuffle(board.filter(Boolean),random);
+          board = board.map(p => p ? pool.pop() : 0);
+        }
+        const state = { mode, board, turn:0, ply:0, quiet:0, result:null,
+          seen:board.map(() => !secret(mode) && mode!=='flip'), moved:board.map(() => false),
+          alive:Array(seats).fill(true), losses:Array.from({length:seats},()=>count.map(()=>0)),
+          recent:[], history:[] };
+        state.history.push(position(state));
+        return state;
+      }
+      const player = g => !g.alive[0] && g.alive[2] ? 2 : 0;
+      function position(g) {
+        return key(g.board,g.turn)+(g.mode==='flip' ? ':'+g.seen.map((v,i)=>g.board[i] && v ? 1 : 0).join('') : '');
+      }
+      function swap(g,a,b) {
+        if (g.ply || g.mode==='flip' || a===b || owner(g.board[a])!==0 || owner(g.board[b])!==0) return null;
+        function fits(p,i) {
+          if (p===1) return bases.has(i);
+          if (p===2) return depth(i)<2 && !bases.has(i);
+          return p!==3 || depth(i)<5;
+        }
+        if (!fits(g.board[a],b) || !fits(g.board[b],a)) return null;
+        const next = {...g,board:g.board.slice()};
+        [next.board[a],next.board[b]] = [g.board[b],g.board[a]];
+        next.history = [position(next)];
+        return next;
+      }
+      // 只传入可见棋盘、公开损失与走子轨迹。历史局面和未翻棋子的归属都不进入 Worker。
+      function observe(g,viewer=g.turn) {
+        const board = g.board.map((p,i) => {
+          if (!p || g.seen[i] || g.result) return p;
+          if (g.mode==='flip') return 99;
+          return owner(p)===viewer ? p : code(owner(p),13);
+        });
+        return { mode:g.mode,board,turn:g.turn,alive:g.alive.slice(),moved:g.moved.slice(),
+          losses:g.losses.map(a=>a.slice()),recent:g.recent.map(m=>({...m})),quiet:g.quiet };
+      }
+      function clash(piece,target) {
+        const a=rank(piece), d=rank(target);
+        if (!target) return piece;
+        if (a===3 || d===3 || a===d) return 0;
+        return (d===2 ? a!==4 : a<d) ? target : piece;
+      }
+      function movesFor(mode,b,seat,onlyOne=false) {
+        const map=layout(mode), flip=mode==='flip', moves=[];
+        const guarded = [0,1,2,3].map(s=>b.includes(code(s,2)));
+        const add = (from,to) => {
+          const target=b[to], piece=b[from];
+          if (target===99 || (target && (friendly(seat,owner(target)) || map.tents.has(to)))) return;
+          // 暗棋两座大本营同时封锁，不能通过落点颜色试探军旗位置。
+          if (target && guarded[owner(target)] && (rank(target)===1 || (secret(mode) && map.forts.has(to)))) return;
+          moves.push({from,to,piece,target,result:clash(piece,target)});
+        };
+        for (let from=0; from<b.length; from++) {
+          const p=b[from], r=rank(p);
+          if (p===99) {
+            moves.push({from:-1,to:from,flip:true});
+          } else if (owner(p)===seat && r>=3 && r<=12 && (flip || !map.forts.has(from))) {
+            const targets = new Set(map.lanes[from]);
+            if (r===4) {
+              const reached = new Set([from]);
+              for (const i of reached) {
+                for (const j of map.tracks[i]) {
+                  if (!b[j]) reached.add(j);
+                  targets.add(j);
+                }
+              }
+            } else {
+              for (const line of map.rays[from]) {
+                for (const j of line) {
+                  targets.add(j);
+                  if (b[j]) break;
+                }
+              }
+            }
+            for (const to of targets) add(from,to);
+          }
+          if (onlyOne && moves.length) break;
+        }
+        return moves;
+      }
+      function actions(g,onlyOne=false) {
+        if (g.result) return [];
+        const b=g.mode==='flip' ? observe(g).board : g.board;
+        const moves=movesFor(g.mode,b,g.turn,onlyOne);
+        if (g.mode!=='flip') return moves;
+        // 未翻出的雷同样保护军旗。只根据阵亡数限制夺旗，不能获知雷在哪。
+        return moves.filter(m=>m.flip || rank(m.target)!==1 || g.losses[owner(m.target)][2]===3);
+      }
+      function advance(g,action) {
+        const m=actions(g).find(x=>x.from===action?.from && x.to===action?.to);
+        if (!m) throw Error('不能这样走');
+        const n={...g,board:g.board.slice(),moved:g.moved.slice(),seen:g.seen.slice(),
+          alive:g.alive.slice(),losses:g.losses.map(a=>a.slice()),ply:g.ply+1,
+          quiet:m.flip || m.target ? 0 : g.quiet+1,
+          recent:[...g.recent.slice(-31),{seat:g.turn,from:m.from,to:m.to}]};
+        const removed=[];
+        function eliminate(s) {
+          n.alive[s]=false;
+          removed.push(s);
+          n.board.forEach((p,i)=>{ if (owner(p)===s) n.board[i]=0; });
+        }
+        if (m.flip) {
+          n.seen[m.to]=true;
+        } else {
+          n.board[m.from]=0;
+          n.board[m.to]=m.result;
+          n.moved[m.to]=!!m.result && (m.result===m.piece || g.moved[m.to]);
+          n.moved[m.from]=false;
+          const map=layout(g.mode);
+          const bent=rank(m.piece)===4 && !map.lanes[m.from].includes(m.to) &&
+            !map.rays[m.from].some(line=>line.includes(m.to));
+          n.seen[m.to]=!!m.target || g.seen[m.from] || bent;
+          n.seen[m.from]=false;
+          for (const p of [m.piece,m.target]) {
+            if (!p || m.result===p) continue;
+            const s=owner(p), r=rank(p);
+            n.losses[s][r]++;
+            if (r===1) eliminate(s);
+            if (secret(n.mode) && (r===12 || (r===2 && !n.board.includes(code(s,2))))) {
+              const flag=n.board.indexOf(code(s,1));
+              if (flag>=0) n.seen[flag]=true;
+            }
+          }
+        }
+        n.removed=removed;
+        for (let k=1; k<=n.alive.length; k++) {
+          if (!n.alive.some((yes,s)=>yes && s%2===0) || !n.alive.some((yes,s)=>yes && s%2===1)) break;
+          n.turn=(g.turn+k)%n.alive.length;
+          if (!n.alive[n.turn]) continue;
+          if (actions(n,n.mode!=='flip').length) break;
+          eliminate(n.turn);
+        }
+        for (const team of [0,1]) {
+          if (!n.alive.some((yes,s)=>yes && s%2===team)) {
+            n.result={winner:team===1 ? 1 : -1,text:rank(m.target)===1 ? '夺取军旗' : '无子可走'};
+          }
+        }
+        const pos=position(n);
+        n.history=n.quiet ? g.history.concat(pos) : [pos];
+        if (!n.result && (n.quiet>=120 || n.history.filter(x=>x===pos).length>=3)) {
+          n.result={winner:0,text:n.quiet>=120 ? '连续 120 步没有交战' : '三次重复局面'};
+        }
+        return n;
+      }
+
+      // 用公开损失、曾经移动的位置和布阵限制重建假想暗子。没有真实牌序作为后备。
+      function sample(v,random) {
+        const b=v.board.slice(), map=layout(v.mode);
+        for (let s=0; s<v.alive.length; s++) {
+          if (!v.alive[s] || s===v.turn) continue;
+          const left=count.map((n,r)=>n-v.losses[s][r]);
+          const holes=[];
+          b.forEach((p,i)=>{
+            if (owner(p)!==s) return;
+            if (rank(p)===13) holes.push(i);
+            else left[rank(p)]--;
+          });
+          shuffle(holes,random);
+          const put=(r,test)=>{
+            while (left[r]>0) {
+              const k=holes.findIndex(test);
+              if (k<0) break;
+              b[holes.splice(k,1)[0]]=code(s,r);
+              left[r]--;
+            }
+          };
+          put(1,i=>map.forts.has(i) && !v.moved[i]);
+          put(2,i=>!v.moved[i] && depth(i)<2 && !map.forts.has(i));
+          put(3,i=>v.moved[i] || depth(i)<5);
+          for (let r=4;r<=12;r++) put(r,()=>true);
+        }
+        return b;
+      }
+
+      // 分值使用行动方视角。重点保护最后的排雷力量，惩罚无意义折返及进大本营自锁。
+      function decide(v,level,random=Math.random,options={}) {
+        const tier=Math.max(0,Object.keys(levels).indexOf(level));
+        const {mode,turn,recent}=v, map=layout(mode);
+        const hidden=secret(mode), flip=mode==='flip';
+        const budget=options.ms ?? [60,160,360,780][tier];
+        const deadline=performance.now()+budget, timeout={};
+        const unit=[0,30000,650,635,540,125,155,205,270,360,480,665,920];
+        const maxPly=options.depth ?? (hidden ? [1,2,2,3] : [1,2,4,6])[tier];
+        let nodes=0;
+        function orders(b,seat,ply) {
+          const candidates=movesFor(mode,b,seat);
+          const goals=[], flags=[], dangers=[], mobile=[];
+          const mines=v.alive.map((alive,s)=>alive ? (flip ? 3-v.losses[s][2] : 0) : 0);
+          const tools=mines.map(()=>0);
+          for (let i=0; i<b.length; i++) {
+            const p=b[i],r=rank(p);
+            if (!r) continue;
+            const s=owner(p);
+            if (r===2 && !flip) mines[s]++;
+            if ((r===3 || r===4) && (flip || !map.forts.has(i))) tools[s]++;
+          }
+          for (let i=0; i<b.length; i++) {
+            const r=rank(b[i]), s=owner(b[i]);
+            if (!r) continue;
+            if (r===2 && !friendly(s,seat)) goals.push(i);
+            if (r>=3 && !friendly(s,seat) && (flip || !map.forts.has(i))) mobile.push(i);
+            if (r===1 && !mines[s]) {
+              if (friendly(s,seat)) dangers.push(i);
+              else { flags.push(i); goals.push(i); }
+            }
+          }
+          const dist=(a,b)=>Math.abs(map.points[a][0]-map.points[b][0])+Math.abs(map.points[a][1]-map.points[b][1]);
+          const value=(p,i)=>{
+            const r=rank(p), s=owner(p);
+            if (!p) return 0;
+            if (r===2 && mines[s]===1) return 1100;
+            if (r>2 && !flip && map.forts.has(i)) return 24;
+            return unit[r]+(r>=3 && r<=4 && tools[s]===1 ? 620 : 0);
+          };
+          const choices=[];
+          for (const m of candidates) {
+            const {from,to,piece,target,result}=m;
+            const r=rank(piece);
+            if (m.flip) {
+              if (ply) continue;
+              m.score=24+random()*14;
+              for (const i of map.lanes[to]) {
+                const p=b[i];
+                if (rank(p)) m.score+=(friendly(owner(p),seat) ? 1 : -1)*(rank(p)===1 ? -38 : 9);
+              }
+            } else {
+              if (flip && rank(target)===1 && mines[owner(target)]) continue;
+              let score=0;
+              if (target && result!==target) score+=value(target,to);
+              if (result!==piece) score-=value(piece,from);
+              else {
+                if (!flip && map.forts.has(to)) score-=unit[r]*.94;
+                score+=(Number(map.tents.has(to))-Number(map.tents.has(from)))*39;
+                score+=(Number(!!map.tracks[to].length)-Number(!!map.tracks[from].length))*(r===4 ? 42 : 12);
+                const approach=(places)=>{
+                  let a=50,b=50;
+                  for (const i of places) {
+                    a=Math.min(a,dist(from,i));
+                    b=Math.min(b,dist(to,i));
+                  }
+                  return (a-b)/Math.max(1,Math.abs(a-b))*(1+3/(1+b));
+                };
+                // 普通部队压制敌方机动兵力，排雷交给工兵与炸弹，避免重兵围着不可吃的雷转圈。
+                const flagClose=goals.some(i=>rank(b[i])===1 && map.lanes[to].includes(i));
+                const priority=r===3 || r===4 ? goals : flags;
+                score+=approach(priority)*(r===4 ? 36 : r===3 ? 21 : 26)+approach(dangers)*13;
+                if (flagClose) score+=176;
+                if (r>=5 && !target && ply<2) {
+                  const prey=mobile.filter(i=>rank(b[i])<r && rank(b[i])!==3);
+                  score+=approach(prey.length ? prey : mobile)*(v.quiet>=8 ? 34 : 16);
+                }
+                if (target && dangers.some(i=>map.lanes[i].includes(to))) score+=1500;
+              }
+              if (!target) {
+                if (!ply) {
+                  for (const prev of recent) {
+                    if (prev.seat!==seat) continue;
+                    if (prev.from===to && prev.to===from) score-=110;
+                    if (prev.to===to) score-=v.quiet>6 ? 105 : 34;
+                  }
+                }
+              }
+              m.score=score;
+            }
+            choices.push(m);
+          }
+          return choices.sort((a,b)=>b.score-a.score);
+        }
+
+        // 四国各走一手，同盟取同一侧的最优值。攻旗或困死一方后移除其余部队再跳过该席。
+        function follow(b,seat,m,alive,depth,ply,alpha,beta) {
+          const sign=friendly(turn,seat) ? 1 : -1;
+          const gain=sign*m.score;
+          let next=b;
+          if (!m.flip) {
+            next=play(b,m);
+            if (rank(m.target)===1) {
+              const fallen=owner(m.target);
+              alive=alive.slice();
+              alive[fallen]=false;
+              if (!alive[fallen^2]) return sign*(100000-ply);
+              next=next.map(p=>owner(p)===fallen ? 0 : p);
+            }
+          }
+          if (depth<=1) return gain;
+          const discount=.94;
+          return gain+discount*search(next,seat,alive,depth-1,ply+1,(alpha-gain)/discount,(beta-gain)/discount);
+        }
+        function search(b,prev,alive,depth,ply,alpha,beta) {
+          if ((++nodes&31)===0 && performance.now()>deadline) throw timeout;
+          let seat=prev;
+          do { seat=(seat+1)%alive.length; } while (!alive[seat]);
+          const max=friendly(turn,seat);
+          const choices=orders(b,seat,ply);
+          if (!choices.length) {
+            if (flip && b.includes(99)) return 0;
+            if (!alive[seat^2]) return (max ? -1 : 1)*(100000-ply);
+            const rest=alive.slice();
+            rest[seat]=false;
+            return (max ? -30000 : 30000)+search(b.map(p=>owner(p)===seat ? 0 : p),seat,rest,depth,ply, -Infinity,Infinity);
+          }
+          let best=max ? -Infinity : Infinity;
+          // 保留全部直接交战，普通调兵按难度限宽。
+          const width=[3,5,8,12][tier];
+          let quiet=0;
+          for (const m of choices) {
+            if (!m.target && ++quiet>width) continue;
+            const score=follow(b,seat,m,alive,depth,ply,alpha,beta);
+            if (max) { best=Math.max(best,score); alpha=Math.max(alpha,best); }
+            else { best=Math.min(best,score); beta=Math.min(beta,best); }
+            if (alpha>=beta) break;
+          }
+          return best;
+        }
+
+        // 只采用完整深度或完整样本，避免超时偏向先遍历的棋子。
+        const scores=new Map();
+        const draws=hidden ? [2,5,12,24][tier] : 1;
+        let best=null;
+        for (let sampleIndex=0; sampleIndex<draws; sampleIndex++) {
+          const b=hidden ? sample(v,random) : v.board;
+          const root=orders(b,turn,0);
+          if (!root.length) return null;
+          if (!best) best=root[0];
+          const startDepth=hidden ? maxPly : 1;
+          for (let d=startDepth; d<=maxPly; d++) {
+            let high=-Infinity, pick=null;
+            const batch=[];
+            try {
+              for (const m of root) {
+                const score=follow(b,turn,m,v.alive,d,0,hidden ? -Infinity : high,Infinity);
+                if (score>high) { high=score; pick=m; }
+                batch.push([m,score]);
+              }
+            } catch (err) {
+              if (err!==timeout) throw err;
+              return {from:best.from,to:best.to};
+            }
+            if (hidden) {
+              high=-Infinity;
+              for (const [m,score] of batch) {
+                const id=m.from*200+m.to;
+                const sum=(scores.get(id)||0)+score;
+                scores.set(id,sum);
+                if (sum>high) { high=sum; pick=m; }
+              }
+            } else {
+              root.splice(root.indexOf(pick),1);
+              root.unshift(pick);
+            }
+            best=pick;
+            if (performance.now()>=deadline || (!hidden && high>90000)) break;
+          }
+          if (performance.now()>=deadline) break;
+        }
+        return {from:best.from,to:best.to};
+      }
+      return {modes,colors,multi,secret,layout,code,rank,owner,label,start,swap,player,
+        actions,observe,advance,decide,sample,movesFor};
     }
+    const field=createField();
+    const armyMoves=(b,side)=>field.movesFor('open',b,side===1 ? 0 : 1);
 
     const legal = (kind,b,side) => kind === 'xiangqi' ? chessMoves(b,side) : armyMoves(b,side);
     function play(b,m) {
@@ -13829,9 +14327,10 @@ html.compact-nav { --pane: 83px; }
 
     function workerSource() {
       return `const engine = (${createStrategyGames.toString()})();
-        self.onmessage = e => self.postMessage(engine.choose(...e.data));`;
+        self.onmessage = e => self.postMessage(e.data.field ?
+          engine.field.decide(e.data.field,e.data.level) : engine.choose(...e.data));`;
     }
-    return { levels, name, initial, legal, play, checked, key, outcome, choose, workerSource, camps, bases, roads, rails };
+    return { field, levels, name, initial, legal, play, checked, key, outcome, choose, workerSource, camps, bases, roads, rails };
   }
 
   return {
@@ -20198,6 +20697,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     difficulty: 'leisure.gomoku.difficulty.v1',
     xiangqi: 'xianqu.xiangqi.level.v1',
     junqi: 'xianqu.junqi.level.v1',
+    armyMode: 'xianqu.junqi.mode.v1',
     tilesBest: 'leisure.tiles.best.v1',
     minesBest: 'leisure.mines.best.v1',
     minesLevel: 'leisure.mines.level.v1',
@@ -20275,7 +20775,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   try {
     if (localStorage.getItem(COMPAT_EPOCH) !== 'done') localStorage.setItem(COMPAT_EPOCH, 'done');
   } catch { /* 旧版本的标记写入失败不影响读取现有存档。 */ }
-  try { localStorage.setItem('xianqu.data.version', '1.32.0'); } catch {}
+  try { localStorage.setItem('xianqu.data.version', '1.33.0'); } catch {}
 
   /* ------------------------------------------------------------------ */
   /* 玩家称号与挑战进度                                                  */
@@ -20889,7 +21389,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       guess: bestScore ? `最佳 ${bestScore} 次` : '',
       tiles: tilesBestScore ? `最高 ${tilesBestScore.toLocaleString('zh-CN')} 分` : '',
       gomoku: winRecord.count ? `今天已赢 ${winRecord.count} 局` : '',
-      xiangqi: '楚河汉界', junqi: '双人明棋',
+      xiangqi: '楚河汉界', junqi: '五种玩法',
       reader: readerBooks.length ? `书架中有 ${readerBooks.length} 本书` : ''
     };
     keys.forEach(key => {
@@ -21121,7 +21621,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     matchViews[previousGame]?.stop();
     activeGame = nextGame;
     if (nextGame === 'junqi' || nextGame === 'xiangqi') {
-      matchViews[nextGame] ||= attachStrategy(nextGame);
+      matchViews[nextGame] ||= nextGame === 'junqi' ? attachField() : attachStrategy(nextGame);
       matchViews[nextGame].resume();
     }
     const ruleLabel = ['home','reader'].includes(nextGame) ? '使用帮助' : '游戏规则';
@@ -21511,114 +22011,392 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   /* 五子棋                                                              */
   /* ------------------------------------------------------------------ */
 
-  /* 中国象棋与双人明棋 */
+  /* 中国象棋与军棋 */
   const strategy = Core.strategy;
   const matchViews = {};
-  function boardArt(kind) {
-    if (kind === 'xiangqi') {
-      let lines = 'M350 50L550 250M550 50L350 250M350 750L550 950M550 750L350 950';
-      for (let i=50; i<=950; i+=100) lines += `M50 ${i}h800`;
-      for (let i=50; i<=850; i+=100) lines += `M${i} 50v400m0 100v400`;
-      let corners = '';
-      for (const y of [250,350,650,750]) {
-        for (const x of y === 250 || y === 750 ? [150,750] : [50,250,450,650,850]) {
-          for (const dx of [-1,1]) for (const dy of [-1,1]) {
-            if (x+dx*20 >= 50 && x+dx*20 <= 850) corners += `M${x+dx*25} ${y+dy*9}h${-16*dx}v${16*dy}`;
-          }
+  function chessArt() {
+    let lines = 'M350 50L550 250M550 50L350 250M350 750L550 950M550 750L350 950';
+    for (let i=50; i<=950; i+=100) lines += `M50 ${i}h800`;
+    for (let i=50; i<=850; i+=100) lines += `M${i} 50v400m0 100v400`;
+    let corners = '';
+    for (const y of [250,350,650,750]) {
+      for (const x of y === 250 || y === 750 ? [150,750] : [50,250,450,650,850]) {
+        for (const dx of [-1,1]) for (const dy of [-1,1]) {
+          if (x+dx*20 >= 50 && x+dx*20 <= 850) corners += `M${x+dx*25} ${y+dy*9}h${-16*dx}v${16*dy}`;
         }
       }
-      return `<svg viewBox="0 0 900 1000" aria-hidden="true" class="strategy-lines">
-        <rect x="42" y="42" width="816" height="916" fill="none" stroke="#83471f" stroke-width="5"/>
-        <path d="${lines}M50 450v100M850 450v100" stroke="#75441f" stroke-width="2.8" fill="none"/>
-        <path d="${corners}" stroke="#75441f" stroke-width="3" fill="none"/>
-        <g text-anchor="middle" font-family="KaiTi, STKaiti, SimSun, serif" font-size="56" fill="#683816">
-          <text x="239" y="519">楚　河</text><text x="661" y="519">汉　界</text>
-        </g></svg>`;
     }
-    // 棋盘线段取自走子图，桥面仅跨过三条实际存在的铁路线。
-    const x = i => 112+194*(i%5);
-    const y = i => 74+102*Math.floor(i/5)+(i>=30 ? 70 : 0);
-    const path = tracks => tracks.map((row,i) => row.filter(j => j>i)
-      .map(j => `M${x(i)} ${y(i)}L${x(j)} ${y(j)}`).join('')).join('');
-    const rails = path(strategy.rails);
-    const camp = `<circle r="39" fill="#f7f0d4" stroke="#317466" stroke-width="4"/>
-      <circle r="32" fill="#357968" stroke="#bcdfc7" stroke-width="2"/>
-      <path d="M-22 12 0-15 22 12ZM-5-19 6-9M5-19-6-9" fill="#fff3ce" stroke="#fff3ce" stroke-width="3" stroke-linecap="round"/>
-      <path d="M-7 14 0-4 7 14Z" fill="#357968"/>`;
-    return `<svg viewBox="0 0 1000 1340" aria-hidden="true" class="strategy-lines">
-      <defs>
-        <clipPath id="mapInset"><rect x="20" y="20" width="960" height="1300" rx="24"/></clipPath>
-        <linearGradient id="mapPaper" x2="0" y2="1">
-          <stop stop-color="#c1d8cf"/><stop offset=".47" stop-color="#eef0dc"/>
-          <stop offset=".54" stop-color="#f9eacf"/><stop offset="1" stop-color="#e5c89e"/>
-        </linearGradient>
-        <linearGradient id="mapWater" x2="0" y2="1">
-          <stop stop-color="#609995"/><stop offset=".5" stop-color="#b7d8c7"/><stop offset="1" stop-color="#689590"/>
-        </linearGradient>
-        <pattern id="mapWeave" width="32" height="32" patternUnits="userSpaceOnUse">
-          <path d="M0 32V0H32" fill="none" stroke="#897a53" stroke-opacity=".15" stroke-width="2"/>
-        </pattern>
-        <g id="ridge" fill="none" stroke="#477867" stroke-width="2">
-          ${Array.from({length:14},(_,i) => `<path d="M-20 ${80+i*14}Q110 ${128+i*15} 173 ${60+i*16}T340 ${46+i*13}T561 ${54+i*18}T796 ${42+i*17}T1030 ${20+i*16}"/>`).join('')}
-        </g>
-        <g id="pass">
-          <path fill="#a2bc9f" d="M0 49 37 24 59 27 108 0 143 26 163 19 216 42 246 17 288 5 350 46Z"/>
-          <path fill="#598977" d="M0 49 48 36 85 42 136 14 155 20 170 8 227 40 280 26 350 49Z"/>
-          <path fill="#386d60" d="M0 51 67 45 118 49 165 30 204 37 215 33 252 45 298 41 350 52Z"/>
-          <path fill="#f1f4db" d="M140 35 170 8 161 26 171 23 164 29ZM45 34 108 0 90 20 92 13Z"/>
-        </g>
-      </defs>
-      <rect x="9" y="9" width="982" height="1322" rx="32" fill="none" stroke="#e6c17a" stroke-width="3"/>
-      <g clip-path="url(#mapInset)">
-        <rect width="1000" height="1340" fill="url(#mapPaper)"/>
-        <rect width="1000" height="1340" fill="url(#mapWeave)"/>
-        <g opacity=".16"><use href="#ridge" y="18"/><use href="#ridge" y="300"/>
-          <use href="#ridge" transform="rotate(180 500 670) translate(0 62)"/>
-          <use href="#ridge" transform="rotate(180 500 670) translate(0 330)"/></g>
-        <path d="M0 643C150 615 310 653 498 637S829 649 1000 630V708C850 731 705 684 500 707S126 684 0 713Z" fill="url(#mapWater)" stroke="#f9f3da" stroke-width="7"/>
-        <g stroke="#fff8db" stroke-linecap="round" stroke-width="3" opacity=".87">
-          <path d="M31 667h38m110 7h62m18-20h41m8 14h55m18 15h71m99-24h54m37 25h45m10-23h26m26 10h51m-33-15h81m92 12h63"/>
-        </g>
-        <use href="#pass" x="135" y="603" opacity=".85"/>
-        <use href="#pass" transform="translate(867 613) scale(-.94 1)"/>
-        <use href="#pass" transform="translate(466 724) scale(-.85 -.73)" opacity=".8"/>
-        <use href="#pass" transform="translate(554 728) scale(.92 -.83)" opacity=".8"/>
-        ${[112,500,888].map(cx=>`<g transform="translate(${cx} 670)">
-          <rect x="-27" y="-58" width="54" height="116" rx="6" fill="#976942" stroke="#67452e" stroke-width="3"/>
-          <path d="M-21-54V54M21-54V54" stroke="#edc896" stroke-width="6" stroke-dasharray="8 3"/>
-        </g>`).join('')}
-        <path d="${path(strategy.roads)}" stroke="#736543" stroke-opacity=".85" stroke-width="4"/>
-        <path d="${rails}" stroke="#393f36" stroke-width="23"/>
-        <path d="${rails}" stroke="#f8e6b9" stroke-width="14" stroke-dasharray="11 7"/>
-        ${strategy.roads.map((_,i) => `<g transform="translate(${x(i)} ${y(i)})">${strategy.camps.has(i) ? camp :
-          `<rect x="-50" y="-23" width="100" height="46" rx="12" stroke="#706348" stroke-width="4" fill="#f4e8c8"/>`}</g>`).join('')}
+    return `<svg viewBox="0 0 900 1000" aria-hidden="true" class="strategy-lines">
+      <rect x="42" y="42" width="816" height="916" fill="none" stroke="#83471f" stroke-width="5"/>
+      <path d="${lines}M50 450v100M850 450v100" stroke="#75441f" stroke-width="2.8" fill="none"/>
+      <path d="${corners}" stroke="#75441f" stroke-width="3" fill="none"/>
+      <g text-anchor="middle" font-family="KaiTi, STKaiti, SimSun, serif" font-size="56" fill="#683816">
+        <text x="239" y="519">楚　河</text><text x="661" y="519">汉　界</text>
+      </g></svg>`;
+  }
+
+  // 图形和点击坐标直接使用同一份车站、铁路和道路数据。
+  function fieldArt(mode) {
+    const f=strategy.field, map=f.layout(mode), four=f.multi(mode);
+    const W=four ? 1760 : 1000, H=four ? 1760 : 1360;
+    const xy=map.points.map(([x,y])=>four ? [80+x*100,80+y*100] : [116+x*192,78+y*102]);
+    const route=edges=>edges.map((row,i)=>row.filter(j=>i<j).map(j=>`M${xy[i]}L${xy[j]}`).join('')).join('');
+    const tracks=route(map.tracks);
+    const tent=`<circle r="36" fill="#163f39" stroke="#dfca8a" stroke-width="3"/>
+      <circle r="30" fill="#336958" stroke="#88b199" stroke-width="1.8"/>
+      <path d="M-21 11 0-15 21 11ZM-6-18 6-8M6-18-6-8" fill="#fce5a8" stroke="#fce5a8" stroke-width="3" stroke-linecap="round"/>
+      <path d="M-7 13 0-4 7 13Z" fill="#316857"/>`;
+    const ridge=`<path d="M0 88 52 38 95 74 168 9 263 86 326 44 413 98 478 51 530 89V140H0Z" fill="#8aab8b"/>
+      <path d="M101 76 168 9 206 52 169 30 153 53 150 45Z M278 72 326 44 356 68 325 55Z" fill="#e6d99c"/>
+      <path d="M0 96 66 64 138 98 220 65 263 99 320 88 380 117 448 87 530 109V145H0Z" fill="#406e60"/>
+      <path d="M0 135 91 100 127 115 181 106 281 135 313 103 399 143 473 119 530 132V158H0Z" fill="#194e48"/>`;
+    const contours=Array.from({length:12},(_,k)=>
+      `<path transform="translate(0 ${k*13})" d="M-60 100C40 46 172 202 273 114S463 9 532 50"/>`).join('');
+    const river=`<rect y="593" x="0" width="1000" height="174" fill="#12656a"/>
+      <path d="M0 665 Q276 612 509 657T1000 637V770H0Z" fill="#1e7980"/>
+      <path d="M0 684 Q170 648 380 687T753 680T1000 681V770H0Z" fill="#24868a"/>
+      <path d="M0 728Q192 700 356 737T713 721T1000 722V770H0Z" fill="#165259"/>
+      <g transform="translate(-5 604) scale(.95 .51)">${ridge}</g>
+      <g transform="translate(508 603) scale(.95 .49)">${ridge}</g>
+      <path d="M0 716 64 704 146 730 210 712 340 705 470 739 750 704 896 727 1000 697V774H0Z" fill="#174e48"/>
+      <g fill="none" stroke="#f1dea0" stroke-width="3" opacity=".72">
+        <path d="M184 678h90m12 0h32m68 15h50m109-17h90m91 17h110M304 702h45m312 0h70"/>
       </g>
+      ${[116,500,884].map(x=>`<g transform="translate(${x} 680)">
+        <rect x="-31" y="-75" width="62" height="150" fill="#644a30" stroke="#1a3733" stroke-width="6"/>
+        <path d="M-29 0H29" stroke="#d5a76b" stroke-width="146" stroke-dasharray="5 3"/>
+        <path d="M-28 -76V76M28 -76V76" stroke="#efc57e" stroke-width="7"/>
+      </g>`).join('')}`;
+    const compass=`<g transform="translate(265 258)" fill="none" stroke="#e0ca86" opacity=".8">
+      <circle r="115" stroke-width="2"/><circle r="102" stroke-width="7" stroke-dasharray="2 8.68"/>
+      <path d="M-75-75 75 75M75-75-75 75M-132 0H132M0-132V132" stroke-width="3"/>
+      <path d="M0-128 20-20 128 0 20 20 0 128-20 20-128 0-20-20Z" fill="#d8c594" stroke-width="2"/>
+      <path fill="#22554a" d="M0 0V-125L20-20ZM0 0H125L20 20ZM0 0V125L-20 20ZM0 0H-125L-20-20Z"/>
+      <circle r="14" fill="#174341" stroke-width="4"/></g>`;
+    const moon=`<path fill="#ece6bc" d="M176 125a72 72 0 1 0 72 92 66 66 0 0 1-72-92"/>
+      <path d="M330 186h44m-22-22v44M91 262h30m-15-15v30M286 89h30m-15-15v30" stroke="#eee6a8" stroke-width="6"/>`;
+    const sunrise=`<circle cx="362" cy="248" r="78" fill="#f4c17b"/>
+      <path d="M164 146q20-7 40 12 8-26 39-31M218 202q17-10 33 6 11-22 31-20M92 208q15-8 29 6 4-19 28-22"
+        stroke="#f1da9a" stroke-width="7" fill="none"/>`;
+    const fort=`<g transform="translate(222 124)" fill="#b59c61">
+      <path d="M-6 0h11v89H-6ZM6 1q28-20 69 0-17 7-2 24-38-18-67 3Z"/>
+      <path d="M-76 242-54 96H54L76 242Z" fill="#75977c"/><path d="M-51 230-30 110H30L46 232Z" fill="#337062"/>
+      <path d="M-71 72h23v15h24V72H-8v15H8V72H24v15H48V72H71v36H-71Z" fill="#dbc088"/>
+      <path d="M-13 168v-22a13 13 0 1 1 26 0v22Z" fill="#1c4d45"/></g>`;
+    const corners=four ? [[37,33],[1193,33],[37,1190],[1193,1190]].map(([x,y],i)=>
+      `<g transform="translate(${x} ${y})"><rect width="530" height="530" rx="42" fill="#0f3736" opacity=".78"/>
+        <g fill="none" stroke="#b9cfa2" opacity=".2" stroke-width="2">${contours}</g>
+        ${[compass,sunrise,moon,fort][i]}
+        <g transform="translate(${i%2 ? 530 : 0} 286) scale(${i%2 ? -1 : 1} 1.47)" opacity=".88">${ridge}</g>
+        <path d="M40 492H190M340 492H490" stroke="#f6d897" stroke-width="2" opacity=".6"/>
+        <text x="265" y="508" text-anchor="middle" fill="#efdba3" font-size="45" font-family="KaiTi,serif">${['西 北','东 北','西 南','东 南'][i]}</text></g>`).join('') : river;
+    const art=`<svg viewBox="0 0 ${W} ${H}" class="strategy-lines" aria-hidden="true">
+      <defs>
+        <linearGradient id="felt" x1="0" y1="0" x2=".7" y2="1">
+          <stop stop-color="#214f50"/><stop offset=".5" stop-color="#246456"/><stop offset="1" stop-color="#113d39"/>
+        </linearGradient>
+        <pattern id="terrain" width="530" height="320" patternUnits="userSpaceOnUse">
+          <g fill="none" stroke="#e2e7b9" stroke-width="1.6" opacity=".105">${contours}</g>
+        </pattern>
+        <clipPath id="map-inset"><rect x="22" y="22" width="${W-44}" height="${H-44}" rx="26"/></clipPath>
+      </defs>
+      <rect x="10" y="10" width="${W-20}" height="${H-20}" rx="38" fill="url(#felt)" stroke="#dfbc7c" stroke-width="5"/>
+      <g clip-path="url(#map-inset)">
+        <rect width="100%" height="100%" fill="url(#terrain)"/>
+        ${corners}
+        <g fill="none" stroke-linejoin="round">
+          <path d="${route(map.lanes)}" stroke="#e2d8a3" stroke-width="3.4" opacity=".69"/>
+          <path d="${tracks}" stroke="#142e28" stroke-width="20"/>
+          <path d="${tracks}" stroke="#e2c68d" stroke-width="15"/>
+          <path d="${tracks}" stroke="#253f32" stroke-width="9" stroke-dasharray="9 4"/>
+        </g>
+        ${xy.map(([x,y],i)=>`<g transform="translate(${x} ${y})">${map.tents.has(i) ? tent :
+          map.forts.has(i) && mode!=='flip' ? '<rect x="-45" y="-36" width="90" height="72" rx="15" fill="#7f653b" stroke="#f1d692" stroke-width="4"/>' :
+          '<circle r="14" stroke="#d8c491" stroke-width="3" fill="#174d40"/><circle r="5" fill="#d8c491"/>'}</g>`).join('')}
+      </g>
+      <rect x="21" y="21" width="${W-42}" height="${H-42}" rx="28" fill="none" stroke="#ccb27a" stroke-width="2.6"/>
     </svg>`;
+    return {art,xy,W,H};
+  }
+
+  function strategyTask(data,receive) {
+    let worker, url;
+    const fallback=()=>receive(data.field ?
+      strategy.field.decide(data.field,data.level,Math.random,{ms:75}) : strategy.choose(...data));
+    try {
+      url=URL.createObjectURL(new Blob([strategy.workerSource()],{type:'text/javascript'}));
+      worker=new Worker(url);
+      worker.onmessage=e=>receive(e.data);
+      worker.onerror=e=>{ e.preventDefault(); worker.terminate(); fallback(); };
+      worker.postMessage(data);
+    } catch { worker?.terminate(); fallback(); }
+    finally { if (url) URL.revokeObjectURL(url); }
+    return worker;
+  }
+
+  function attachField() {
+    const f=strategy.field, view=$('#junqiView');
+    const levels=Object.keys(strategy.levels);
+    let level=readStorage(STORAGE.junqi,'normal');
+    if (!levels.includes(level)) level='normal';
+    let mode=readStorage(STORAGE.armyMode,'open');
+    if (!Object.hasOwn(f.modes,mode)) mode='open';
+    let g, cells, moves, selected, setup, rounds, last, notice;
+    let timer, worker, generation=0;
+    const medal=`<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 36 8V20Q36 30 20 38Q4 30 4 20V8Z" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M20 8 23.3 15 31 16.2 25.5 21.4 26.8 29 20 25.3 13.2 29 14.5 21.4 9 16.2 16.7 15Z" fill="currentColor"/></svg>`;
+    const flag=`<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 25V4c6-4 10 5 17 1v12c-7 4-11-5-17-1"/></svg>`;
+    view.innerHTML=`<div class="match-layout army-layout">
+      <div class="match-stage"><div class="strategy-board army-map" role="group" aria-label="军棋棋盘"></div></div>
+      <aside class="match-side army-panel">
+        <div class="match-top"><span class="army-seal">${flag}</span>
+          <div><small data-side></small><strong class="match-state" role="status"></strong></div>
+          <button type="button" class="formation" data-setup>布阵</button>
+        </div>
+        <div class="army-modes" role="group" aria-label="军棋玩法">
+          ${Object.entries(f.modes).map(([key,title])=>`<button type="button" data-army-mode="${key}">${title}</button>`).join('')}
+        </div>
+        <div class="match-difficulty">
+          <div class="match-caption"><b>对手难度</b><span class="match-value"></span></div>
+          <div class="segmented" role="group" aria-label="对手难度">
+            ${levels.map(k=>`<button type="button" data-level="${k}">${strategy.levels[k]}</button>`).join('')}
+          </div>
+        </div>
+        <div class="army-sides"></div>
+        <div class="match-last" aria-live="polite"><small></small><strong></strong></div>
+        <div class="match-actions">
+          <button class="secondary-button" type="button" data-undo>悔棋</button>
+          <button class="primary-button" type="button" data-restart>新一局</button>
+        </div>
+      </aside>
+    </div>`;
+    const surface=$('.army-map',view);
+    const teamName=s=>f.colors[s]+'方';
+    const who=p=>!p ? '' : p===99 ? '待翻棋子' : teamName(f.owner(p))+f.label(p);
+    const myTurn=()=>!g.result && g.turn===f.player(g);
+    const visible=()=>f.observe(g,f.player(g)).board;
+    const where=i=>{
+      const [x,y]=f.layout(mode).points[i];
+      return String.fromCharCode(65+x)+(Math.floor(y)+1);
+    };
+    const prompt={
+      open:'排掉蓝方三颗地雷，再夺军旗。',
+      dark:'敌子隐藏，交战后亮明身份。',
+      flip:'点背面翻一子，或移动已翻红子。',
+      four:'红绿同盟，对抗蓝金。交战后亮子。',
+      fourOpen:'红绿同盟，攻下蓝金两方军旗。'
+    };
+    const note=['','军旗不能移动。排尽敌雷后才能夺旗。','地雷不能移动，用工兵排雷或炸弹炸雷。','炸弹与交战棋子一起移除。','工兵能沿铁路转弯，排雷后可留在原位。'];
+    function paint() {
+      const map=f.layout(mode), b=visible(), me=f.player(g);
+      const targets=new Set(selected<0 ? [] : moves.filter(m=>m.from===selected).map(m=>m.to));
+      const mine=myTurn();
+      cells.forEach((cell,i)=>{
+        const p=b[i], s=f.owner(p), back=p===99 || f.rank(p)===13;
+        const canFlip=p===99 && selected===-1;
+        const target=targets.has(i);
+        const selectable=s===me || target || canFlip;
+        const place=map.tents.has(i) ? '行营' : map.forts.has(i) && mode!=='flip' ? '大本营' : '车站';
+        cell.disabled=!mine || !selectable || (setup && s!==me);
+        cell.className=[target ? 'possible' : '',target && p ? 'attack' : '',selected===i ? 'selected' : '',
+          last?.from===i ? 'origin' : '',last?.to===i ? 'landed' : '',back ? 'face-down' : '',
+          f.rank(p)===1 ? 'standard' : '',place==='大本营' ? 'fort' : ''].join(' ');
+        cell.setAttribute('aria-label',where(i)+' '+place+' '+who(p)+(target ? ' 可落子' : ''));
+        cell.setAttribute('aria-pressed',String(selected===i));
+        if (cell.dataset.piece!==String(p)) {
+          cell.dataset.piece=p;
+          cell.dataset.seat=s;
+          cell.innerHTML=p ? `<span>${back ? medal : f.label(p)}</span>` : '';
+        }
+      });
+      const lens=$('.field-lens',surface);
+      if (lens) lens.hidden=true;
+      const win=g.result?.winner;
+      $('.army-seal',view).dataset.seat=me;
+      $('[data-side]',view).textContent=teamName(me)+' · 你'+(f.multi(mode) ? (g.alive[me^2] ? '　'+teamName(me^2)+' · 盟友' : '　盟友已出局') : '');
+      $('.match-state',view).textContent=g.result ? (win===1 ? '你获胜了' : win===-1 ? '对方获胜' : '和棋') :
+        setup ? '调整阵型' : !mine ? teamName(g.turn)+'思考中' :
+        selected>=0 ? f.label(b[selected])+(targets.size ? ' · 选落点' : ' · 不可移动') :
+        mode==='flip' && !g.ply ? '请翻第一子' : g.ply ? '轮到你走棋' : '你执红先行';
+      const setupBtn=$('[data-setup]',view);
+      setupBtn.hidden=!!g.ply || mode==='flip';
+      setupBtn.textContent=setup ? '完成' : '布阵';
+      setupBtn.setAttribute('aria-pressed',String(setup));
+      $('.match-value',view).textContent='胜局 +'+window.CasinoCore.WIN_PRIZES.junqi[levels.indexOf(level)+1].toLocaleString('zh-CN');
+      $$('[data-level],[data-army-mode]',view).forEach(btn=>{
+        const on=btn.dataset.level===level || btn.dataset.armyMode===mode;
+        btn.classList.toggle('is-active',on);
+        btn.setAttribute('aria-pressed',String(on));
+      });
+      $('.army-sides',view).innerHTML=g.alive.map((alive,s)=>{
+        const lost=g.losses[s].reduce((a,b)=>a+b,0);
+        const role=s===me ? '你' : s%2===0 ? '盟友' : '对手';
+        return `<div data-seat="${s}" class="${!alive ? 'out' : !g.result && g.turn===s ? 'active' : ''}">
+          ${flag}<b>${teamName(s)}</b><small>${role}</small>
+          <span>${alive ? (3-g.losses[s][2])+' 雷 · '+(25-lost)+' 子' : '已出局'}</span></div>`;
+      }).join('');
+      const tip=selected>=0 && (map.forts.has(selected) && mode!=='flip' && f.rank(b[selected])!==1 ?
+        '进入大本营后不能移动。' : note[f.rank(b[selected])]);
+      $('.match-last small',view).textContent=g.result ? '对局结束' : setup ? '布阵规则' :
+        tip ? '走法提示' : last ? '第 '+g.ply+' 步' : f.modes[mode];
+      $('.match-last strong',view).textContent=g.result?.text || notice || (setup ? '点两枚红子交换，完成后开始走棋。' :
+        tip || last?.text || prompt[mode]);
+      const undo=$('[data-undo]',view);
+      undo.disabled=!mine || !rounds.length || setup;
+      undo.title=f.secret(mode) || mode==='flip' ? '有新棋子亮明的回合不能悔棋' : '撤回上一轮';
+      $('[data-restart]',view).textContent=g.result ? '再来一局' : '新一局';
+    }
+    function stop() {
+      generation++;
+      clearTimeout(timer);
+      worker?.terminate();
+      worker=null;
+    }
+    function resume() {
+      stop();
+      if (activeGame!=='junqi' || windowPaused || g.result || myTurn()) return;
+      const id=generation, start=performance.now();
+      worker=strategyTask({field:f.observe(g),level},reply=>{
+        if (generation!==id) return;
+        timer=setTimeout(()=>{
+          if (generation!==id || activeGame!=='junqi' || windowPaused) return;
+          const m=moves.find(x=>x.from===reply?.from && x.to===reply?.to);
+          commit(m || moves[0]);
+        },Math.max(0,(f.multi(mode) ? 370 : 300)-(performance.now()-start)));
+      });
+    }
+    function commit(m) {
+      stop();
+      const before=visible(), prev=g;
+      const actor=teamName(g.turn);
+      if (myTurn()) rounds.push({g,last});
+      g=f.advance(g,m);
+      const after=visible();
+      // 不允许通过悔棋反复翻查敌方。接管盟友后也不能撤回出局状态。
+      if (m.flip || g.removed.length || (f.secret(mode) && (m.target || g.seen[m.to] && !prev.seen[m.from]))) rounds=[];
+      let text;
+      if (m.flip) text=actor+'翻出'+who(after[m.to]);
+      else if (m.target) text=who(m.piece)+(m.result===m.piece ? '吃掉' : m.result ? '不敌' : '换掉')+who(m.target);
+      else text=who(before[m.from])+'　'+where(m.from)+' → '+where(m.to);
+      if (g.removed.length) text=g.removed.map(teamName).join('、')+'出局'+(g.removed.includes(0) && !g.result ? '，你接管绿方' : '');
+      last={from:m.from,to:m.to,text};
+      selected=-1;
+      notice='';
+      moves=f.actions(g);
+      if (g.result?.winner===1) {
+        recordWinProgress('junqi',WIN_POINTS.gomoku[level],level==='master');
+        Sound.win();
+      } else if (g.result?.winner===-1) Sound.lose();
+      else Sound.click();
+      paint();
+      resume();
+    }
+    function reset() {
+      stop();
+      g=f.start(mode,Math.random,mode==='open' ? strategy.initial('junqi') : undefined);
+      setup=false; selected=-1; notice=''; last=null; rounds=[];
+      moves=f.actions(g);
+      const {art,xy,W,H}=fieldArt(mode);
+      surface.classList.toggle('cross',f.multi(mode));
+      surface.setAttribute('aria-label',f.modes[mode]+'棋盘');
+      surface.innerHTML=art+`<div class="field-cells">${xy.map(([x,y],i)=>
+        `<button type="button" data-cell="${i}" style="left:${x*100/W}%;top:${y*100/H}%"></button>`).join('')}</div>`+
+        (f.multi(mode) ? '<div aria-hidden="true" class="field-lens" hidden><small></small><strong></strong></div>' : '');
+      cells=$$('[data-cell]',surface);
+      paint();
+    }
+    // 放大镜只使用已渲染的公开值，四国小棋子放大后不遮住相邻可点位置。
+    function inspect(e) {
+      const lens=$('.field-lens',surface);
+      if (!lens) return;
+      const cell=e.target.closest('[data-cell]');
+      const value=Number(cell?.dataset.piece);
+      lens.hidden=!value;
+      if (!value) return;
+      lens.dataset.seat=cell.dataset.seat;
+      $('small',lens).textContent=teamName(f.owner(value))+' · '+where(Number(cell.dataset.cell));
+      $('strong',lens).textContent=f.label(value);
+    }
+    surface.addEventListener('pointerover',inspect);
+    surface.addEventListener('focusin',inspect);
+    surface.addEventListener('pointerleave',()=>inspect({target:surface}));
+    surface.addEventListener('focusout',()=>inspect({target:surface}));
+    view.addEventListener('click',e=>{
+      const btn=e.target.closest('button');
+      if (!btn || btn.disabled || activeGame!=='junqi' || windowPaused) return;
+      const data=btn.dataset;
+      if (data.armyMode) {
+        if (data.armyMode===mode) return;
+        mode=data.armyMode;
+        writeStorage(STORAGE.armyMode,mode);
+        return reset();
+      }
+      if (data.level) {
+        if (level===data.level) return;
+        level=data.level;
+        writeStorage(STORAGE.junqi,level);
+        return reset();
+      }
+      if ('restart' in data) return reset();
+      if (!myTurn()) return;
+      notice='';
+      if ('setup' in data && !g.ply && mode!=='flip') {
+        setup=!setup;
+        selected=-1;
+        return paint();
+      }
+      if ('undo' in data && rounds.length) {
+        ({g,last}=rounds.pop());
+        selected=-1;
+        moves=f.actions(g);
+        return paint();
+      }
+      const i=Number(data.cell);
+      if (!setup) {
+        const m=moves.find(x=>x.from===selected && x.to===i);
+        if (m) return commit(m);
+      } else if (selected>=0 && selected!==i) {
+        const next=f.swap(g,selected,i);
+        if (next) {
+          g=next;
+          moves=f.actions(g);
+          selected=-1;
+        } else notice='旗在大本营，雷放后两排，炸弹不放前线。';
+        return paint();
+      }
+      if (f.owner(g.board[i])===g.turn) {
+        selected=selected===i ? -1 : i;
+        Sound.click();
+        paint();
+      }
+    });
+    reset();
+    return {stop,resume,level:()=>level,mode:()=>mode};
   }
 
   function attachStrategy(kind) {
     const view = $('#' + kind + 'View');
-    const chess = kind === 'xiangqi', columns = chess ? 9 : 5;
+    const columns = 9;
     const levels = Object.keys(strategy.levels);
     const key = STORAGE[kind];
     let level = readStorage(key,'normal');
     if (!levels.includes(level)) level = 'normal';
     let board, turn, result, moves, snapshots, selected, log, history, quiet;
     let worker, timer, generation = 0;
-    const opponent = chess ? '黑方' : '蓝方';
+    const opponent = '黑方';
     const reward = () => window.CasinoCore.WIN_PRIZES[kind][levels.indexOf(level)+1];
     const where = i => String.fromCharCode(65 + i%columns) + (Math.floor(i/columns)+1);
     const coordinate = i => where(i) + ' ' + (board[i] ? (board[i] > 0 ? '红方' : opponent) +
-      strategy.name(kind,board[i]) : !chess && strategy.camps.has(i) ? '行营' : '空位');
+      strategy.name(kind,board[i]) : '空位');
     view.innerHTML = `<div class="match-layout">
       <div class="match-stage">
         <div class="strategy-board board-${kind}" role="group" aria-label="${library[kind]}棋盘">
-          ${boardArt(kind)}
+          ${chessArt()}
           <div class="strategy-cells"></div>
         </div>
       </div>
       <aside class="match-side">
-        <div class="match-top"><span class="match-sign">${chess ? '帅' : '旗'}</span>
+        <div class="match-top"><span class="match-sign">帅</span>
           <div><small>红方 · 你</small><strong class="match-state" role="status"></strong></div>
         </div>
         <div class="match-difficulty">
@@ -21636,7 +22414,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       </aside>
     </div>`;
     const grid = $('.strategy-cells',view);
-    const cells = Array.from({length: chess ? 90 : 60}, (_,i) => {
+    const cells = Array.from({length: 90}, (_,i) => {
       const cell = document.createElement('button');
       cell.type = 'button';
       cell.dataset.cell = i;
@@ -21651,8 +22429,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         const p = board[i];
         const target = targets.includes(i);
         cell.className = [p > 0 ? 'red' : p < 0 ? 'enemy' : '', target ? 'possible' : '',
-          selected === i ? 'selected' : '', last?.from === i ? 'origin' : '', last?.to === i ? 'landed' : '',
-          !chess && strategy.bases.has(i) ? 'base' : ''].join(' ');
+          selected === i ? 'selected' : '', last?.from === i ? 'origin' : '', last?.to === i ? 'landed' : ''].join(' ');
         cell.disabled = !!result || turn < 0 || (p <= 0 && !target);
         cell.setAttribute('aria-label', coordinate(i) + (target ? ' 可落子' : ''));
         cell.setAttribute('aria-pressed', String(selected === i));
@@ -21661,7 +22438,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           cell.innerHTML = p ? `<span>${strategy.name(kind,p)}</span>` : '';
         }
       });
-      const inCheck = chess && strategy.checked(board,turn);
+      const inCheck = strategy.checked(board,turn);
       const status = $('.match-state',view);
       status.textContent = result ? (result.winner > 0 ? '你获胜了' : result.winner < 0 ? '小白获胜' : '和棋') :
         turn < 0 ? (inCheck ? '将军 · 小白应将' : '小白思考中') :
@@ -21675,19 +22452,15 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       });
       $('.match-sides',view).innerHTML = [1,-1].map(side => {
         const count = board.filter(v => v*side > 0).length;
-        const mines = board.filter(p => p === 2*side).length;
         return `<div class="${turn === side && !result ? 'to-move' : ''}">
           <i class="${side === 1 ? 'red' : 'enemy'}"></i>
           <b>${side === 1 ? '你' : '小白'}</b>
-          <span>${chess ? count+' 子' : mines+' 雷 · '+count+' 子'}</span></div>`;
+          <span>${count+' 子'}</span></div>`;
       }).join('');
-      const instruction = chess ? '选中红子，点击标记处走棋。' : '排掉三颗地雷，再夺旗。';
+      const instruction = '选中红子，点击标记处走棋。';
       const detail = result ? result.text : last ? describe(last) : instruction;
-      const hints = { 1: '军旗不能移动。地雷全部清除后才能夺旗。', 2: '地雷不能移动。工兵可排雷，炸弹可炸雷。', 3: '炸弹与碰到的棋子一起移除。', 4: '工兵可沿铁路转弯，遇雷能排除并留下。' };
-      const selectedHint = !chess && selected >= 0 && (strategy.bases.has(selected) && board[selected] !== 1 ?
-        '进入大本营后不能移动。' : hints[board[selected]]);
-      $('.match-last',view).innerHTML = `<small>${selectedHint ? '走法提示' : result ? '对局结束' : last ? '第 '+log.length+' 步' : chess ? '楚河汉界' : '明棋 · 圆形帐篷为行营'}</small>
-        <strong>${selectedHint || detail}</strong>`;
+      $('.match-last',view).innerHTML = `<small>${result ? '对局结束' : last ? '第 '+log.length+' 步' : '楚河汉界'}</small>
+        <strong>${detail}</strong>`;
       $('[data-undo]',view).disabled = !!result || turn < 0 || log.length < 2;
       $('[data-restart]',view).textContent = result ? '再来一局' : '新一局';
     }
@@ -21719,18 +22492,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           if (move) commit(move);
         },Math.max(0,280-(performance.now()-start)));
       }
-      const fallback = () => {
-        if (generation === id) receive(strategy.choose(...args));
-      };
-      let url;
-      try {
-        url = URL.createObjectURL(new Blob([strategy.workerSource()],{type:'text/javascript'}));
-        worker = new Worker(url);
-        worker.onmessage = e => receive(e.data);
-        worker.onerror = e => { e.preventDefault(); fallback(); };
-        worker.postMessage(args);
-      } catch { fallback(); }
-      finally { if (url) URL.revokeObjectURL(url); }
+      worker = strategyTask(args,receive);
     }
     function commit(m) {
       stop();
@@ -24968,12 +25730,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       { title: '和棋与悔棋', text: '同一局面且同一方走棋出现三次，或连续 120 步未吃子判和。轮到你时可撤回双方上一轮。切换难度会重新开局。' }
     ],
     junqi: [
-      { title: '先排雷，再夺旗', text: '双人明棋，每方 25 子，红方先行。先消灭蓝方全部三颗地雷，再吃掉军旗。对方无子可走也算胜。上方为蓝方，双方阵型每局随机。' },
-      { title: '大小顺序', text: '司令 ＞ 军长 ＞ 师长 ＞ 旅长 ＞ 团长 ＞ 营长 ＞ 连长 ＞ 排长 ＞ 工兵。大吃小，同级相遇一起移除，小攻大则小的一方阵亡。' },
-      { title: '工兵、炸弹和地雷', text: '工兵能排雷并留下。炸弹与碰到的棋子一起移除，也能炸雷。其他棋子碰雷阵亡。军旗与地雷不能移动，军旗受地雷保护时不能进攻。' },
-      { title: '公路和铁路', text: '选中红子后，亮点为可达位置。细线公路每次一步，粗虚线铁路可直行多站。工兵能沿连通铁路连续转弯，任何棋子都不能穿过其他棋子。' },
-      { title: '行营和大本营', text: '圆形行营可以斜进斜出，营内的棋子不能被攻击。双方底线第二、第四格是大本营，进入后不能再移动。前线只在左、中、右三条路相通。' },
-      { title: '入门示例', text: '用行营保护工兵，等铁路清空后绕到敌方后排排雷。最后一颗雷消失后，让可移动的棋子攻入军旗所在的大本营。三次重复局面或连续 120 步没有交战判和。切换难度会重新布阵。' }
+      { title: '双人明棋与暗棋', text: '每方 25 子，你执红先行。明棋双方可见，暗棋只见自己的子。暗子交战后双方军衔公开，沿铁路转弯的工兵亮明。司令阵亡或最后一颗雷被清除时亮旗。暗棋有雷时两座大本营均不能攻入。' },
+      { title: '翻棋', text: '全盘 50 子混排，你执红。每回合点一枚背面翻开，或移动一枚已翻开的己方棋。暗子挡路，不可吃。选中棋子后再点一次可取消选择。翻棋的大本营按普通车站处理。' },
+      { title: '四国军棋与四国明棋', text: '每军 25 子。下红、左蓝、上绿、右金顺时针走，红绿对蓝金。四国军棋只看己方及亮明的棋子，四国明棋全公开。中间九站接通四条前线，队友不能互吃。' },
+      { title: '胜负与接管', text: '排尽一方三颗地雷再夺旗，或令其无合法行动，该军出局并撤走余子。敌军全部出局即胜。红军先出局时，你接管绿军。三次重复局面或连续 120 步无交战、无翻子判和。' },
+      { title: '布阵与悔棋', text: '除翻棋外，可在首步前点「布阵」，选两枚棋交换。军旗在大本营，雷在后两排且不占大本营，炸弹不能上前线。悔棋撤回一轮，翻子、暗棋交战或亮子、出局后不能回退。切换玩法或难度开始新局。' },
+      { title: '军衔与交战', text: '司令 ＞ 军长 ＞ 师长 ＞ 旅长 ＞ 团长 ＞ 营长 ＞ 连长 ＞ 排长 ＞ 工兵。大吃小，同级同归于尽。工兵排雷并留下，炸弹与交战棋子一起移除，也能炸雷。其他棋子碰雷阵亡。军旗、地雷固定。' },
+      { title: '道路与行营', text: '细线公路一步，铁路直行多站，只有工兵能沿铁路连续转弯。不能越子。帐篷为行营，可斜进斜出，营内不能被攻击。进入大本营后不能再移动。' }
     ],
     home: [
       { title: '快速打开', text: '在首页或左侧栏选择游戏和书架。最近打开按访问顺序排列，点击标题旁的侧栏图标可以腾出更多空间。' },

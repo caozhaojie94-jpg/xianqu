@@ -45,6 +45,7 @@
     difficulty: 'leisure.gomoku.difficulty.v1',
     xiangqi: 'xianqu.xiangqi.level.v1',
     junqi: 'xianqu.junqi.level.v1',
+    armyMode: 'xianqu.junqi.mode.v1',
     tilesBest: 'leisure.tiles.best.v1',
     minesBest: 'leisure.mines.best.v1',
     minesLevel: 'leisure.mines.level.v1',
@@ -122,7 +123,7 @@
   try {
     if (localStorage.getItem(COMPAT_EPOCH) !== 'done') localStorage.setItem(COMPAT_EPOCH, 'done');
   } catch { /* 旧版本的标记写入失败不影响读取现有存档。 */ }
-  try { localStorage.setItem('xianqu.data.version', '1.32.0'); } catch {}
+  try { localStorage.setItem('xianqu.data.version', '1.33.0'); } catch {}
 
   /* ------------------------------------------------------------------ */
   /* 玩家称号与挑战进度                                                  */
@@ -736,7 +737,7 @@
       guess: bestScore ? `最佳 ${bestScore} 次` : '',
       tiles: tilesBestScore ? `最高 ${tilesBestScore.toLocaleString('zh-CN')} 分` : '',
       gomoku: winRecord.count ? `今天已赢 ${winRecord.count} 局` : '',
-      xiangqi: '楚河汉界', junqi: '双人明棋',
+      xiangqi: '楚河汉界', junqi: '五种玩法',
       reader: readerBooks.length ? `书架中有 ${readerBooks.length} 本书` : ''
     };
     keys.forEach(key => {
@@ -968,7 +969,7 @@
     matchViews[previousGame]?.stop();
     activeGame = nextGame;
     if (nextGame === 'junqi' || nextGame === 'xiangqi') {
-      matchViews[nextGame] ||= attachStrategy(nextGame);
+      matchViews[nextGame] ||= nextGame === 'junqi' ? attachField() : attachStrategy(nextGame);
       matchViews[nextGame].resume();
     }
     const ruleLabel = ['home','reader'].includes(nextGame) ? '使用帮助' : '游戏规则';
@@ -1358,114 +1359,392 @@
   /* 五子棋                                                              */
   /* ------------------------------------------------------------------ */
 
-  /* 中国象棋与双人明棋 */
+  /* 中国象棋与军棋 */
   const strategy = Core.strategy;
   const matchViews = {};
-  function boardArt(kind) {
-    if (kind === 'xiangqi') {
-      let lines = 'M350 50L550 250M550 50L350 250M350 750L550 950M550 750L350 950';
-      for (let i=50; i<=950; i+=100) lines += `M50 ${i}h800`;
-      for (let i=50; i<=850; i+=100) lines += `M${i} 50v400m0 100v400`;
-      let corners = '';
-      for (const y of [250,350,650,750]) {
-        for (const x of y === 250 || y === 750 ? [150,750] : [50,250,450,650,850]) {
-          for (const dx of [-1,1]) for (const dy of [-1,1]) {
-            if (x+dx*20 >= 50 && x+dx*20 <= 850) corners += `M${x+dx*25} ${y+dy*9}h${-16*dx}v${16*dy}`;
-          }
+  function chessArt() {
+    let lines = 'M350 50L550 250M550 50L350 250M350 750L550 950M550 750L350 950';
+    for (let i=50; i<=950; i+=100) lines += `M50 ${i}h800`;
+    for (let i=50; i<=850; i+=100) lines += `M${i} 50v400m0 100v400`;
+    let corners = '';
+    for (const y of [250,350,650,750]) {
+      for (const x of y === 250 || y === 750 ? [150,750] : [50,250,450,650,850]) {
+        for (const dx of [-1,1]) for (const dy of [-1,1]) {
+          if (x+dx*20 >= 50 && x+dx*20 <= 850) corners += `M${x+dx*25} ${y+dy*9}h${-16*dx}v${16*dy}`;
         }
       }
-      return `<svg viewBox="0 0 900 1000" aria-hidden="true" class="strategy-lines">
-        <rect x="42" y="42" width="816" height="916" fill="none" stroke="#83471f" stroke-width="5"/>
-        <path d="${lines}M50 450v100M850 450v100" stroke="#75441f" stroke-width="2.8" fill="none"/>
-        <path d="${corners}" stroke="#75441f" stroke-width="3" fill="none"/>
-        <g text-anchor="middle" font-family="KaiTi, STKaiti, SimSun, serif" font-size="56" fill="#683816">
-          <text x="239" y="519">楚　河</text><text x="661" y="519">汉　界</text>
-        </g></svg>`;
     }
-    // 棋盘线段取自走子图，桥面仅跨过三条实际存在的铁路线。
-    const x = i => 112+194*(i%5);
-    const y = i => 74+102*Math.floor(i/5)+(i>=30 ? 70 : 0);
-    const path = tracks => tracks.map((row,i) => row.filter(j => j>i)
-      .map(j => `M${x(i)} ${y(i)}L${x(j)} ${y(j)}`).join('')).join('');
-    const rails = path(strategy.rails);
-    const camp = `<circle r="39" fill="#f7f0d4" stroke="#317466" stroke-width="4"/>
-      <circle r="32" fill="#357968" stroke="#bcdfc7" stroke-width="2"/>
-      <path d="M-22 12 0-15 22 12ZM-5-19 6-9M5-19-6-9" fill="#fff3ce" stroke="#fff3ce" stroke-width="3" stroke-linecap="round"/>
-      <path d="M-7 14 0-4 7 14Z" fill="#357968"/>`;
-    return `<svg viewBox="0 0 1000 1340" aria-hidden="true" class="strategy-lines">
-      <defs>
-        <clipPath id="mapInset"><rect x="20" y="20" width="960" height="1300" rx="24"/></clipPath>
-        <linearGradient id="mapPaper" x2="0" y2="1">
-          <stop stop-color="#c1d8cf"/><stop offset=".47" stop-color="#eef0dc"/>
-          <stop offset=".54" stop-color="#f9eacf"/><stop offset="1" stop-color="#e5c89e"/>
-        </linearGradient>
-        <linearGradient id="mapWater" x2="0" y2="1">
-          <stop stop-color="#609995"/><stop offset=".5" stop-color="#b7d8c7"/><stop offset="1" stop-color="#689590"/>
-        </linearGradient>
-        <pattern id="mapWeave" width="32" height="32" patternUnits="userSpaceOnUse">
-          <path d="M0 32V0H32" fill="none" stroke="#897a53" stroke-opacity=".15" stroke-width="2"/>
-        </pattern>
-        <g id="ridge" fill="none" stroke="#477867" stroke-width="2">
-          ${Array.from({length:14},(_,i) => `<path d="M-20 ${80+i*14}Q110 ${128+i*15} 173 ${60+i*16}T340 ${46+i*13}T561 ${54+i*18}T796 ${42+i*17}T1030 ${20+i*16}"/>`).join('')}
-        </g>
-        <g id="pass">
-          <path fill="#a2bc9f" d="M0 49 37 24 59 27 108 0 143 26 163 19 216 42 246 17 288 5 350 46Z"/>
-          <path fill="#598977" d="M0 49 48 36 85 42 136 14 155 20 170 8 227 40 280 26 350 49Z"/>
-          <path fill="#386d60" d="M0 51 67 45 118 49 165 30 204 37 215 33 252 45 298 41 350 52Z"/>
-          <path fill="#f1f4db" d="M140 35 170 8 161 26 171 23 164 29ZM45 34 108 0 90 20 92 13Z"/>
-        </g>
-      </defs>
-      <rect x="9" y="9" width="982" height="1322" rx="32" fill="none" stroke="#e6c17a" stroke-width="3"/>
-      <g clip-path="url(#mapInset)">
-        <rect width="1000" height="1340" fill="url(#mapPaper)"/>
-        <rect width="1000" height="1340" fill="url(#mapWeave)"/>
-        <g opacity=".16"><use href="#ridge" y="18"/><use href="#ridge" y="300"/>
-          <use href="#ridge" transform="rotate(180 500 670) translate(0 62)"/>
-          <use href="#ridge" transform="rotate(180 500 670) translate(0 330)"/></g>
-        <path d="M0 643C150 615 310 653 498 637S829 649 1000 630V708C850 731 705 684 500 707S126 684 0 713Z" fill="url(#mapWater)" stroke="#f9f3da" stroke-width="7"/>
-        <g stroke="#fff8db" stroke-linecap="round" stroke-width="3" opacity=".87">
-          <path d="M31 667h38m110 7h62m18-20h41m8 14h55m18 15h71m99-24h54m37 25h45m10-23h26m26 10h51m-33-15h81m92 12h63"/>
-        </g>
-        <use href="#pass" x="135" y="603" opacity=".85"/>
-        <use href="#pass" transform="translate(867 613) scale(-.94 1)"/>
-        <use href="#pass" transform="translate(466 724) scale(-.85 -.73)" opacity=".8"/>
-        <use href="#pass" transform="translate(554 728) scale(.92 -.83)" opacity=".8"/>
-        ${[112,500,888].map(cx=>`<g transform="translate(${cx} 670)">
-          <rect x="-27" y="-58" width="54" height="116" rx="6" fill="#976942" stroke="#67452e" stroke-width="3"/>
-          <path d="M-21-54V54M21-54V54" stroke="#edc896" stroke-width="6" stroke-dasharray="8 3"/>
-        </g>`).join('')}
-        <path d="${path(strategy.roads)}" stroke="#736543" stroke-opacity=".85" stroke-width="4"/>
-        <path d="${rails}" stroke="#393f36" stroke-width="23"/>
-        <path d="${rails}" stroke="#f8e6b9" stroke-width="14" stroke-dasharray="11 7"/>
-        ${strategy.roads.map((_,i) => `<g transform="translate(${x(i)} ${y(i)})">${strategy.camps.has(i) ? camp :
-          `<rect x="-50" y="-23" width="100" height="46" rx="12" stroke="#706348" stroke-width="4" fill="#f4e8c8"/>`}</g>`).join('')}
+    return `<svg viewBox="0 0 900 1000" aria-hidden="true" class="strategy-lines">
+      <rect x="42" y="42" width="816" height="916" fill="none" stroke="#83471f" stroke-width="5"/>
+      <path d="${lines}M50 450v100M850 450v100" stroke="#75441f" stroke-width="2.8" fill="none"/>
+      <path d="${corners}" stroke="#75441f" stroke-width="3" fill="none"/>
+      <g text-anchor="middle" font-family="KaiTi, STKaiti, SimSun, serif" font-size="56" fill="#683816">
+        <text x="239" y="519">楚　河</text><text x="661" y="519">汉　界</text>
+      </g></svg>`;
+  }
+
+  // 图形和点击坐标直接使用同一份车站、铁路和道路数据。
+  function fieldArt(mode) {
+    const f=strategy.field, map=f.layout(mode), four=f.multi(mode);
+    const W=four ? 1760 : 1000, H=four ? 1760 : 1360;
+    const xy=map.points.map(([x,y])=>four ? [80+x*100,80+y*100] : [116+x*192,78+y*102]);
+    const route=edges=>edges.map((row,i)=>row.filter(j=>i<j).map(j=>`M${xy[i]}L${xy[j]}`).join('')).join('');
+    const tracks=route(map.tracks);
+    const tent=`<circle r="36" fill="#163f39" stroke="#dfca8a" stroke-width="3"/>
+      <circle r="30" fill="#336958" stroke="#88b199" stroke-width="1.8"/>
+      <path d="M-21 11 0-15 21 11ZM-6-18 6-8M6-18-6-8" fill="#fce5a8" stroke="#fce5a8" stroke-width="3" stroke-linecap="round"/>
+      <path d="M-7 13 0-4 7 13Z" fill="#316857"/>`;
+    const ridge=`<path d="M0 88 52 38 95 74 168 9 263 86 326 44 413 98 478 51 530 89V140H0Z" fill="#8aab8b"/>
+      <path d="M101 76 168 9 206 52 169 30 153 53 150 45Z M278 72 326 44 356 68 325 55Z" fill="#e6d99c"/>
+      <path d="M0 96 66 64 138 98 220 65 263 99 320 88 380 117 448 87 530 109V145H0Z" fill="#406e60"/>
+      <path d="M0 135 91 100 127 115 181 106 281 135 313 103 399 143 473 119 530 132V158H0Z" fill="#194e48"/>`;
+    const contours=Array.from({length:12},(_,k)=>
+      `<path transform="translate(0 ${k*13})" d="M-60 100C40 46 172 202 273 114S463 9 532 50"/>`).join('');
+    const river=`<rect y="593" x="0" width="1000" height="174" fill="#12656a"/>
+      <path d="M0 665 Q276 612 509 657T1000 637V770H0Z" fill="#1e7980"/>
+      <path d="M0 684 Q170 648 380 687T753 680T1000 681V770H0Z" fill="#24868a"/>
+      <path d="M0 728Q192 700 356 737T713 721T1000 722V770H0Z" fill="#165259"/>
+      <g transform="translate(-5 604) scale(.95 .51)">${ridge}</g>
+      <g transform="translate(508 603) scale(.95 .49)">${ridge}</g>
+      <path d="M0 716 64 704 146 730 210 712 340 705 470 739 750 704 896 727 1000 697V774H0Z" fill="#174e48"/>
+      <g fill="none" stroke="#f1dea0" stroke-width="3" opacity=".72">
+        <path d="M184 678h90m12 0h32m68 15h50m109-17h90m91 17h110M304 702h45m312 0h70"/>
       </g>
+      ${[116,500,884].map(x=>`<g transform="translate(${x} 680)">
+        <rect x="-31" y="-75" width="62" height="150" fill="#644a30" stroke="#1a3733" stroke-width="6"/>
+        <path d="M-29 0H29" stroke="#d5a76b" stroke-width="146" stroke-dasharray="5 3"/>
+        <path d="M-28 -76V76M28 -76V76" stroke="#efc57e" stroke-width="7"/>
+      </g>`).join('')}`;
+    const compass=`<g transform="translate(265 258)" fill="none" stroke="#e0ca86" opacity=".8">
+      <circle r="115" stroke-width="2"/><circle r="102" stroke-width="7" stroke-dasharray="2 8.68"/>
+      <path d="M-75-75 75 75M75-75-75 75M-132 0H132M0-132V132" stroke-width="3"/>
+      <path d="M0-128 20-20 128 0 20 20 0 128-20 20-128 0-20-20Z" fill="#d8c594" stroke-width="2"/>
+      <path fill="#22554a" d="M0 0V-125L20-20ZM0 0H125L20 20ZM0 0V125L-20 20ZM0 0H-125L-20-20Z"/>
+      <circle r="14" fill="#174341" stroke-width="4"/></g>`;
+    const moon=`<path fill="#ece6bc" d="M176 125a72 72 0 1 0 72 92 66 66 0 0 1-72-92"/>
+      <path d="M330 186h44m-22-22v44M91 262h30m-15-15v30M286 89h30m-15-15v30" stroke="#eee6a8" stroke-width="6"/>`;
+    const sunrise=`<circle cx="362" cy="248" r="78" fill="#f4c17b"/>
+      <path d="M164 146q20-7 40 12 8-26 39-31M218 202q17-10 33 6 11-22 31-20M92 208q15-8 29 6 4-19 28-22"
+        stroke="#f1da9a" stroke-width="7" fill="none"/>`;
+    const fort=`<g transform="translate(222 124)" fill="#b59c61">
+      <path d="M-6 0h11v89H-6ZM6 1q28-20 69 0-17 7-2 24-38-18-67 3Z"/>
+      <path d="M-76 242-54 96H54L76 242Z" fill="#75977c"/><path d="M-51 230-30 110H30L46 232Z" fill="#337062"/>
+      <path d="M-71 72h23v15h24V72H-8v15H8V72H24v15H48V72H71v36H-71Z" fill="#dbc088"/>
+      <path d="M-13 168v-22a13 13 0 1 1 26 0v22Z" fill="#1c4d45"/></g>`;
+    const corners=four ? [[37,33],[1193,33],[37,1190],[1193,1190]].map(([x,y],i)=>
+      `<g transform="translate(${x} ${y})"><rect width="530" height="530" rx="42" fill="#0f3736" opacity=".78"/>
+        <g fill="none" stroke="#b9cfa2" opacity=".2" stroke-width="2">${contours}</g>
+        ${[compass,sunrise,moon,fort][i]}
+        <g transform="translate(${i%2 ? 530 : 0} 286) scale(${i%2 ? -1 : 1} 1.47)" opacity=".88">${ridge}</g>
+        <path d="M40 492H190M340 492H490" stroke="#f6d897" stroke-width="2" opacity=".6"/>
+        <text x="265" y="508" text-anchor="middle" fill="#efdba3" font-size="45" font-family="KaiTi,serif">${['西 北','东 北','西 南','东 南'][i]}</text></g>`).join('') : river;
+    const art=`<svg viewBox="0 0 ${W} ${H}" class="strategy-lines" aria-hidden="true">
+      <defs>
+        <linearGradient id="felt" x1="0" y1="0" x2=".7" y2="1">
+          <stop stop-color="#214f50"/><stop offset=".5" stop-color="#246456"/><stop offset="1" stop-color="#113d39"/>
+        </linearGradient>
+        <pattern id="terrain" width="530" height="320" patternUnits="userSpaceOnUse">
+          <g fill="none" stroke="#e2e7b9" stroke-width="1.6" opacity=".105">${contours}</g>
+        </pattern>
+        <clipPath id="map-inset"><rect x="22" y="22" width="${W-44}" height="${H-44}" rx="26"/></clipPath>
+      </defs>
+      <rect x="10" y="10" width="${W-20}" height="${H-20}" rx="38" fill="url(#felt)" stroke="#dfbc7c" stroke-width="5"/>
+      <g clip-path="url(#map-inset)">
+        <rect width="100%" height="100%" fill="url(#terrain)"/>
+        ${corners}
+        <g fill="none" stroke-linejoin="round">
+          <path d="${route(map.lanes)}" stroke="#e2d8a3" stroke-width="3.4" opacity=".69"/>
+          <path d="${tracks}" stroke="#142e28" stroke-width="20"/>
+          <path d="${tracks}" stroke="#e2c68d" stroke-width="15"/>
+          <path d="${tracks}" stroke="#253f32" stroke-width="9" stroke-dasharray="9 4"/>
+        </g>
+        ${xy.map(([x,y],i)=>`<g transform="translate(${x} ${y})">${map.tents.has(i) ? tent :
+          map.forts.has(i) && mode!=='flip' ? '<rect x="-45" y="-36" width="90" height="72" rx="15" fill="#7f653b" stroke="#f1d692" stroke-width="4"/>' :
+          '<circle r="14" stroke="#d8c491" stroke-width="3" fill="#174d40"/><circle r="5" fill="#d8c491"/>'}</g>`).join('')}
+      </g>
+      <rect x="21" y="21" width="${W-42}" height="${H-42}" rx="28" fill="none" stroke="#ccb27a" stroke-width="2.6"/>
     </svg>`;
+    return {art,xy,W,H};
+  }
+
+  function strategyTask(data,receive) {
+    let worker, url;
+    const fallback=()=>receive(data.field ?
+      strategy.field.decide(data.field,data.level,Math.random,{ms:75}) : strategy.choose(...data));
+    try {
+      url=URL.createObjectURL(new Blob([strategy.workerSource()],{type:'text/javascript'}));
+      worker=new Worker(url);
+      worker.onmessage=e=>receive(e.data);
+      worker.onerror=e=>{ e.preventDefault(); worker.terminate(); fallback(); };
+      worker.postMessage(data);
+    } catch { worker?.terminate(); fallback(); }
+    finally { if (url) URL.revokeObjectURL(url); }
+    return worker;
+  }
+
+  function attachField() {
+    const f=strategy.field, view=$('#junqiView');
+    const levels=Object.keys(strategy.levels);
+    let level=readStorage(STORAGE.junqi,'normal');
+    if (!levels.includes(level)) level='normal';
+    let mode=readStorage(STORAGE.armyMode,'open');
+    if (!Object.hasOwn(f.modes,mode)) mode='open';
+    let g, cells, moves, selected, setup, rounds, last, notice;
+    let timer, worker, generation=0;
+    const medal=`<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 36 8V20Q36 30 20 38Q4 30 4 20V8Z" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M20 8 23.3 15 31 16.2 25.5 21.4 26.8 29 20 25.3 13.2 29 14.5 21.4 9 16.2 16.7 15Z" fill="currentColor"/></svg>`;
+    const flag=`<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 25V4c6-4 10 5 17 1v12c-7 4-11-5-17-1"/></svg>`;
+    view.innerHTML=`<div class="match-layout army-layout">
+      <div class="match-stage"><div class="strategy-board army-map" role="group" aria-label="军棋棋盘"></div></div>
+      <aside class="match-side army-panel">
+        <div class="match-top"><span class="army-seal">${flag}</span>
+          <div><small data-side></small><strong class="match-state" role="status"></strong></div>
+          <button type="button" class="formation" data-setup>布阵</button>
+        </div>
+        <div class="army-modes" role="group" aria-label="军棋玩法">
+          ${Object.entries(f.modes).map(([key,title])=>`<button type="button" data-army-mode="${key}">${title}</button>`).join('')}
+        </div>
+        <div class="match-difficulty">
+          <div class="match-caption"><b>对手难度</b><span class="match-value"></span></div>
+          <div class="segmented" role="group" aria-label="对手难度">
+            ${levels.map(k=>`<button type="button" data-level="${k}">${strategy.levels[k]}</button>`).join('')}
+          </div>
+        </div>
+        <div class="army-sides"></div>
+        <div class="match-last" aria-live="polite"><small></small><strong></strong></div>
+        <div class="match-actions">
+          <button class="secondary-button" type="button" data-undo>悔棋</button>
+          <button class="primary-button" type="button" data-restart>新一局</button>
+        </div>
+      </aside>
+    </div>`;
+    const surface=$('.army-map',view);
+    const teamName=s=>f.colors[s]+'方';
+    const who=p=>!p ? '' : p===99 ? '待翻棋子' : teamName(f.owner(p))+f.label(p);
+    const myTurn=()=>!g.result && g.turn===f.player(g);
+    const visible=()=>f.observe(g,f.player(g)).board;
+    const where=i=>{
+      const [x,y]=f.layout(mode).points[i];
+      return String.fromCharCode(65+x)+(Math.floor(y)+1);
+    };
+    const prompt={
+      open:'排掉蓝方三颗地雷，再夺军旗。',
+      dark:'敌子隐藏，交战后亮明身份。',
+      flip:'点背面翻一子，或移动已翻红子。',
+      four:'红绿同盟，对抗蓝金。交战后亮子。',
+      fourOpen:'红绿同盟，攻下蓝金两方军旗。'
+    };
+    const note=['','军旗不能移动。排尽敌雷后才能夺旗。','地雷不能移动，用工兵排雷或炸弹炸雷。','炸弹与交战棋子一起移除。','工兵能沿铁路转弯，排雷后可留在原位。'];
+    function paint() {
+      const map=f.layout(mode), b=visible(), me=f.player(g);
+      const targets=new Set(selected<0 ? [] : moves.filter(m=>m.from===selected).map(m=>m.to));
+      const mine=myTurn();
+      cells.forEach((cell,i)=>{
+        const p=b[i], s=f.owner(p), back=p===99 || f.rank(p)===13;
+        const canFlip=p===99 && selected===-1;
+        const target=targets.has(i);
+        const selectable=s===me || target || canFlip;
+        const place=map.tents.has(i) ? '行营' : map.forts.has(i) && mode!=='flip' ? '大本营' : '车站';
+        cell.disabled=!mine || !selectable || (setup && s!==me);
+        cell.className=[target ? 'possible' : '',target && p ? 'attack' : '',selected===i ? 'selected' : '',
+          last?.from===i ? 'origin' : '',last?.to===i ? 'landed' : '',back ? 'face-down' : '',
+          f.rank(p)===1 ? 'standard' : '',place==='大本营' ? 'fort' : ''].join(' ');
+        cell.setAttribute('aria-label',where(i)+' '+place+' '+who(p)+(target ? ' 可落子' : ''));
+        cell.setAttribute('aria-pressed',String(selected===i));
+        if (cell.dataset.piece!==String(p)) {
+          cell.dataset.piece=p;
+          cell.dataset.seat=s;
+          cell.innerHTML=p ? `<span>${back ? medal : f.label(p)}</span>` : '';
+        }
+      });
+      const lens=$('.field-lens',surface);
+      if (lens) lens.hidden=true;
+      const win=g.result?.winner;
+      $('.army-seal',view).dataset.seat=me;
+      $('[data-side]',view).textContent=teamName(me)+' · 你'+(f.multi(mode) ? (g.alive[me^2] ? '　'+teamName(me^2)+' · 盟友' : '　盟友已出局') : '');
+      $('.match-state',view).textContent=g.result ? (win===1 ? '你获胜了' : win===-1 ? '对方获胜' : '和棋') :
+        setup ? '调整阵型' : !mine ? teamName(g.turn)+'思考中' :
+        selected>=0 ? f.label(b[selected])+(targets.size ? ' · 选落点' : ' · 不可移动') :
+        mode==='flip' && !g.ply ? '请翻第一子' : g.ply ? '轮到你走棋' : '你执红先行';
+      const setupBtn=$('[data-setup]',view);
+      setupBtn.hidden=!!g.ply || mode==='flip';
+      setupBtn.textContent=setup ? '完成' : '布阵';
+      setupBtn.setAttribute('aria-pressed',String(setup));
+      $('.match-value',view).textContent='胜局 +'+window.CasinoCore.WIN_PRIZES.junqi[levels.indexOf(level)+1].toLocaleString('zh-CN');
+      $$('[data-level],[data-army-mode]',view).forEach(btn=>{
+        const on=btn.dataset.level===level || btn.dataset.armyMode===mode;
+        btn.classList.toggle('is-active',on);
+        btn.setAttribute('aria-pressed',String(on));
+      });
+      $('.army-sides',view).innerHTML=g.alive.map((alive,s)=>{
+        const lost=g.losses[s].reduce((a,b)=>a+b,0);
+        const role=s===me ? '你' : s%2===0 ? '盟友' : '对手';
+        return `<div data-seat="${s}" class="${!alive ? 'out' : !g.result && g.turn===s ? 'active' : ''}">
+          ${flag}<b>${teamName(s)}</b><small>${role}</small>
+          <span>${alive ? (3-g.losses[s][2])+' 雷 · '+(25-lost)+' 子' : '已出局'}</span></div>`;
+      }).join('');
+      const tip=selected>=0 && (map.forts.has(selected) && mode!=='flip' && f.rank(b[selected])!==1 ?
+        '进入大本营后不能移动。' : note[f.rank(b[selected])]);
+      $('.match-last small',view).textContent=g.result ? '对局结束' : setup ? '布阵规则' :
+        tip ? '走法提示' : last ? '第 '+g.ply+' 步' : f.modes[mode];
+      $('.match-last strong',view).textContent=g.result?.text || notice || (setup ? '点两枚红子交换，完成后开始走棋。' :
+        tip || last?.text || prompt[mode]);
+      const undo=$('[data-undo]',view);
+      undo.disabled=!mine || !rounds.length || setup;
+      undo.title=f.secret(mode) || mode==='flip' ? '有新棋子亮明的回合不能悔棋' : '撤回上一轮';
+      $('[data-restart]',view).textContent=g.result ? '再来一局' : '新一局';
+    }
+    function stop() {
+      generation++;
+      clearTimeout(timer);
+      worker?.terminate();
+      worker=null;
+    }
+    function resume() {
+      stop();
+      if (activeGame!=='junqi' || windowPaused || g.result || myTurn()) return;
+      const id=generation, start=performance.now();
+      worker=strategyTask({field:f.observe(g),level},reply=>{
+        if (generation!==id) return;
+        timer=setTimeout(()=>{
+          if (generation!==id || activeGame!=='junqi' || windowPaused) return;
+          const m=moves.find(x=>x.from===reply?.from && x.to===reply?.to);
+          commit(m || moves[0]);
+        },Math.max(0,(f.multi(mode) ? 370 : 300)-(performance.now()-start)));
+      });
+    }
+    function commit(m) {
+      stop();
+      const before=visible(), prev=g;
+      const actor=teamName(g.turn);
+      if (myTurn()) rounds.push({g,last});
+      g=f.advance(g,m);
+      const after=visible();
+      // 不允许通过悔棋反复翻查敌方。接管盟友后也不能撤回出局状态。
+      if (m.flip || g.removed.length || (f.secret(mode) && (m.target || g.seen[m.to] && !prev.seen[m.from]))) rounds=[];
+      let text;
+      if (m.flip) text=actor+'翻出'+who(after[m.to]);
+      else if (m.target) text=who(m.piece)+(m.result===m.piece ? '吃掉' : m.result ? '不敌' : '换掉')+who(m.target);
+      else text=who(before[m.from])+'　'+where(m.from)+' → '+where(m.to);
+      if (g.removed.length) text=g.removed.map(teamName).join('、')+'出局'+(g.removed.includes(0) && !g.result ? '，你接管绿方' : '');
+      last={from:m.from,to:m.to,text};
+      selected=-1;
+      notice='';
+      moves=f.actions(g);
+      if (g.result?.winner===1) {
+        recordWinProgress('junqi',WIN_POINTS.gomoku[level],level==='master');
+        Sound.win();
+      } else if (g.result?.winner===-1) Sound.lose();
+      else Sound.click();
+      paint();
+      resume();
+    }
+    function reset() {
+      stop();
+      g=f.start(mode,Math.random,mode==='open' ? strategy.initial('junqi') : undefined);
+      setup=false; selected=-1; notice=''; last=null; rounds=[];
+      moves=f.actions(g);
+      const {art,xy,W,H}=fieldArt(mode);
+      surface.classList.toggle('cross',f.multi(mode));
+      surface.setAttribute('aria-label',f.modes[mode]+'棋盘');
+      surface.innerHTML=art+`<div class="field-cells">${xy.map(([x,y],i)=>
+        `<button type="button" data-cell="${i}" style="left:${x*100/W}%;top:${y*100/H}%"></button>`).join('')}</div>`+
+        (f.multi(mode) ? '<div aria-hidden="true" class="field-lens" hidden><small></small><strong></strong></div>' : '');
+      cells=$$('[data-cell]',surface);
+      paint();
+    }
+    // 放大镜只使用已渲染的公开值，四国小棋子放大后不遮住相邻可点位置。
+    function inspect(e) {
+      const lens=$('.field-lens',surface);
+      if (!lens) return;
+      const cell=e.target.closest('[data-cell]');
+      const value=Number(cell?.dataset.piece);
+      lens.hidden=!value;
+      if (!value) return;
+      lens.dataset.seat=cell.dataset.seat;
+      $('small',lens).textContent=teamName(f.owner(value))+' · '+where(Number(cell.dataset.cell));
+      $('strong',lens).textContent=f.label(value);
+    }
+    surface.addEventListener('pointerover',inspect);
+    surface.addEventListener('focusin',inspect);
+    surface.addEventListener('pointerleave',()=>inspect({target:surface}));
+    surface.addEventListener('focusout',()=>inspect({target:surface}));
+    view.addEventListener('click',e=>{
+      const btn=e.target.closest('button');
+      if (!btn || btn.disabled || activeGame!=='junqi' || windowPaused) return;
+      const data=btn.dataset;
+      if (data.armyMode) {
+        if (data.armyMode===mode) return;
+        mode=data.armyMode;
+        writeStorage(STORAGE.armyMode,mode);
+        return reset();
+      }
+      if (data.level) {
+        if (level===data.level) return;
+        level=data.level;
+        writeStorage(STORAGE.junqi,level);
+        return reset();
+      }
+      if ('restart' in data) return reset();
+      if (!myTurn()) return;
+      notice='';
+      if ('setup' in data && !g.ply && mode!=='flip') {
+        setup=!setup;
+        selected=-1;
+        return paint();
+      }
+      if ('undo' in data && rounds.length) {
+        ({g,last}=rounds.pop());
+        selected=-1;
+        moves=f.actions(g);
+        return paint();
+      }
+      const i=Number(data.cell);
+      if (!setup) {
+        const m=moves.find(x=>x.from===selected && x.to===i);
+        if (m) return commit(m);
+      } else if (selected>=0 && selected!==i) {
+        const next=f.swap(g,selected,i);
+        if (next) {
+          g=next;
+          moves=f.actions(g);
+          selected=-1;
+        } else notice='旗在大本营，雷放后两排，炸弹不放前线。';
+        return paint();
+      }
+      if (f.owner(g.board[i])===g.turn) {
+        selected=selected===i ? -1 : i;
+        Sound.click();
+        paint();
+      }
+    });
+    reset();
+    return {stop,resume,level:()=>level,mode:()=>mode};
   }
 
   function attachStrategy(kind) {
     const view = $('#' + kind + 'View');
-    const chess = kind === 'xiangqi', columns = chess ? 9 : 5;
+    const columns = 9;
     const levels = Object.keys(strategy.levels);
     const key = STORAGE[kind];
     let level = readStorage(key,'normal');
     if (!levels.includes(level)) level = 'normal';
     let board, turn, result, moves, snapshots, selected, log, history, quiet;
     let worker, timer, generation = 0;
-    const opponent = chess ? '黑方' : '蓝方';
+    const opponent = '黑方';
     const reward = () => window.CasinoCore.WIN_PRIZES[kind][levels.indexOf(level)+1];
     const where = i => String.fromCharCode(65 + i%columns) + (Math.floor(i/columns)+1);
     const coordinate = i => where(i) + ' ' + (board[i] ? (board[i] > 0 ? '红方' : opponent) +
-      strategy.name(kind,board[i]) : !chess && strategy.camps.has(i) ? '行营' : '空位');
+      strategy.name(kind,board[i]) : '空位');
     view.innerHTML = `<div class="match-layout">
       <div class="match-stage">
         <div class="strategy-board board-${kind}" role="group" aria-label="${library[kind]}棋盘">
-          ${boardArt(kind)}
+          ${chessArt()}
           <div class="strategy-cells"></div>
         </div>
       </div>
       <aside class="match-side">
-        <div class="match-top"><span class="match-sign">${chess ? '帅' : '旗'}</span>
+        <div class="match-top"><span class="match-sign">帅</span>
           <div><small>红方 · 你</small><strong class="match-state" role="status"></strong></div>
         </div>
         <div class="match-difficulty">
@@ -1483,7 +1762,7 @@
       </aside>
     </div>`;
     const grid = $('.strategy-cells',view);
-    const cells = Array.from({length: chess ? 90 : 60}, (_,i) => {
+    const cells = Array.from({length: 90}, (_,i) => {
       const cell = document.createElement('button');
       cell.type = 'button';
       cell.dataset.cell = i;
@@ -1498,8 +1777,7 @@
         const p = board[i];
         const target = targets.includes(i);
         cell.className = [p > 0 ? 'red' : p < 0 ? 'enemy' : '', target ? 'possible' : '',
-          selected === i ? 'selected' : '', last?.from === i ? 'origin' : '', last?.to === i ? 'landed' : '',
-          !chess && strategy.bases.has(i) ? 'base' : ''].join(' ');
+          selected === i ? 'selected' : '', last?.from === i ? 'origin' : '', last?.to === i ? 'landed' : ''].join(' ');
         cell.disabled = !!result || turn < 0 || (p <= 0 && !target);
         cell.setAttribute('aria-label', coordinate(i) + (target ? ' 可落子' : ''));
         cell.setAttribute('aria-pressed', String(selected === i));
@@ -1508,7 +1786,7 @@
           cell.innerHTML = p ? `<span>${strategy.name(kind,p)}</span>` : '';
         }
       });
-      const inCheck = chess && strategy.checked(board,turn);
+      const inCheck = strategy.checked(board,turn);
       const status = $('.match-state',view);
       status.textContent = result ? (result.winner > 0 ? '你获胜了' : result.winner < 0 ? '小白获胜' : '和棋') :
         turn < 0 ? (inCheck ? '将军 · 小白应将' : '小白思考中') :
@@ -1522,19 +1800,15 @@
       });
       $('.match-sides',view).innerHTML = [1,-1].map(side => {
         const count = board.filter(v => v*side > 0).length;
-        const mines = board.filter(p => p === 2*side).length;
         return `<div class="${turn === side && !result ? 'to-move' : ''}">
           <i class="${side === 1 ? 'red' : 'enemy'}"></i>
           <b>${side === 1 ? '你' : '小白'}</b>
-          <span>${chess ? count+' 子' : mines+' 雷 · '+count+' 子'}</span></div>`;
+          <span>${count+' 子'}</span></div>`;
       }).join('');
-      const instruction = chess ? '选中红子，点击标记处走棋。' : '排掉三颗地雷，再夺旗。';
+      const instruction = '选中红子，点击标记处走棋。';
       const detail = result ? result.text : last ? describe(last) : instruction;
-      const hints = { 1: '军旗不能移动。地雷全部清除后才能夺旗。', 2: '地雷不能移动。工兵可排雷，炸弹可炸雷。', 3: '炸弹与碰到的棋子一起移除。', 4: '工兵可沿铁路转弯，遇雷能排除并留下。' };
-      const selectedHint = !chess && selected >= 0 && (strategy.bases.has(selected) && board[selected] !== 1 ?
-        '进入大本营后不能移动。' : hints[board[selected]]);
-      $('.match-last',view).innerHTML = `<small>${selectedHint ? '走法提示' : result ? '对局结束' : last ? '第 '+log.length+' 步' : chess ? '楚河汉界' : '明棋 · 圆形帐篷为行营'}</small>
-        <strong>${selectedHint || detail}</strong>`;
+      $('.match-last',view).innerHTML = `<small>${result ? '对局结束' : last ? '第 '+log.length+' 步' : '楚河汉界'}</small>
+        <strong>${detail}</strong>`;
       $('[data-undo]',view).disabled = !!result || turn < 0 || log.length < 2;
       $('[data-restart]',view).textContent = result ? '再来一局' : '新一局';
     }
@@ -1566,18 +1840,7 @@
           if (move) commit(move);
         },Math.max(0,280-(performance.now()-start)));
       }
-      const fallback = () => {
-        if (generation === id) receive(strategy.choose(...args));
-      };
-      let url;
-      try {
-        url = URL.createObjectURL(new Blob([strategy.workerSource()],{type:'text/javascript'}));
-        worker = new Worker(url);
-        worker.onmessage = e => receive(e.data);
-        worker.onerror = e => { e.preventDefault(); fallback(); };
-        worker.postMessage(args);
-      } catch { fallback(); }
-      finally { if (url) URL.revokeObjectURL(url); }
+      worker = strategyTask(args,receive);
     }
     function commit(m) {
       stop();
@@ -4815,12 +5078,13 @@
       { title: '和棋与悔棋', text: '同一局面且同一方走棋出现三次，或连续 120 步未吃子判和。轮到你时可撤回双方上一轮。切换难度会重新开局。' }
     ],
     junqi: [
-      { title: '先排雷，再夺旗', text: '双人明棋，每方 25 子，红方先行。先消灭蓝方全部三颗地雷，再吃掉军旗。对方无子可走也算胜。上方为蓝方，双方阵型每局随机。' },
-      { title: '大小顺序', text: '司令 ＞ 军长 ＞ 师长 ＞ 旅长 ＞ 团长 ＞ 营长 ＞ 连长 ＞ 排长 ＞ 工兵。大吃小，同级相遇一起移除，小攻大则小的一方阵亡。' },
-      { title: '工兵、炸弹和地雷', text: '工兵能排雷并留下。炸弹与碰到的棋子一起移除，也能炸雷。其他棋子碰雷阵亡。军旗与地雷不能移动，军旗受地雷保护时不能进攻。' },
-      { title: '公路和铁路', text: '选中红子后，亮点为可达位置。细线公路每次一步，粗虚线铁路可直行多站。工兵能沿连通铁路连续转弯，任何棋子都不能穿过其他棋子。' },
-      { title: '行营和大本营', text: '圆形行营可以斜进斜出，营内的棋子不能被攻击。双方底线第二、第四格是大本营，进入后不能再移动。前线只在左、中、右三条路相通。' },
-      { title: '入门示例', text: '用行营保护工兵，等铁路清空后绕到敌方后排排雷。最后一颗雷消失后，让可移动的棋子攻入军旗所在的大本营。三次重复局面或连续 120 步没有交战判和。切换难度会重新布阵。' }
+      { title: '双人明棋与暗棋', text: '每方 25 子，你执红先行。明棋双方可见，暗棋只见自己的子。暗子交战后双方军衔公开，沿铁路转弯的工兵亮明。司令阵亡或最后一颗雷被清除时亮旗。暗棋有雷时两座大本营均不能攻入。' },
+      { title: '翻棋', text: '全盘 50 子混排，你执红。每回合点一枚背面翻开，或移动一枚已翻开的己方棋。暗子挡路，不可吃。选中棋子后再点一次可取消选择。翻棋的大本营按普通车站处理。' },
+      { title: '四国军棋与四国明棋', text: '每军 25 子。下红、左蓝、上绿、右金顺时针走，红绿对蓝金。四国军棋只看己方及亮明的棋子，四国明棋全公开。中间九站接通四条前线，队友不能互吃。' },
+      { title: '胜负与接管', text: '排尽一方三颗地雷再夺旗，或令其无合法行动，该军出局并撤走余子。敌军全部出局即胜。红军先出局时，你接管绿军。三次重复局面或连续 120 步无交战、无翻子判和。' },
+      { title: '布阵与悔棋', text: '除翻棋外，可在首步前点「布阵」，选两枚棋交换。军旗在大本营，雷在后两排且不占大本营，炸弹不能上前线。悔棋撤回一轮，翻子、暗棋交战或亮子、出局后不能回退。切换玩法或难度开始新局。' },
+      { title: '军衔与交战', text: '司令 ＞ 军长 ＞ 师长 ＞ 旅长 ＞ 团长 ＞ 营长 ＞ 连长 ＞ 排长 ＞ 工兵。大吃小，同级同归于尽。工兵排雷并留下，炸弹与交战棋子一起移除，也能炸雷。其他棋子碰雷阵亡。军旗、地雷固定。' },
+      { title: '道路与行营', text: '细线公路一步，铁路直行多站，只有工兵能沿铁路连续转弯。不能越子。帐篷为行营，可斜进斜出，营内不能被攻击。进入大本营后不能再移动。' }
     ],
     home: [
       { title: '快速打开', text: '在首页或左侧栏选择游戏和书架。最近打开按访问顺序排列，点击标题旁的侧栏图标可以腾出更多空间。' },

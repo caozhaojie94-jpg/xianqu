@@ -530,6 +530,96 @@ async function strategy(p) {
   }
 }
 
+async function armyModes(p) {
+  await p.goto(url);
+  await nav(p,'junqi');
+  const view=p.locator('#junqiView');
+  const mode=id=>view.locator('[data-army-mode="'+id+'"]').click();
+  const cell=i=>view.locator('[data-cell="'+i+'"]');
+  const pieces=()=>view.locator('[data-cell]').evaluateAll(els=>els.map(el=>Number(el.dataset.piece)));
+  const undo=view.locator('[data-undo]');
+  const waitTurn=()=>view.locator('.match-state').filter({hasText:'轮到你'}).waitFor();
+  assert.deepEqual(await view.locator('[data-army-mode]').allTextContents(),['双人明棋','双人暗棋','翻棋','四国军棋','四国明棋']);
+  await view.locator('[data-level="easy"]').click();
+  await mode('dark');
+  const dark=await pieces();
+  assert.equal(dark.filter(x=>x===-13).length,25);
+  assert.equal(dark.filter(x=>x<0 && x!==-13).length,0);
+  assert.ok((await cell(1).getAttribute('aria-label')).includes('暗子'));
+  await view.locator('[data-setup]').click();
+  await cell(30).click();
+  const alt=dark.findIndex((x,i)=>i>30 && i<=34 && x!==dark[30]);
+  await cell(alt).click();
+  assert.equal((await pieces())[alt],dark[30]);
+  await view.locator('[data-setup]').click();
+  await cell(30).click(); await cell(25).click(); await waitTurn();
+  assert.ok(await undo.isDisabled());
+  await mode('flip');
+  assert.equal((await pieces()).filter(x=>x===99).length,50);
+  assert.equal(await view.locator('.face-down:not([data-seat="-1"])').count(),0);
+  assert.ok(await view.locator('[data-setup]').isHidden());
+  await cell(0).click(); await waitTurn();
+  assert.equal((await pieces()).filter(x=>x===99).length,48);
+  assert.ok(await undo.isDisabled());
+  for (const id of ['four','fourOpen']) {
+    await p.setViewportSize({width:id==='four' ? 760 : 1240,height:id==='four' ? 540 : 810});
+    await mode(id);
+    const before=await pieces();
+    assert.equal(before.length,129);
+    assert.equal(before.filter(Boolean).length,100);
+    assert.equal(await view.locator('.face-down').count(),id==='four' ? 75 : 0);
+    await cell(1).hover();
+    assert.equal(await view.locator('.field-lens strong').innerText(),id==='four' ? '暗子' : await cell(1).innerText());
+    assert.ok(await view.evaluate(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight+1));
+    await cell(30).click();
+    assert.ok(await cell(126).isEnabled());
+    await cell(126).click();
+    await nav(p,'home');
+    const paused=await pieces();
+    await p.waitForTimeout(550);
+    assert.deepEqual(await pieces(),paused);
+    await nav(p,'junqi');
+    await waitTurn();
+    assert.match(await view.locator('.match-last small').innerText(),/第 4 步/);
+    if (id==='fourOpen') {
+      await undo.click();
+      assert.deepEqual(await pieces(),before);
+    }
+  }
+  await cell(30).click(); await cell(126).click();
+  await mode('flip');
+  await p.waitForTimeout(650);
+  assert.equal((await pieces()).filter(x=>x===99).length,50);
+  await p.reload();
+  await view.locator('[data-army-mode="flip"][aria-pressed="true"]').waitFor();
+  assert.equal(await account(p),null);
+}
+
+async function armyTeamPrize(p) {
+  await p.goto(url);
+  await p.waitForSelector('.library-item');
+  await p.evaluate(()=>{
+    const f=LeisureCore.strategy.field, start=f.start;
+    f.start=(mode,...args)=>{
+      if (mode!=='fourOpen') return start(mode,...args);
+      return start(mode,Math.random,Object.assign(Array(129).fill(0),
+        {58:1,1:21,61:-1,116:-21,66:6,75:-8,111:26,97:-25}));
+    };
+  });
+  await nav(p,'junqi');
+  const view=p.locator('#junqiView');
+  await view.locator('[data-army-mode="fourOpen"]').click();
+  await view.locator('[data-level="master"]').click();
+  for (const i of [66,61]) await view.locator('[data-cell="'+i+'"]').click();
+  await view.locator('.match-state').filter({hasText:'获胜'}).waitFor();
+  assert.ok(await view.locator('[data-undo]').isDisabled());
+  const prize=JSON.parse(await account(p));
+  assert.equal(prize.balance,16000);
+  assert.equal(prize.ledger.filter(e=>e.type==='win').length,1);
+  await nav(p,'home'); await nav(p,'junqi');
+  assert.deepEqual(JSON.parse(await account(p)),prize);
+}
+
 async function prizes(p) {
   await p.goto(url);
   await p.waitForSelector('.library-item');
@@ -550,7 +640,7 @@ async function prizes(p) {
     const view = p.locator('#'+game+'View');
     await view.locator('[data-level="master"]').click();
     for (const i of [a,b]) await view.locator('[data-cell="'+i+'"]').click();
-    assert.match(await view.innerText('.match-state'),/获胜/);
+    assert.match(await view.locator('.match-state').innerText(),/获胜/);
     assert.ok(await view.locator('[data-undo]').isDisabled());
     if (game === 'junqi') {
       assert.equal(await account(p),null);
@@ -581,7 +671,7 @@ async function prizes(p) {
 async function run() {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   try {
-    for (const scenario of [preserveUpgrade, interruptedUpgrade, wallet, tables, shelf, treasure, pause, sports, bank, ruleSheets, strategy, prizes]) {
+    for (const scenario of [preserveUpgrade, interruptedUpgrade, wallet, tables, shelf, treasure, pause, sports, bank, ruleSheets, strategy, armyModes, armyTeamPrize, prizes]) {
       const context = await browser.newContext({ viewport: { width: 900, height: 600 }, reducedMotion: 'reduce' });
       await context.route('**/*', route => route.request().url().startsWith(url)
         ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }) : route.abort());

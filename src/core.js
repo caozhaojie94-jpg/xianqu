@@ -2735,44 +2735,450 @@
       return moves;
     }
 
-    // 炸弹同归于尽，工兵排雷，其他部队大吃小。所有地雷清除后才能夺旗。
-    function armyMoves(b,side) {
-      const moves = [];
-      const guarded = b.includes(-side*2);
-      for (let from = 0; from < 60; from++) {
-        const piece = b[from], rank = piece*side;
-        if (rank < 3 || bases.has(from)) continue;
-        const destinations = new Set(roads[from]);
-        if (rank === 4) {
-          const seen = new Set([from]);
-          for (const i of seen) {
-            for (const j of rails[i]) {
-              if (!b[j]) seen.add(j);
-              destinations.add(j);
-            }
-          }
-        } else {
-          for (const start of rails[from]) {
-            const delta = start-from;
-            for (let i=from; rails[i].includes(i+delta); i+=delta) {
-              destinations.add(i+delta);
-              if (b[i+delta]) break;
-            }
+    // 红、蓝、绿、金按顺时针行动，同号为同盟。0 为空位，13 为暗子，99 为中立背面。
+    // 双人保留原有 ±1..12 的棋子与站位编号，四国另外两军使用 ±21..32。
+    function createField() {
+      const modes = { open:'双人明棋', dark:'双人暗棋', flip:'翻棋', four:'四国军棋', fourOpen:'四国明棋' };
+      const colors = ['红','蓝','绿','金'];
+      const count = [0,1,3,2,3,3,3,2,2,2,2,1,1];
+      const multi = mode => mode === 'four' || mode === 'fourOpen';
+      const secret = mode => mode === 'dark' || mode === 'four';
+      const code = (s,r) => (s%2 ? -1 : 1) * (r + (s>=2 ? 20 : 0));
+      const owner = p => !p || p === 99 ? -1 : (Math.abs(p)>20 ? 2 : 0) + (p<0 ? 1 : 0);
+      const rank = p => p === 99 ? 0 : Math.abs(p)%20;
+      const label = p => p === 99 ? '待翻' : army[rank(p)] || '暗子';
+      const friendly = (s,t) => s%2 === t%2;
+      const home = i => [2,0,1,3][Math.floor(i/30)];
+      const depth = i => Math.floor((i%60 < 30 ? i%60 : 59-i%60)/5);
+      function makeMap(four) {
+        const size = four ? 129 : 60;
+        const points = Array.from({length:size},(_,i) => {
+          if (!four) return [i%5,Math.floor(i/5)+(i>=30 ? .78 : 0)];
+          if (i>=120) return [6+(i-120)%3*2,6+Math.floor((i-120)/3)*2];
+          const x = i%5+6, y = Math.floor(i%60/5)+(i%60>=30 ? 5 : 0);
+          return i<60 ? [x,y] : [y,16-x];
+        });
+        const lanes = points.map(() => []), tracks = points.map(() => []);
+        const tents = new Set(), forts = new Set();
+        function link(i,j,track) {
+          lanes[i].push(j); lanes[j].push(i);
+          if (track) { tracks[i].push(j); tracks[j].push(i); }
+        }
+        for (let i=0; i<(four ? 120 : 60); i++) {
+          if (camps.has(i%60)) tents.add(i);
+          if (bases.has(i%60)) forts.add(i);
+          for (const n of roads[i%60]) {
+            const j = n + i-i%60;
+            if (j<=i || (four && home(i)!==home(j))) continue;
+            link(i,j,rails[i%60].includes(n));
           }
         }
-        for (const to of destinations) {
-          const target = b[to], defender = -target*side;
-          if (defender < 0 || (target && camps.has(to)) || (defender === 1 && guarded)) continue;
-          let result = piece;
-          if (target) {
-            if (rank === 3 || defender === 3 || rank === defender) result = 0;
-            else if (defender === 2 ? rank !== 4 : rank < defender) result = target;
+        if (four) {
+          // 九个中枢站连接四条前线。每侧只有左、中、右三处入口。
+          for (let i=120; i<129; i++) {
+            const [x,y] = points[i];
+            if (x<10) link(i,i+1,true);
+            if (y<10) link(i,i+3,true);
+            if (y===6) link(i,25+x-6,true);
+            if (y===10) link(i,30+x-6,true);
+            if (x===6) link(i,85+10-y,true);
+            if (x===10) link(i,90+10-y,true);
           }
-          moves.push({ from,to,piece,target,result });
         }
+        // 方向用坐标计算，跨过宽站距时仍可直行。工兵单独按铁路网搜索。
+        const rays = points.map(([x,y],i) => tracks[i].map(j => {
+          const dx = Math.sign(points[j][0]-x), dy = Math.sign(points[j][1]-y);
+          const line = [];
+          while (j !== undefined) {
+            line.push(j);
+            const [cx,cy] = points[j];
+            j = tracks[j].find(k => Math.sign(points[k][0]-cx)===dx && Math.sign(points[k][1]-cy)===dy);
+          }
+          return line;
+        }));
+        return { points, lanes, tracks, tents, forts, rays };
       }
-      return moves;
+      const pair = makeMap(false), cross = makeMap(true);
+      const layout = mode => multi(mode) ? cross : pair;
+      function shuffle(a,random) {
+        for (let i=a.length-1; i>0; i--) {
+          const j = Math.floor(random()*(i+1));
+          [a[i],a[j]] = [a[j],a[i]];
+        }
+        return a;
+      }
+      function start(mode='open',random=Math.random,seed) {
+        if (!Object.hasOwn(modes,mode)) throw Error('军棋模式无效');
+        const four = multi(mode), seats = four ? 4 : 2;
+        let board = seed ? seed.slice() : initial('junqi',random);
+        if (four && !seed) {
+          board = board.map(p => p<0 ? code(2,-p) : p)
+            .concat(initial('junqi',random).map(p => p>0 ? code(3,p) : p),Array(9).fill(0));
+        }
+        if (mode==='flip' && !seed) {
+          const pool = shuffle(board.filter(Boolean),random);
+          board = board.map(p => p ? pool.pop() : 0);
+        }
+        const state = { mode, board, turn:0, ply:0, quiet:0, result:null,
+          seen:board.map(() => !secret(mode) && mode!=='flip'), moved:board.map(() => false),
+          alive:Array(seats).fill(true), losses:Array.from({length:seats},()=>count.map(()=>0)),
+          recent:[], history:[] };
+        state.history.push(position(state));
+        return state;
+      }
+      const player = g => !g.alive[0] && g.alive[2] ? 2 : 0;
+      function position(g) {
+        return key(g.board,g.turn)+(g.mode==='flip' ? ':'+g.seen.map((v,i)=>g.board[i] && v ? 1 : 0).join('') : '');
+      }
+      function swap(g,a,b) {
+        if (g.ply || g.mode==='flip' || a===b || owner(g.board[a])!==0 || owner(g.board[b])!==0) return null;
+        function fits(p,i) {
+          if (p===1) return bases.has(i);
+          if (p===2) return depth(i)<2 && !bases.has(i);
+          return p!==3 || depth(i)<5;
+        }
+        if (!fits(g.board[a],b) || !fits(g.board[b],a)) return null;
+        const next = {...g,board:g.board.slice()};
+        [next.board[a],next.board[b]] = [g.board[b],g.board[a]];
+        next.history = [position(next)];
+        return next;
+      }
+      // 只传入可见棋盘、公开损失与走子轨迹。历史局面和未翻棋子的归属都不进入 Worker。
+      function observe(g,viewer=g.turn) {
+        const board = g.board.map((p,i) => {
+          if (!p || g.seen[i] || g.result) return p;
+          if (g.mode==='flip') return 99;
+          return owner(p)===viewer ? p : code(owner(p),13);
+        });
+        return { mode:g.mode,board,turn:g.turn,alive:g.alive.slice(),moved:g.moved.slice(),
+          losses:g.losses.map(a=>a.slice()),recent:g.recent.map(m=>({...m})),quiet:g.quiet };
+      }
+      function clash(piece,target) {
+        const a=rank(piece), d=rank(target);
+        if (!target) return piece;
+        if (a===3 || d===3 || a===d) return 0;
+        return (d===2 ? a!==4 : a<d) ? target : piece;
+      }
+      function movesFor(mode,b,seat,onlyOne=false) {
+        const map=layout(mode), flip=mode==='flip', moves=[];
+        const guarded = [0,1,2,3].map(s=>b.includes(code(s,2)));
+        const add = (from,to) => {
+          const target=b[to], piece=b[from];
+          if (target===99 || (target && (friendly(seat,owner(target)) || map.tents.has(to)))) return;
+          // 暗棋两座大本营同时封锁，不能通过落点颜色试探军旗位置。
+          if (target && guarded[owner(target)] && (rank(target)===1 || (secret(mode) && map.forts.has(to)))) return;
+          moves.push({from,to,piece,target,result:clash(piece,target)});
+        };
+        for (let from=0; from<b.length; from++) {
+          const p=b[from], r=rank(p);
+          if (p===99) {
+            moves.push({from:-1,to:from,flip:true});
+          } else if (owner(p)===seat && r>=3 && r<=12 && (flip || !map.forts.has(from))) {
+            const targets = new Set(map.lanes[from]);
+            if (r===4) {
+              const reached = new Set([from]);
+              for (const i of reached) {
+                for (const j of map.tracks[i]) {
+                  if (!b[j]) reached.add(j);
+                  targets.add(j);
+                }
+              }
+            } else {
+              for (const line of map.rays[from]) {
+                for (const j of line) {
+                  targets.add(j);
+                  if (b[j]) break;
+                }
+              }
+            }
+            for (const to of targets) add(from,to);
+          }
+          if (onlyOne && moves.length) break;
+        }
+        return moves;
+      }
+      function actions(g,onlyOne=false) {
+        if (g.result) return [];
+        const b=g.mode==='flip' ? observe(g).board : g.board;
+        const moves=movesFor(g.mode,b,g.turn,onlyOne);
+        if (g.mode!=='flip') return moves;
+        // 未翻出的雷同样保护军旗。只根据阵亡数限制夺旗，不能获知雷在哪。
+        return moves.filter(m=>m.flip || rank(m.target)!==1 || g.losses[owner(m.target)][2]===3);
+      }
+      function advance(g,action) {
+        const m=actions(g).find(x=>x.from===action?.from && x.to===action?.to);
+        if (!m) throw Error('不能这样走');
+        const n={...g,board:g.board.slice(),moved:g.moved.slice(),seen:g.seen.slice(),
+          alive:g.alive.slice(),losses:g.losses.map(a=>a.slice()),ply:g.ply+1,
+          quiet:m.flip || m.target ? 0 : g.quiet+1,
+          recent:[...g.recent.slice(-31),{seat:g.turn,from:m.from,to:m.to}]};
+        const removed=[];
+        function eliminate(s) {
+          n.alive[s]=false;
+          removed.push(s);
+          n.board.forEach((p,i)=>{ if (owner(p)===s) n.board[i]=0; });
+        }
+        if (m.flip) {
+          n.seen[m.to]=true;
+        } else {
+          n.board[m.from]=0;
+          n.board[m.to]=m.result;
+          n.moved[m.to]=!!m.result && (m.result===m.piece || g.moved[m.to]);
+          n.moved[m.from]=false;
+          const map=layout(g.mode);
+          const bent=rank(m.piece)===4 && !map.lanes[m.from].includes(m.to) &&
+            !map.rays[m.from].some(line=>line.includes(m.to));
+          n.seen[m.to]=!!m.target || g.seen[m.from] || bent;
+          n.seen[m.from]=false;
+          for (const p of [m.piece,m.target]) {
+            if (!p || m.result===p) continue;
+            const s=owner(p), r=rank(p);
+            n.losses[s][r]++;
+            if (r===1) eliminate(s);
+            if (secret(n.mode) && (r===12 || (r===2 && !n.board.includes(code(s,2))))) {
+              const flag=n.board.indexOf(code(s,1));
+              if (flag>=0) n.seen[flag]=true;
+            }
+          }
+        }
+        n.removed=removed;
+        for (let k=1; k<=n.alive.length; k++) {
+          if (!n.alive.some((yes,s)=>yes && s%2===0) || !n.alive.some((yes,s)=>yes && s%2===1)) break;
+          n.turn=(g.turn+k)%n.alive.length;
+          if (!n.alive[n.turn]) continue;
+          if (actions(n,n.mode!=='flip').length) break;
+          eliminate(n.turn);
+        }
+        for (const team of [0,1]) {
+          if (!n.alive.some((yes,s)=>yes && s%2===team)) {
+            n.result={winner:team===1 ? 1 : -1,text:rank(m.target)===1 ? '夺取军旗' : '无子可走'};
+          }
+        }
+        const pos=position(n);
+        n.history=n.quiet ? g.history.concat(pos) : [pos];
+        if (!n.result && (n.quiet>=120 || n.history.filter(x=>x===pos).length>=3)) {
+          n.result={winner:0,text:n.quiet>=120 ? '连续 120 步没有交战' : '三次重复局面'};
+        }
+        return n;
+      }
+
+      // 用公开损失、曾经移动的位置和布阵限制重建假想暗子。没有真实牌序作为后备。
+      function sample(v,random) {
+        const b=v.board.slice(), map=layout(v.mode);
+        for (let s=0; s<v.alive.length; s++) {
+          if (!v.alive[s] || s===v.turn) continue;
+          const left=count.map((n,r)=>n-v.losses[s][r]);
+          const holes=[];
+          b.forEach((p,i)=>{
+            if (owner(p)!==s) return;
+            if (rank(p)===13) holes.push(i);
+            else left[rank(p)]--;
+          });
+          shuffle(holes,random);
+          const put=(r,test)=>{
+            while (left[r]>0) {
+              const k=holes.findIndex(test);
+              if (k<0) break;
+              b[holes.splice(k,1)[0]]=code(s,r);
+              left[r]--;
+            }
+          };
+          put(1,i=>map.forts.has(i) && !v.moved[i]);
+          put(2,i=>!v.moved[i] && depth(i)<2 && !map.forts.has(i));
+          put(3,i=>v.moved[i] || depth(i)<5);
+          for (let r=4;r<=12;r++) put(r,()=>true);
+        }
+        return b;
+      }
+
+      // 分值使用行动方视角。重点保护最后的排雷力量，惩罚无意义折返及进大本营自锁。
+      function decide(v,level,random=Math.random,options={}) {
+        const tier=Math.max(0,Object.keys(levels).indexOf(level));
+        const {mode,turn,recent}=v, map=layout(mode);
+        const hidden=secret(mode), flip=mode==='flip';
+        const budget=options.ms ?? [60,160,360,780][tier];
+        const deadline=performance.now()+budget, timeout={};
+        const unit=[0,30000,650,635,540,125,155,205,270,360,480,665,920];
+        const maxPly=options.depth ?? (hidden ? [1,2,2,3] : [1,2,4,6])[tier];
+        let nodes=0;
+        function orders(b,seat,ply) {
+          const candidates=movesFor(mode,b,seat);
+          const goals=[], flags=[], dangers=[], mobile=[];
+          const mines=v.alive.map((alive,s)=>alive ? (flip ? 3-v.losses[s][2] : 0) : 0);
+          const tools=mines.map(()=>0);
+          for (let i=0; i<b.length; i++) {
+            const p=b[i],r=rank(p);
+            if (!r) continue;
+            const s=owner(p);
+            if (r===2 && !flip) mines[s]++;
+            if ((r===3 || r===4) && (flip || !map.forts.has(i))) tools[s]++;
+          }
+          for (let i=0; i<b.length; i++) {
+            const r=rank(b[i]), s=owner(b[i]);
+            if (!r) continue;
+            if (r===2 && !friendly(s,seat)) goals.push(i);
+            if (r>=3 && !friendly(s,seat) && (flip || !map.forts.has(i))) mobile.push(i);
+            if (r===1 && !mines[s]) {
+              if (friendly(s,seat)) dangers.push(i);
+              else { flags.push(i); goals.push(i); }
+            }
+          }
+          const dist=(a,b)=>Math.abs(map.points[a][0]-map.points[b][0])+Math.abs(map.points[a][1]-map.points[b][1]);
+          const value=(p,i)=>{
+            const r=rank(p), s=owner(p);
+            if (!p) return 0;
+            if (r===2 && mines[s]===1) return 1100;
+            if (r>2 && !flip && map.forts.has(i)) return 24;
+            return unit[r]+(r>=3 && r<=4 && tools[s]===1 ? 620 : 0);
+          };
+          const choices=[];
+          for (const m of candidates) {
+            const {from,to,piece,target,result}=m;
+            const r=rank(piece);
+            if (m.flip) {
+              if (ply) continue;
+              m.score=24+random()*14;
+              for (const i of map.lanes[to]) {
+                const p=b[i];
+                if (rank(p)) m.score+=(friendly(owner(p),seat) ? 1 : -1)*(rank(p)===1 ? -38 : 9);
+              }
+            } else {
+              if (flip && rank(target)===1 && mines[owner(target)]) continue;
+              let score=0;
+              if (target && result!==target) score+=value(target,to);
+              if (result!==piece) score-=value(piece,from);
+              else {
+                if (!flip && map.forts.has(to)) score-=unit[r]*.94;
+                score+=(Number(map.tents.has(to))-Number(map.tents.has(from)))*39;
+                score+=(Number(!!map.tracks[to].length)-Number(!!map.tracks[from].length))*(r===4 ? 42 : 12);
+                const approach=(places)=>{
+                  let a=50,b=50;
+                  for (const i of places) {
+                    a=Math.min(a,dist(from,i));
+                    b=Math.min(b,dist(to,i));
+                  }
+                  return (a-b)/Math.max(1,Math.abs(a-b))*(1+3/(1+b));
+                };
+                // 普通部队压制敌方机动兵力，排雷交给工兵与炸弹，避免重兵围着不可吃的雷转圈。
+                const flagClose=goals.some(i=>rank(b[i])===1 && map.lanes[to].includes(i));
+                const priority=r===3 || r===4 ? goals : flags;
+                score+=approach(priority)*(r===4 ? 36 : r===3 ? 21 : 26)+approach(dangers)*13;
+                if (flagClose) score+=176;
+                if (r>=5 && !target && ply<2) {
+                  const prey=mobile.filter(i=>rank(b[i])<r && rank(b[i])!==3);
+                  score+=approach(prey.length ? prey : mobile)*(v.quiet>=8 ? 34 : 16);
+                }
+                if (target && dangers.some(i=>map.lanes[i].includes(to))) score+=1500;
+              }
+              if (!target) {
+                if (!ply) {
+                  for (const prev of recent) {
+                    if (prev.seat!==seat) continue;
+                    if (prev.from===to && prev.to===from) score-=110;
+                    if (prev.to===to) score-=v.quiet>6 ? 105 : 34;
+                  }
+                }
+              }
+              m.score=score;
+            }
+            choices.push(m);
+          }
+          return choices.sort((a,b)=>b.score-a.score);
+        }
+
+        // 四国各走一手，同盟取同一侧的最优值。攻旗或困死一方后移除其余部队再跳过该席。
+        function follow(b,seat,m,alive,depth,ply,alpha,beta) {
+          const sign=friendly(turn,seat) ? 1 : -1;
+          const gain=sign*m.score;
+          let next=b;
+          if (!m.flip) {
+            next=play(b,m);
+            if (rank(m.target)===1) {
+              const fallen=owner(m.target);
+              alive=alive.slice();
+              alive[fallen]=false;
+              if (!alive[fallen^2]) return sign*(100000-ply);
+              next=next.map(p=>owner(p)===fallen ? 0 : p);
+            }
+          }
+          if (depth<=1) return gain;
+          const discount=.94;
+          return gain+discount*search(next,seat,alive,depth-1,ply+1,(alpha-gain)/discount,(beta-gain)/discount);
+        }
+        function search(b,prev,alive,depth,ply,alpha,beta) {
+          if ((++nodes&31)===0 && performance.now()>deadline) throw timeout;
+          let seat=prev;
+          do { seat=(seat+1)%alive.length; } while (!alive[seat]);
+          const max=friendly(turn,seat);
+          const choices=orders(b,seat,ply);
+          if (!choices.length) {
+            if (flip && b.includes(99)) return 0;
+            if (!alive[seat^2]) return (max ? -1 : 1)*(100000-ply);
+            const rest=alive.slice();
+            rest[seat]=false;
+            return (max ? -30000 : 30000)+search(b.map(p=>owner(p)===seat ? 0 : p),seat,rest,depth,ply, -Infinity,Infinity);
+          }
+          let best=max ? -Infinity : Infinity;
+          // 保留全部直接交战，普通调兵按难度限宽。
+          const width=[3,5,8,12][tier];
+          let quiet=0;
+          for (const m of choices) {
+            if (!m.target && ++quiet>width) continue;
+            const score=follow(b,seat,m,alive,depth,ply,alpha,beta);
+            if (max) { best=Math.max(best,score); alpha=Math.max(alpha,best); }
+            else { best=Math.min(best,score); beta=Math.min(beta,best); }
+            if (alpha>=beta) break;
+          }
+          return best;
+        }
+
+        // 只采用完整深度或完整样本，避免超时偏向先遍历的棋子。
+        const scores=new Map();
+        const draws=hidden ? [2,5,12,24][tier] : 1;
+        let best=null;
+        for (let sampleIndex=0; sampleIndex<draws; sampleIndex++) {
+          const b=hidden ? sample(v,random) : v.board;
+          const root=orders(b,turn,0);
+          if (!root.length) return null;
+          if (!best) best=root[0];
+          const startDepth=hidden ? maxPly : 1;
+          for (let d=startDepth; d<=maxPly; d++) {
+            let high=-Infinity, pick=null;
+            const batch=[];
+            try {
+              for (const m of root) {
+                const score=follow(b,turn,m,v.alive,d,0,hidden ? -Infinity : high,Infinity);
+                if (score>high) { high=score; pick=m; }
+                batch.push([m,score]);
+              }
+            } catch (err) {
+              if (err!==timeout) throw err;
+              return {from:best.from,to:best.to};
+            }
+            if (hidden) {
+              high=-Infinity;
+              for (const [m,score] of batch) {
+                const id=m.from*200+m.to;
+                const sum=(scores.get(id)||0)+score;
+                scores.set(id,sum);
+                if (sum>high) { high=sum; pick=m; }
+              }
+            } else {
+              root.splice(root.indexOf(pick),1);
+              root.unshift(pick);
+            }
+            best=pick;
+            if (performance.now()>=deadline || (!hidden && high>90000)) break;
+          }
+          if (performance.now()>=deadline) break;
+        }
+        return {from:best.from,to:best.to};
+      }
+      return {modes,colors,multi,secret,layout,code,rank,owner,label,start,swap,player,
+        actions,observe,advance,decide,sample,movesFor};
     }
+    const field=createField();
+    const armyMoves=(b,side)=>field.movesFor('open',b,side===1 ? 0 : 1);
 
     const legal = (kind,b,side) => kind === 'xiangqi' ? chessMoves(b,side) : armyMoves(b,side);
     function play(b,m) {
@@ -2907,9 +3313,10 @@
 
     function workerSource() {
       return `const engine = (${createStrategyGames.toString()})();
-        self.onmessage = e => self.postMessage(engine.choose(...e.data));`;
+        self.onmessage = e => self.postMessage(e.data.field ?
+          engine.field.decide(e.data.field,e.data.level) : engine.choose(...e.data));`;
     }
-    return { levels, name, initial, legal, play, checked, key, outcome, choose, workerSource, camps, bases, roads, rails };
+    return { field, levels, name, initial, legal, play, checked, key, outcome, choose, workerSource, camps, bases, roads, rails };
   }
 
   return {

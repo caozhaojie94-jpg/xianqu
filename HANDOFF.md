@@ -4,17 +4,17 @@
 
 ## 1. 当前状态
 
-- 当前版本 **v1.32.0**
-- [最新发布](https://github.com/caozhaojie94-jpg/xianqu/releases/tag/v1.32.0)
+- 当前版本 **v1.33.0**
+- [最新发布](https://github.com/caozhaojie94-jpg/xianqu/releases/tag/v1.33.0)
 - 仓库：https://github.com/caozhaojie94-jpg/xianqu
 - 本地项目目录：
   `C:\Users\60177\Documents\deepseek-harness\default-workspace\leisure-games`
 - 已安装桌面程序：
-  `C:\Users\60177\Desktop\闲趣 v1.32.0\闲趣.exe`
+  `C:\Users\60177\Desktop\闲趣 v1.33.0\闲趣.exe`
 - 桌面快捷方式：`C:\Users\60177\Desktop\闲趣.lnk`
 - 最新桌面压缩包：`leisure-games\闲趣桌面版-Windows.zip`
 
-**升级保留当前玩家数据。** 从 v1.30.0、v1.31.0 或更早版本可直接升级到 v1.32.0，不要先运行 v1.31.0 过渡。可用筹码、负债、还款与信用、称号、战绩、未完牌局、挑战、书架和阅读进度沿用原存档。首次使用银行时存款为 0，钱包余额保持原数。
+**升级保留当前玩家数据。** 从 v1.32.0 或更早版本可直接升级到 v1.33.0。请从托盘退出旧版，不要先运行 v1.31.0 过渡。可用筹码、银行存款、负债、还款与信用、称号、战绩、未完牌局、挑战、书架和阅读进度沿用原存档。
 
 - 已完成 21 点多手和保险、局中借款限制、骰宝 17 区、四人炸金花、高额桌 AI、每日挑战、月度徽章和可续赛的三关闲趣杯。
 - 默认入口为「今天」，保留旧页面的哈希链接。参考 iOS 更新了侧栏、各游戏、牌桌、账户、称号、外观和阅读界面。
@@ -33,6 +33,7 @@ leisure-games/
     casino.css / casino-v2.css / casino-v3.css
     styles.css / rank.css  外观、侧栏、各游戏、阅读器与称号
     tests/casino.test.js、tests/pool.test.js、tests/gomoku.test.js  Node 核心测试
+    tests/army.test.js、tests/army-arena.js  军棋测试与交换先后手的对测工具
     tests/browser.js    可选 Playwright + Edge 隔离交互测试
     pool3d.js           台球 WebGL 渲染
     vendor/three.min.js  Three.js r160（MIT，离线内联）
@@ -62,7 +63,7 @@ foreach ($file in Get-ChildItem -Path '.\src\*.js','.\src\tests\*.js','.\build-w
   & $node --check $file.FullName
   if ($LASTEXITCODE -ne 0) { throw $file.Name }
 }
-& $node --test .\src\tests\casino.test.js .\src\tests\pool.test.js .\src\tests\gomoku.test.js .\src\tests\strategy.test.js
+& $node --test .\src\tests\casino.test.js .\src\tests\pool.test.js .\src\tests\gomoku.test.js .\src\tests\strategy.test.js .\src\tests\army.test.js
 if ($LASTEXITCODE -ne 0) { throw '核心测试失败' }
 ```
 
@@ -89,9 +90,9 @@ if ($LASTEXITCODE -ne 0) { throw '核心测试失败' }
 - `node --check` 检查修改过的 JS。
 - 用 Node 配合假 `window.localStorage` 直接测试 `casino-core.js` 的借贷、还本、层级和桌限。
 - 可用 Edge 无头模式 + CDP 测试界面；测试浏览器使用独立用户数据目录，不要覆盖真实桌面数据。
-- 核心测试只用 Node 内置模块。v1.32.0 通过 46 组测试，包含银行与奖励、两套棋规与离线搜索、寻宝配对与奖励、全部 216 种骰子与 17 个区域、杯赛奖励、写入失败、五桌恢复、三种台球比赛的固定开球和五子棋攻防与超时。
+- 核心测试只用 Node 内置模块。v1.33.0 通过 56 组测试，包含五种军棋、暗子隔离、夺旗与救旗、盟友接管、银行与奖励、两套棋规与离线搜索、寻宝配对与奖励、全部 216 种骰子与 17 个区域、杯赛奖励、写入失败、五桌恢复、三种台球比赛的固定开球和五子棋攻防与超时。
 - 完成网页构建后，在可加载 `playwright` 的 Node 环境执行 `& $node .\src\tests\browser.js`。需要 Microsoft Edge，测试运行时拦截虚拟地址 `https://xianqu.test`，不访问桌面玩家存档。
-- 十二组隔离 Edge 场景覆盖银行、各游戏规则、对弈、胜局结算、直接升级保留旧存档、旧清零中断标记、钱包、牌桌、书架、寻宝、窗口暂停与对弈和台球。寻宝使用零余额、补给与救济已领的存档，通关后验证流水、余额与重新上桌。
+- 十四组隔离 Edge 场景覆盖军棋五玩法、四国结算、银行、各游戏规则、对弈、胜局结算、直接升级保留旧存档、旧清零中断标记、钱包、牌桌、书架、寻宝、窗口暂停与对弈和台球。寻宝使用零余额、补给与救济已领的存档，通关后验证流水、余额与重新上桌。
 - v1.28.0 使用隔离 Edge 在 1240×810、900×600 检查各入口、明暗外观、键盘弹窗、书架导入与重载，并在牌局中验证保险、四手、信用或称号独立解锁、三关逐关重载和 WebGL 3D。使用模拟存档，不读取玩家数据。
 - v1.28.0 增测 760×540 下摇骰按钮、20 张牌首尾选择及出牌、五子棋长考切页、无 WebGL 的 2D 回退和 TXT 恢复。60 组开球在 30、60、120、144 Hz 下的进球、犯规、换手等结果与 v1.25.0 的 60 Hz 基线一致。
 
@@ -179,7 +180,7 @@ if ($LASTEXITCODE -ne 0) { throw '核心测试失败' }
    - `Xianqu.exe`
    - `SHA256SUMS.txt`
    - `notes.md`
-   - `Xianqu-Home.png`、`Xianqu-Dark.png`、`Xianqu-Lobby.png`、`Xianqu-Pool.png`、`Xianqu-Army.png`、`Xianqu-Chess.png`、`Xianqu-Bank.png`、`Xianqu-Treasure.png`，从隔离测试存档截图。
+   - `Xianqu-Home.png`、`Xianqu-Dark.png`、`Xianqu-Lobby.png`、`Xianqu-Pool.png`、`Xianqu-Army.png`、`Xianqu-Hidden.png`、`Xianqu-Flip.png`、`Xianqu-Four.png`、`Xianqu-FourOpen.png`、`Xianqu-Chess.png`、`Xianqu-Bank.png`、`Xianqu-Treasure.png`，从隔离测试存档截图。
 6. 使用 GitHub CLI 创建 Release：
    `C:\Program Files\GitHub CLI\gh.exe release create ...`
    GitHub 令牌从本机 `git credential fill` 获取，不要写入文件。
@@ -258,9 +259,17 @@ if ($LASTEXITCODE -ne 0) { throw '核心测试失败' }
 
 - `ChipWallet.transfer` 同步修改 `balance`、`savings` 和流水。普通牌局与活动赛事不能存取，梭哈、还款和下注仅使用可用余额。旧钱包缺少存款按 0 读取，异常存款只读保护。不要用 v1.31 回写新钱包。
 - `WIN_PRIZES` 是休闲游戏奖励表。每个胜局从 `recordWinProgress` 进入 `awardWin`，练习命中单独发奖。固定奖励与银行转账不进入 `settleRound`。待重试的奖励仅存在当前运行的内存里，写入失败要在关闭应用前重试。
-- `createStrategyGames` 供主线程、Worker 与 Node 测试共用。正数为红方，棋盘为一维数组。军棋铁路图 `rails` 和道路图 `roads` 同时负责走法和 SVG 路线。象棋初始 perft 前三层为 44 / 1920 / 79666。两种棋的局面在切页时保留，重启不续局。难度键为 `xianqu.xiangqi.level.v1`、`xianqu.junqi.level.v1`。
+- `createStrategyGames` 供主线程、Worker 与 Node 测试共用。双人对局正数为红方，棋盘为一维数组。军棋铁路图 `rails` 和道路图 `roads` 同时负责走法和 SVG 路线。象棋初始 perft 前三层为 44 / 1920 / 79666。两种棋的局面在切页时保留，重启不续局。难度键为 `xianqu.xiangqi.level.v1`、`xianqu.junqi.level.v1`。
 - 游戏规则从 `HELP_CONTENT` 读取，牌桌使用 `LeisureCasino.ruleKey()` 定位本桌。优先使用本机 Noto Sans SC 和 Noto Serif SC，缺少时回退系统字体，未打包第三方字体。
 - 升级验证要分别从 v1.30.0 和 v1.31.0 产生带借款、自动还款、称号、寻宝和普通牌局的数据。先检查原钱包未被改写，再存入 2,500 并重启，核对存款、余额及借据。
+
+### v1.33 五种军棋和难度复测
+
+- `strategy.field` 是军棋规则入口。双人沿用 0–59，四国为 0–119 加 120–128 九个中枢站。红、蓝、绿、金按座次 0–3 行动，偶数同盟。双人用 ±1–12，绿金为 ±21–32。走法和 SVG 共用 `layout`。红方先出局后接管绿方，队伍获胜时只经 `recordWinProgress` 结算一次。
+- `start`、`swap`、`actions`、`advance` 在主线程处理真实棋局。传给军棋 Worker 的必须是 `observe` 产生的可见棋盘和公开信息，不能传含暗子的历史。暗子用阵营加 13，未翻子为 99。DOM、放大镜、行动记录和读屏文本同样遵循可见性。交战亮子、翻子或出局后清除此前悔棋快照。
+- 新键 `xianqu.junqi.mode.v1` 保存玩法。各模式共用原等级键、四档奖励和称号记录。切玩法或等级开新局，切页和窗口隐藏通过停止 Worker、取消计时和校验回合编号暂停。关闭程序后棋类不续局。v1.30、v1.31、v1.32 旧页面生成的模拟存档均已直接升级并重启核对，覆盖原有存款、借款、自动还款、寻宝和牌局。
+- `node src/tests/army-arena.js open` 默认固定 6 个开局，每个开局交换先后手。模式名可换成 `dark`、`flip`、`four`、`fourOpen`。固定深度便于重放，明棋双人和翻棋用 4 层对 2 层，其他模式 3 层对 2 层。另用 `--full --pairs=2` 检验真实时间预算。达到测试步数上限单列，不能记作胜或和。
+- 本机基线为双人明棋 9 胜 2 和 1 局达上限，翻棋 10 胜 2 负。四国明棋固定深度两组开局为 2 胜 1 和 1 负。双人明棋按正式预算两组开局 4 胜，229 次大师决策的 P95 约 414 ms。以上均为程序对程序的小样本，仅用于回归。真人体验应按玩法、难度与熟练度分开评估。复现玩家提供的战术先加棋局测试，再在不同开局验证，不能通过改发牌、透视暗子或收紧桌限调难度。
 
 ## 8. 交接后如何继续
 
