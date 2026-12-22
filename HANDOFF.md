@@ -10,7 +10,7 @@
 - 本地项目目录：
   `C:\Users\60177\Documents\deepseek-harness\default-workspace\leisure-games`
 - 已安装桌面程序：
-  `C:\Users\60177\Desktop\闲趣 v1.34.0\闲趣.exe`
+  `C:\Users\60177\Desktop\闲趣版本\闲趣 v1.34.0\闲趣.exe`
 - 桌面快捷方式：`C:\Users\60177\Desktop\闲趣.lnk`
 - 最新桌面压缩包：`leisure-games\闲趣桌面版-Windows.zip`
 
@@ -28,6 +28,7 @@ leisure-games/
     index.html          页面结构与内联脚本入口
     app.js              主界面、称号、其他游戏、帮助文案
     core.js             猜数字、五子棋、象棋、军棋、2048、扫雷、华容道、台球
+    install-desktop.ps1  将已校验的桌面产物安装到「闲趣版本」并更新快捷方式
     casino-core.js      筹码钱包、借贷、扑克/骰宝/斗地主/麻将核心
     casino-app.js       牌桌界面、桌型、还款界面、游戏交互
     casino.css / casino-v2.css / casino-v3.css
@@ -85,6 +86,8 @@ if ($LASTEXITCODE -ne 0) { throw '核心测试失败' }
 - `leisure-games\leisure-games.html`
 - `leisure-games\desktop\dist-single\闲趣.exe`
 - `leisure-games\闲趣桌面版-Windows.zip`
+
+本机发版时，确认 `desktop/dist-single` 是本次发布的同一份产物后，在仓库根目录执行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\src\install-desktop.ps1`。所有版本统一放入 `桌面\闲趣版本\闲趣 v版本号`，桌面根目录只保留这一个版本文件夹和 `闲趣.lnk`。打包验证可用 `-DesktopDirectory` 指向隔离目录。
 
 常用验证：
 
@@ -185,7 +188,7 @@ if ($LASTEXITCODE -ne 0) { throw '核心测试失败' }
 6. 使用 GitHub CLI 创建 Release：
    `C:\Program Files\GitHub CLI\gh.exe release create ...`
    GitHub 令牌从本机 `git credential fill` 获取，不要写入文件。
-7. 在桌面新版本文件夹内放入 exe 和 `使用说明.txt`，更新 `闲趣.lnk`，用独立 WebView2 测试目录验证启动并关闭。此次保留原版本文件夹备用。
+7. 用 `src\install-desktop.ps1` 安装本次发布的程序和说明，保留「闲趣版本」中的历史子目录。核对桌面 `闲趣.lnk` 的目标、工作目录和图标，再用独立 WebView2 测试目录验证启动与退出。重复安装会校验相同版本的文件，遇到不同内容时保留原件。
 
 注意：此前直接 `git push` 不太稳定，采用 GitHub Git Data API 推送（blob、tree、commit、PATCH ref）。创建 tree 前如果刚上传 blob，建议等 1–2 秒再建 tree，避免偶发“sha is not a valid blob”。GitHub 的连通性和本机凭据属于这台机器，接手者需要自己的访问权限时请让用户重新授权，不要索取或保存明文 token。
 

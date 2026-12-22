@@ -293,6 +293,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\desktop\build.ps1
 
 构建脚本会重新生成 `leisure-games.html`、`desktop/dist-single/闲趣.exe` 和根目录的 `闲趣桌面版-Windows.zip`。
 
+开发机打包后，可运行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\src\install-desktop.ps1`。程序和说明按版本归入桌面「闲趣版本」文件夹，桌面「闲趣」快捷方式指向本次安装的版本。旧版本和玩家存档会保留。
+
 ## 小提示
 
 - 猜数字每次猜范围中点，10 次内就能确定 1–1000 中的答案。
