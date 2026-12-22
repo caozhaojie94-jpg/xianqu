@@ -1,5 +1,5 @@
 /* 闲趣 · 界面与交互 */
-// 在读取游戏状态和执行一次性升级前先取得写入权，防止旧窗口与新窗口同时写档。
+// 读取游戏进度前取得写入权，防止多个窗口同时写档。
 (function withActiveWindow(launch) {
   'use strict';
   function retry(title, detail) {
@@ -117,34 +117,11 @@
 
   const WALLET_KEY = 'xianqu.chips.v2';
   const PROGRESS_KEY = 'xianqu.progress.v1';
-  // 固定的一次性标记，普通发版时不要改动，也不要随手动备份一起恢复。
-  const RESET_KEY = 'xianqu.gameReset.v131';
-  const PERSONAL_KEYS = [STORAGE.appearance, STORAGE.sound, STORAGE.readerSettings];
-  const GAME_KEYS = [
-    WALLET_KEY, WALLET_KEY + '.before-migration', 'xianqu.chips.v1', PROGRESS_KEY,
-    STORAGE.recent, STORAGE.best, STORAGE.wins, STORAGE.difficulty, STORAGE.tilesBest,
-    STORAGE.minesBest, STORAGE.minesLevel, STORAGE.puzzleBest, STORAGE.puzzleSize,
-    STORAGE.poolMode, STORAGE.poolDifficulty
-  ];
-
-  function resetGameOnce() {
-    if (localStorage.getItem(RESET_KEY) === 'done') return false;
-    const upgrading = GAME_KEYS.some(key => localStorage.getItem(key) !== null);
-    // 先确认标记能写入。中断时下次继续，完成前不允许开始新游戏。
-    localStorage.setItem(RESET_KEY, 'pending');
-    for (const key of GAME_KEYS) localStorage.removeItem(key);
-    localStorage.setItem(RESET_KEY, 'done');
-    // 备份可能暂不可用。每次读取时也会过滤旧游戏记录。
-    readCurrentBackup().catch(() => {});
-    return upgrading;
-  }
-
-  let didReset;
+  // 兼容仍在同一台电脑上的 v1.31。仅标记已完成，永远不执行或续跑旧清零流程。
+  const COMPAT_EPOCH = 'xianqu.gameReset.v131';
   try {
-    didReset = resetGameOnce();
-  } catch {
-    return retry('游戏存档尚未初始化', '请检查本机存储空间与写入权限，然后重试。');
-  }
+    if (localStorage.getItem(COMPAT_EPOCH) !== 'done') localStorage.setItem(COMPAT_EPOCH, 'done');
+  } catch { /* 旧版本的标记写入失败不影响读取现有存档。 */ }
   try { localStorage.setItem('xianqu.data.version', '1.32.0'); } catch {}
 
   /* ------------------------------------------------------------------ */
@@ -835,33 +812,6 @@
     });
   }
 
-  // 老备份的 preview 同时包含游戏账目和个人设置。只留下设置和书籍索引，
-  // 不去读取或重写独立的 books 正文，也不允许把旧游戏数据补回新档。
-  async function readCurrentBackup() {
-    let snapshot;
-    await backupStore('readwrite', store => {
-      const request = store.get('preview');
-      request.onsuccess = () => {
-        snapshot = request.result;
-        if (!snapshot || snapshot.gameEpoch === RESET_KEY) return;
-        const values = {};
-        for (const key of PERSONAL_KEYS) {
-          if (typeof snapshot.values?.[key] === 'string') values[key] = snapshot.values[key];
-        }
-        const ids = Array.isArray(snapshot.ids) ? snapshot.ids : null;
-        if (!ids?.length && !Object.keys(values).length) {
-          snapshot = null;
-          store.delete('preview');
-          return;
-        }
-        snapshot = { gameEpoch: RESET_KEY, personalOnly: true, time: snapshot.time, ids, values };
-        store.put(snapshot, 'preview');
-      };
-      return request;
-    });
-    return snapshot;
-  }
-
   function bindBackup() {
     const dialog = $('#backupSheet');
     const hint = $('#backupHint');
@@ -916,7 +866,8 @@
       $('#backupTime').textContent = '正在读取…';
       hint.textContent = '';
       dialog.showModal();
-      saved = await readCurrentBackup();
+      // 只读预览，保留旧版备份内的完整钱包和书架索引。
+      saved = await backupStore('readonly', store => store.get('preview'));
       include.checked = !!saved?.ids;
       preview();
     });
@@ -933,7 +884,7 @@
         }
       }
       const snapshot = {
-        ...current(), gameEpoch: RESET_KEY, time: Date.now(), ids: include.checked ? books.map(b => b.meta.id) : null,
+        ...current(), gameEpoch: COMPAT_EPOCH, time: Date.now(), ids: include.checked ? books.map(b => b.meta.id) : null,
         values: Object.fromEntries(keys.map(k => [k, localStorage.getItem(k)]))
       };
       await backupStore('readwrite', store => {
@@ -5551,5 +5502,4 @@
   }
 
   init();
-  if (didReset) showToast('游戏存档已重置，书架和个人设置已保留');
 });

@@ -16,7 +16,6 @@
   const DAILY_BONUS = 2000;
   const RESCUE_BONUS = 1000;
   const CREDIT_MODEL_VERSION = 2;
-  const MAX_REASONABLE_MONEY = 1000000;
   const CREDIT_LEVELS = [
     { id: 'normal', name: '普通', min: 0, principalLimit: 20000 },
     { id: 'good', name: '良好', min: 5000, principalLimit: 50000 },
@@ -97,15 +96,6 @@
     ).padStart(2, '0')}`;
   }
 
-  function readJson(key) {
-    try {
-      const raw = window.localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : null;
-    } catch (error) {
-      return null;
-    }
-  }
-
   function copyState(value) {
     return JSON.parse(JSON.stringify(value));
   }
@@ -152,7 +142,6 @@
       this.loanLots = [];
       this.autoRepay = false;
       this.creditModelVersion = CREDIT_MODEL_VERSION;
-      this.migrated = false;
       this.lastDaily = '';
       this.lastRescue = '';
       this.ledger = [];
@@ -169,11 +158,13 @@
     }
 
     load() {
-      let saved;
+      let saved, raw;
       try {
         this.lastRaw = window.localStorage.getItem(this.key);
-        if (this.lastRaw !== null) {
-          saved = JSON.parse(this.lastRaw);
+        // 只有两代钱包都不存在时才使用新玩家的初始额度。旧版余额不缩放、不保底。
+        raw = this.lastRaw ?? (this.key === STORAGE_KEY ? window.localStorage.getItem(LEGACY_STORAGE_KEY) : null);
+        if (raw !== null) {
+          saved = JSON.parse(raw);
           if (!saved || typeof saved !== 'object' || Array.isArray(saved)) throw Error('wallet');
         }
       } catch {
@@ -201,103 +192,96 @@
           }
           this.savings = saved.savings;
         }
-        const balance = Number(saved.balance);
-        const debt = Number(saved.debt);
-        const oldModel = saved.creditModelVersion !== CREDIT_MODEL_VERSION;
-        const balanceUnsafe = !Number.isSafeInteger(balance) || balance < 0;
-        const debtUnsafe = !Number.isSafeInteger(debt) || debt < 0;
-        const anomaly =
-          balanceUnsafe ||
-          debtUnsafe ||
-          (oldModel && (balance > MAX_REASONABLE_MONEY || debt > MAX_REASONABLE_MONEY));
+        const readAmount = value => typeof value === 'number' ||
+          (typeof value === 'string' && /^\d+$/.test(value)) ? Number(value) : NaN;
+        const balance = readAmount(saved.balance);
+        const version = Number(saved.creditModelVersion ?? 1);
+        const oldModel = version < CREDIT_MODEL_VERSION;
+        const debt = oldModel && saved.debt === undefined ? 0 : readAmount(saved.debt);
+        if (!Number.isSafeInteger(balance) || balance < 0 || !Number.isSafeInteger(debt) || debt < 0 ||
+            !Number.isSafeInteger(balance + this.savings) || !Number.isInteger(version) || version > CREDIT_MODEL_VERSION) {
+          this.readOnly = true;
+          this.storageError = '筹码账目无法识别，已保留原数据并暂停写入。';
+          return;
+        }
         this.lastDaily = typeof saved.lastDaily === 'string' ? saved.lastDaily : '';
         this.lastRescue = typeof saved.lastRescue === 'string' ? saved.lastRescue : '';
-        if (anomaly) {
-          // 清理旧版本无限借款造成的异常账目；保留称号/阅读等其他数据。
-          this.balance = START_BALANCE;
-          this.debt = 0;
-          this.initialCapital = START_BALANCE;
-          this.repaidPrincipalTotal = 0;
-          this.loanLots = [];
-          this.autoRepay = false;
-          this.ledger = [];
-          this.migrated = true;
+        // 余额大小不是异常依据。旧模型只迁移信用等级，不改资金和负债。
+        this.balance = Math.floor(balance);
+        this.debt = Math.floor(debt);
+        this.initialCapital = Number.isFinite(Number(saved.initialCapital))
+          ? Math.max(1, Math.floor(Number(saved.initialCapital)))
+          : START_BALANCE;
+        if (oldModel) {
+          const score = Number.isFinite(Number(saved.creditScore))
+            ? Math.max(0, Math.min(100, Math.floor(Number(saved.creditScore))))
+            : 40;
+          // v1.20 的信用分等级映射到新的“累计已还本金”起点。
+          const converted = score >= 95 ? 75000 : score >= 80 ? 25000 : score >= 60 ? 10000 : 0;
+          this.repaidPrincipalTotal = Math.max(converted,
+            Number.isSafeInteger(saved.repaidPrincipalTotal) ? saved.repaidPrincipalTotal : 0);
+          this.autoRepay = saved.autoRepay === true;
         } else {
-          this.balance = Math.floor(balance);
-          this.debt = Math.floor(debt);
-          this.initialCapital = Number.isFinite(Number(saved.initialCapital))
-            ? Math.max(1, Math.floor(Number(saved.initialCapital)))
-            : START_BALANCE;
-          if (oldModel) {
-            const score = Number.isFinite(Number(saved.creditScore))
-              ? Math.max(0, Math.min(100, Math.floor(Number(saved.creditScore))))
-              : 40;
-            // v1.20 的信用分等级映射到新的“累计已还本金”起点。
-            this.repaidPrincipalTotal =
-              score >= 95 ? 75000 : score >= 80 ? 25000 : score >= 60 ? 10000 : 0;
-            this.autoRepay = false;
-          } else {
-            const repaid = Number(saved.repaidPrincipalTotal);
-            this.repaidPrincipalTotal =
-              Number.isFinite(repaid) && repaid >= 0 ? Math.floor(repaid) : 0;
-            this.autoRepay = saved.autoRepay === true;
-          }
-          const loadedLots = oldModel || !Array.isArray(saved.loanLots) ? [] : saved.loanLots;
-          const lots = [];
-          loadedLots.forEach((entry) => {
-            if (!entry) return;
-            const face = Math.floor(Number(entry.face));
-            const debtRemaining = Math.floor(Number(entry.debtRemaining));
-            if (!Number.isFinite(face) || face < 1) return;
-            if (!Number.isFinite(debtRemaining) || debtRemaining < 1) return;
-            lots.push({
-              id: typeof entry.id === 'string' ? entry.id : `loan-${lots.length + 1}`,
-              face,
-              debtAdded: Math.max(debtRemaining, Math.floor(Number(entry.debtAdded) || debtRemaining)),
-              debtRemaining,
-              createdAt: typeof entry.createdAt === 'string' ? entry.createdAt : ''
-            });
-          });
-          // 兼容旧存档或意外损坏：剩余负债没有对应借款时，补一笔迁移借款。
-          let accounted = lots.reduce((sum, lot) => sum + lot.debtRemaining, 0);
-          if (accounted > this.debt) {
-            let excess = accounted - this.debt;
-            while (excess > 0 && lots.length) {
-              const last = lots[lots.length - 1];
-              const cut = Math.min(last.debtRemaining, excess);
-              last.debtRemaining -= cut;
-              excess -= cut;
-              if (last.debtRemaining <= 0) lots.pop();
-            }
-            accounted = this.debt;
-          }
-          if (accounted < this.debt) {
-            const missing = this.debt - accounted;
-            lots.push({
-              id: `migration-${Date.now()}`,
-              face: Math.max(1, Math.floor(missing / 1.3)),
-              debtAdded: missing,
-              debtRemaining: missing,
-              createdAt: new Date().toISOString()
-            });
-          }
-          this.loanLots = lots;
-          const ledger = Array.isArray(saved.ledger) ? saved.ledger : [];
-          const maxLedger = oldModel ? MAX_REASONABLE_MONEY : Number.MAX_SAFE_INTEGER;
-          this.ledger = ledger
-            .filter(function (entry) {
-              return (
-                entry &&
-                Number.isFinite(Number(entry.amount)) &&
-                Math.abs(Number(entry.amount)) <= maxLedger &&
-                Math.abs(Number(entry.balance)) <= maxLedger &&
-                Math.abs(Number(entry.debt)) <= maxLedger
-              );
-            })
-            .slice(0, 300);
+          const repaid = Number(saved.repaidPrincipalTotal);
+          this.repaidPrincipalTotal =
+            Number.isFinite(repaid) && repaid >= 0 ? Math.floor(repaid) : 0;
+          this.autoRepay = saved.autoRepay === true;
         }
+        const loadedLots = !Array.isArray(saved.loanLots) ? [] : saved.loanLots;
+        const lots = [];
+        loadedLots.forEach((entry) => {
+          if (!entry) return;
+          const face = Math.floor(Number(entry.face));
+          const debtRemaining = Math.floor(Number(entry.debtRemaining));
+          if (!Number.isFinite(face) || face < 1) return;
+          if (!Number.isFinite(debtRemaining) || debtRemaining < 1) return;
+          lots.push({
+            id: typeof entry.id === 'string' ? entry.id : `loan-${lots.length + 1}`,
+            face,
+            debtAdded: Math.max(debtRemaining, Math.floor(Number(entry.debtAdded) || debtRemaining)),
+            debtRemaining,
+            createdAt: typeof entry.createdAt === 'string' ? entry.createdAt : ''
+          });
+        });
+        // 兼容旧存档或意外损坏：剩余负债没有对应借款时，补一笔迁移借款。
+        let accounted = lots.reduce((sum, lot) => sum + lot.debtRemaining, 0);
+        if (accounted > this.debt) {
+          let excess = accounted - this.debt;
+          while (excess > 0 && lots.length) {
+            const last = lots[lots.length - 1];
+            const cut = Math.min(last.debtRemaining, excess);
+            last.debtRemaining -= cut;
+            excess -= cut;
+            if (last.debtRemaining <= 0) lots.pop();
+          }
+          accounted = this.debt;
+        }
+        if (accounted < this.debt) {
+          const missing = this.debt - accounted;
+          lots.push({
+            id: `migration-${Date.now()}`,
+            face: Math.max(1, Math.floor(missing / 1.3)),
+            debtAdded: missing,
+            debtRemaining: missing,
+            createdAt: new Date().toISOString()
+          });
+        }
+        this.loanLots = lots;
+        const ledger = Array.isArray(saved.ledger) ? saved.ledger : [];
+        const maxLedger = Number.MAX_SAFE_INTEGER;
+        this.ledger = ledger
+          .filter(function (entry) {
+            return (
+              entry &&
+              Number.isFinite(Number(entry.amount)) &&
+              Math.abs(Number(entry.amount)) <= maxLedger &&
+              Math.abs(Number(entry.balance)) <= maxLedger &&
+              Math.abs(Number(entry.debt)) <= maxLedger
+            );
+          })
+          .slice(0, 300);
         this.creditModelVersion = CREDIT_MODEL_VERSION;
-        if (!anomaly && saved.table) {
+        if (saved.table) {
           try {
             const { key, state, tier, id } = saved.table;
             if (!Object.hasOwn(TABLE_GAMES, key) || !Object.hasOwn(TABLE_TIERS, tier)
@@ -314,9 +298,10 @@
             return;
           }
         }
-        if (oldModel || anomaly) {
+        if (oldModel || this.lastRaw === null) {
           try {
-            window.localStorage.setItem(this.key + '.before-migration', this.lastRaw);
+            const backup = this.key + '.before-migration';
+            if (window.localStorage.getItem(backup) === null) window.localStorage.setItem(backup, raw);
           } catch {
             this.storageError = '暂时无法备份旧账目，本次未覆盖原存档';
             this.readOnly = true;
@@ -327,17 +312,6 @@
         return;
       }
 
-      // 1.5 版的筹码是 1,000 起；升级到 1.6 时整体放大十倍。
-      const legacy = readJson(LEGACY_STORAGE_KEY);
-      if (legacy) {
-        const oldBalance = Number(legacy.balance);
-        this.balance = Number.isFinite(oldBalance)
-          ? Math.max(START_BALANCE, Math.floor(oldBalance * 10))
-          : START_BALANCE;
-        this.lastDaily = typeof legacy.lastDaily === 'string' ? legacy.lastDaily : '';
-        this.lastRescue = typeof legacy.lastRescue === 'string' ? legacy.lastRescue : '';
-        this.save();
-      }
     }
 
     moneyFields() {

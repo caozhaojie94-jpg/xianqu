@@ -103,7 +103,37 @@ test('旧版信用分、欠款、流水和阅读数据迁移，正常大额钱�
   assert.equal(w.balance, 2200001);
   assert.equal(w.autoRepay, true);
   assert.equal(w.creditLimit(), 200000);
-  assert.equal(walletWith({ balance: 1000001, debt: 0 }).migrated, true);
+  const huge = walletWith({ balance: 2000001, debt: 1340000, creditScore: 80 });
+  assert.equal(huge.balance, 2000001);
+  assert.equal(huge.debt, 1340000);
+  assert.equal(huge.creditLevel(),'优秀');
+  assert.equal(new C.ChipWallet().balance,2000001);
+});
+
+test('最早的钱包按原数额迁移，一次保留本金、备份、零余额与超过百万的流水', () => {
+  for (const balance of [0,42,1000002]) {
+    walletWith();
+    const raw = JSON.stringify({balance, creditScore:60, ledger:[{amount:balance,balance,debt:0}]});
+    window.localStorage.setItem('xianqu.chips.v1',raw);
+    const w = new C.ChipWallet();
+    assert.equal(w.balance,balance);
+    assert.equal(w.ledger[0].amount,balance);
+    assert.equal(window.localStorage.getItem('xianqu.chips.v1'),raw);
+    assert.equal(window.localStorage.getItem(key+'.before-migration'),raw);
+    assert.equal(w.creditLevel(),'良好');
+    assert.equal(new C.ChipWallet().balance,balance);
+  }
+});
+
+test('异常账目只读，决不把初始筹码和零负债写回', () => {
+  for (const data of [{balance:-1,debt:50},{balance:1234,debt:null},{balance:24000,debt:175,savings:-1},
+    {balance:2345,debt:100,creditModelVersion:99},{balance:Number.MAX_SAFE_INTEGER+1,debt:1300}]) {
+    const w = walletWith(data);
+    assert.ok(w.readOnly);
+    assert.ok(!w.claimDaily().ok);
+    assert.ok(!w.awardWin('junqi',3).ok);
+    assert.equal(window.localStorage.getItem(key),JSON.stringify(data));
+  }
 });
 
 test('九出十三归、整笔还清、额度与桌限保持 v1.21.1', () => {

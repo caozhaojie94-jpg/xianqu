@@ -2272,8 +2272,6 @@
     renderLobby();
     if (wallet.storageError) {
       global.setTimeout(() => toast(wallet.storageError), 350);
-    } else if (wallet.migrated) {
-      global.setTimeout(() => toast('检测到异常账目，钱包已重置'), 400);
     }
   }
 
