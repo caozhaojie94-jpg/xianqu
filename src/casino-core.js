@@ -1098,6 +1098,32 @@
     return tier === 'whale' ? 2 : tier === 'high' ? 1 : 0;
   }
 
+  // 只从自己手中的三张扣牌。按点数组合及花色数加权，等价于逐手比较剩余的 18,424 种三张牌。
+  const threeOdds = new WeakMap();
+  function threePercentile(cards, hand) {
+    if (threeOdds.has(cards)) return threeOdds.get(cards);
+    const copies = Array(15).fill(4);
+    for (const card of cards) copies[card.value]--;
+    let wins = 0, total = 0;
+    for (let a=2; a<=14; a++) for (let b=a; b<=14; b++) for (let c=b; c<=14; c++) {
+      let n = copies[a] * (copies[b] - Number(a===b)) * (copies[c] - Number(c===a) - Number(c===b));
+      n /= a===c ? 6 : a===b || b===c ? 2 : 1;
+      if (!n) continue;
+      const flushes = a<b && b<c ? SUITS.filter(s => !cards.some(card =>
+        card.suit===s.id && (card.value===a || card.value===b || card.value===c))).length : 0;
+      const other = [{value:a,suit:0},{value:b,suit:0},{value:c,suit:1}];
+      if (compareThree(hand,evaluateThree(other)) > 0) wins += n-flushes;
+      if (flushes) {
+        other[2].suit = 0;
+        if (compareThree(hand,evaluateThree(other)) > 0) wins += flushes;
+      }
+      total += n;
+    }
+    const result = wins/total;
+    threeOdds.set(cards,result);
+    return result;
+  }
+
   class ThreeCardGame {
     constructor(wallet, options) {
       const opts = options || {};
@@ -1320,6 +1346,24 @@
       const strong = hand.category >= 2 || (hand.category === 1 && hand.kickers[0] >= 10);
       // 多家加注时尽早放弃边缘牌，单挑时按公开赔率保留大单张。
       const raises = opponents.reduce((sum, item) => sum + item.player.raises, 0);
+      if (this.strength) {
+        // 看牌后的连续加注更有分量。单挑可按底池价格抓诈唬，多人局则收窄跟注范围。
+        const base = threePercentile(player.cards,hand);
+        const signal = item => item.player.raises * (item.player.seen ? 1 : .45)
+          + (item.player.seen ? Math.min(2,this.round-1)*.32 : 0);
+        const estimate = opponents.reduce((p,item)=>p * Math.pow(base,1 + signal(item)*.82),1);
+        const call = this.callCost(index);
+        const price = call/(this.pot+call);
+        const comparePrice = 2*call/(this.pot+2*call);
+        const margin = this.strength===2 ? .04 : .07;
+        if (!strong && estimate<price+margin && (pressure || opponents.length>1) &&
+            this.random()>style.bluff/(1+raises)) return this.fold(index);
+        if (opponents.length===1 && !strong && estimate>comparePrice+margin && estimate<.66 &&
+            (pressure || this.round>=3)) return this.compareWith(index,opponents[0].index);
+        if (estimate>.79 && pressure<3 && call*2<=this.maxStake &&
+            this.random()<.54*style.raise) return this.raise(index);
+        if (estimate>=price+margin && estimate<.4 && pressure) return this.call(index);
+      }
       if (!strong && (raises >= 2 || pressure >= 2) && hand.category === 0 &&
           (opponents.length > 1 || high < 13 || this.callCost(index) * 5 > this.pot)) return this.fold(index);
       if (hand.category >= 3 && pressure < 2 && this.currentStake * 2 <= this.maxStake &&
@@ -1683,9 +1727,39 @@
     return moves;
   }
 
+  // 残局复用本手合法牌型，按点数而非花色记忆拆牌结果。每次至少消掉一个最低点。
+  function ddzPlanner(hand, options) {
+    const groups = options.map(({cards}) => Object.entries(ddzCounts(cards)).map(([r,n])=>[Number(r),n]));
+    groups.sort((a,b)=>b.length-a.length);
+    const cache = new Map();
+    function solve(counts) {
+      let first=3;
+      while (first<=17 && !counts[first]) first++;
+      if (first>17) return 0;
+      const key=counts.join('');
+      if (cache.has(key)) return cache.get(key);
+      let best=hand.length;
+      for (const group of groups) {
+        if (!group.some(([r])=>r===first) || group.some(([r,n])=>counts[r]<n)) continue;
+        for (const [r,n] of group) counts[r]-=n;
+        best=Math.min(best,1+solve(counts));
+        for (const [r,n] of group) counts[r]+=n;
+        if (best===1) break;
+      }
+      cache.set(key,best);
+      return best;
+    }
+    return cards=>{
+      const counts=Array(18).fill(0);
+      for (const card of cards) counts[card.value]++;
+      return solve(counts);
+    };
+  }
+
   function chooseDdzMove(hand, lastPattern, randomFn, strategy) {
     const random = typeof randomFn === 'function' ? randomFn : Math.random;
-    let moves = generateDdzMoves(hand).filter((move) => ddzBeats(move.pattern, lastPattern));
+    const options=generateDdzMoves(hand);
+    let moves = options.filter((move) => ddzBeats(move.pattern, lastPattern));
     if (!moves.length) return null;
 
     const allIn = moves.filter((move) => move.cards.length === hand.length);
@@ -1693,6 +1767,19 @@
 
     if (strategy) {
       const counts = ddzCounts(hand);
+      const plan = hand.length <= [8,11,14][strategy.strength] ? ddzPlanner(hand,options) : null;
+      // 自己的牌和已出过的牌可用于判断哪些单张或对子已无人能压，旧局缺少记录时保守估计。
+      const unknown = Array.from({length:18},(_,v)=>(v>15 ? 1 : 4)-(counts[v]||0)-(strategy.played?.[v]||0));
+      const control = (type,rank) => {
+        if (type==='rocket') return true;
+        if (type!=='pair' && type!=='single' && type!=='bomb') return false;
+        if (unknown[16] && unknown[17]) return false;
+        for (let v=3;v<=17;v++) {
+          if (unknown[v]>=4 && (type!=='bomb' || v>rank)) return false;
+          if (type!=='bomb' && v>rank && unknown[v]>=(type==='pair'?2:1)) return false;
+        }
+        return true;
+      };
       const score = (move) => {
         const spent = ddzCounts(move.cards);
         const { type, rank } = move.pattern;
@@ -1703,26 +1790,40 @@
         }
         if (bomb) cost += strategy.danger ? 8 : 42;
         // 对手只剩一张时，尽量不领单。必须接单时用大牌拦截。
-        if (strategy.danger && type === 'single') cost += (lastPattern ? 0 : 55) - rank * 2;
+        if (strategy.danger && type==='single') cost-=rank*2;
         const left = hand.filter(card => !move.cards.includes(card));
-        if (classifyDdz(left)) cost -= 60;
-        // 统计余牌中能一起走的牌数。残局再检查能否拆成两手出完。
-        else if (strategy.strength && left.length <= 9) {
-          const options = generateDdzMoves(left);
-          let longest = 0;
-          for (const option of options) {
-            longest = Math.max(longest, option.cards.length);
-            if (strategy.strength === 2 && classifyDdz(left.filter(c => !option.cards.includes(c)))) {
-              cost -= 18;
-              break;
-            }
-          }
-          cost -= 1.5 * longest;
+        const finish=classifyDdz(left);
+        if (finish) {
+          cost-=60;
+          if (control(type,rank)) cost-=180;
+        } else if (plan) cost+=(plan(left)-1)*(6+strategy.strength*2);
+        else if (strategy.strength && left.length<=12) {
+          const longest=generateDdzMoves(left).reduce((n,m)=>Math.max(n,m.cards.length),0);
+          cost-=longest*2;
         }
-        if (strategy.pairDanger && type === 'pair') cost += lastPattern ? -2 * rank : 35;
+        if (strategy.pairDanger && type==='pair') cost+=lastPattern ? -2*rank : 58;
+        if (strategy.danger && type==='single') cost+=lastPattern ? -2*rank : 107;
+        if (strategy.enemyLeft<=4 && !lastPattern && move.cards.length===strategy.enemyLeft && !control(type,rank)) cost+=28;
+        if (!lastPattern && strategy.friendLeft===1 && !strategy.danger && type==='single' && rank<=10) {
+          cost-=95-rank*3;
+        }
+        if (!lastPattern && strategy.friendLeft===2 && !strategy.pairDanger && type==='pair' && rank<=10) {
+          cost-=60-rank*2;
+        }
+        if (!bomb && (spent[16] || spent[17]) && counts[16] && counts[17] && !finish) cost+=30;
         return cost;
       };
-      return moves.map(move => ({ move, cost: score(move) })).sort((a, b) => a.cost - b.cost)[0].move;
+      const ratings=moves.map(move=>({move,cost:score(move)})).sort((a,b)=>a.cost-b.cost);
+      const best=ratings[0].move;
+      if (lastPattern && strategy.strength) {
+        // 不为接一手小牌拆顺子或浪费炸弹，报单、报双或能两手走完时除外。
+        const left=hand.filter(c=>!best.cards.includes(c));
+        if (!strategy.danger && !strategy.pairDanger && !classifyDdz(left) && strategy.enemyLeft>4) {
+          if (best.pattern.type==='bomb' || best.pattern.type==='rocket') return null;
+          if (plan && plan(left)>plan(hand)) return null;
+        }
+      }
+      return best;
     }
 
     if (lastPattern) {
@@ -1769,6 +1870,7 @@
       this.bombCount = 0;
       this.playedCounts = [0, 0, 0];
       this.playedHands = [0, 0, 0];
+      this.playedRanks = Array(18).fill(0);
     }
 
     start() {
@@ -1801,6 +1903,7 @@
       this.bombCount = 0;
       this.playedCounts = [0, 0, 0];
       this.playedHands = [0, 0, 0];
+      this.playedRanks = Array(18).fill(0);
       this.message = '叫分：1 分、2 分、3 分，或者不叫';
     }
 
@@ -1898,6 +2001,7 @@
       this.passes = 0;
       this.playedCounts[index] += cards.length;
       this.playedHands[index] += 1;
+      for (const card of cards) this.playedRanks[card.value]++;
       if (pattern.type === 'bomb' || pattern.type === 'rocket') {
         this.bombCount += 1;
         this.multiplier = Math.min(16, this.multiplier * 2);
@@ -1948,15 +2052,28 @@
         if (finishMove && finishMove.cards.length === this.hands[index].length) {
           return this.play(index, finishMove.cards);
         }
-        return this.pass(index);
+        const last=this.lastPlay.pattern;
+        // 队友领小单、地主下手报单时要拦截。地主已经让过则把出牌权留给队友。
+        const remain=this.hands[this.landlord].length;
+        const stop=this.strength && (index+1)%3===this.landlord &&
+          ((remain===1 && last.type==='single' && last.rank<15) ||
+           (remain===2 && last.type==='pair' && last.rank<14));
+        if (!stop) return this.pass(index);
       }
       const danger = this.hands.some((hand, seat) =>
         (seat === this.landlord) !== (index === this.landlord) && hand.length === 1);
       const move = chooseDdzMove(this.hands[index], this.lastPlay?.pattern, this.random, {
-        strength: this.strength, danger,
+        strength:this.strength, danger, played:this.playedRanks,
+        enemyLeft:Math.min(...this.hands.map((hand,s)=>(s===this.landlord)!==(index===this.landlord) ? hand.length : 99)),
+        friendLeft:this.landlord!==index && (index+1)%3!==this.landlord ? this.hands[(index+1)%3].length : 0,
         pairDanger: this.hands.some((hand, seat) =>
           (seat === this.landlord) !== (index === this.landlord) && hand.length === 2)
       });
+      if (move && this.strength && this.lastPlay && this.landlord!==index &&
+          (index+1)%3!==this.landlord && this.hands[(index+1)%3].length===this.lastPlay.pattern.length &&
+          this.hands[this.landlord].length>2 && move.cards.length<this.hands[index].length) {
+        return this.pass(index);
+      }
       if (move) return this.play(index, move.cards);
       return this.pass(index);
     }
@@ -2103,7 +2220,12 @@
     const kongs = kongCount || 0;
     const counts = mjCounts(tiles);
     const total = counts.reduce((sum, count) => sum + count, 0);
-    if (total !== 14 - melds * 3 - kongs) return false;
+    // 杠后会补一张牌，手牌中每副明牌只少三张，不能再减杠数。
+    if (kongs>melds || total !== 14 - melds * 3) return false;
+    return mjComplete(counts,melds);
+  }
+
+  function mjComplete(counts,melds) {
 
     if (melds === 0 && counts.every((count) => count === 0 || count === 2)) {
       return true;
@@ -2194,16 +2316,20 @@
     let best = 8;
     const c = counts.slice();
     const fixed = Math.max(0, Math.min(4, Number(openMelds) || 0));
+    const floor = c.reduce((sum,n)=>sum+n,0)+fixed*3===14 ? -1 : 0;
+    // 七对需要七种不同的对子，四张同种不能充作两对。
+    if (!fixed) {
+      const pairs=c.filter(n=>n>=2).length;
+      best=Math.min(best,6-pairs+Math.max(0,7-c.filter(Boolean).length));
+    }
     function search(kind, melds, taatsu, pair) {
+      if (best===floor) return;
+      while (kind<34 && c[kind]===0) kind++;
       if (kind >= 34) {
         const totalMelds = fixed + melds;
         const usefulTaatsu = Math.min(taatsu, Math.max(0, 4 - totalMelds));
         const value = 8 - totalMelds * 2 - usefulTaatsu - (pair ? 1 : 0);
         if (value < best) best = value;
-        return;
-      }
-      if (c[kind] === 0) {
-        search(kind + 1, melds, taatsu, pair);
         return;
       }
       const suit = kind < 27;
@@ -2227,14 +2353,19 @@
         search(kind, melds, taatsu, true);
         c[kind] += 2;
       }
-      if (suit && position <= 7 && c[kind + 1] > 0) {
+      if (c[kind]>=2 && fixed+melds+taatsu<4) {
+        c[kind]-=2;
+        search(kind,melds,taatsu+1,pair);
+        c[kind]+=2;
+      }
+      if (fixed+melds+taatsu<4 && suit && position <= 7 && c[kind + 1] > 0) {
         c[kind] -= 1;
         c[kind + 1] -= 1;
         search(kind, melds, taatsu + 1, pair);
         c[kind] += 1;
         c[kind + 1] += 1;
       }
-      if (suit && position <= 6 && c[kind + 2] > 0) {
+      if (fixed+melds+taatsu<4 && suit && position <= 6 && c[kind + 2] > 0) {
         c[kind] -= 1;
         c[kind + 2] -= 1;
         search(kind, melds, taatsu + 1, pair);
@@ -2246,6 +2377,20 @@
       c[kind] += 1;
     }
     search(0, 0, 0, false);
+    return best;
+  }
+
+  // 只有吃碰后还可以实际弃出一张牌且向听改善才拆搭，保护已经听牌的七对。
+  function claimDistance(hand, fixed, remove) {
+    const counts=mjCounts(hand);
+    for (const tile of remove) counts[tile.kind]--;
+    let best=8;
+    for (let k=0;k<34;k++) {
+      if (!counts[k]) continue;
+      counts[k]--;
+      best=Math.min(best,mjShanten(counts,fixed+1));
+      counts[k]++;
+    }
     return best;
   }
 
@@ -2275,9 +2420,11 @@
     let bestKind = uniqueKinds[0];
     let bestShanten = Infinity;
     let bestKeep = Infinity;
+    const distances = Array(34);
     uniqueKinds.forEach((kind) => {
       counts[kind] -= 1;
       const shanten = mjShanten(counts, meldCount || 0);
+      distances[kind]=shanten;
       counts[kind] += 1;
       if (shanten < bestShanten || (shanten === bestShanten && keepValue[kind] < bestKeep)) {
         bestShanten = shanten;
@@ -2292,12 +2439,15 @@
       let bestOuts = -1;
       for (const kind of uniqueKinds) {
         counts[kind] -= 1;
-        if (mjShanten(counts, meldCount) === bestShanten) {
+        if (distances[kind] === bestShanten) {
           let outs = 0;
           for (let draw = 0; draw < 34; draw += 1) {
             if (remaining[draw] <= 0) continue;
             counts[draw] += 1;
-            if (mjShanten(counts, meldCount) < bestShanten) outs += remaining[draw];
+            // 已听牌时只需判胡，避免为每一种摸牌重新枚举整手拆搭方式。
+            const helps = bestShanten === 0 ? mjComplete(counts, meldCount || 0) :
+              mjShanten(counts, meldCount) < bestShanten;
+            if (helps) outs += remaining[draw];
             counts[draw] -= 1;
           }
           // 只参考公开牌河。后盘同向听优先打出对手近期舍过的安全张。
@@ -2418,6 +2568,10 @@
         const canKong = this.canKong(0, tile);
         const chiOptions = index === 3 ? mjChiOptions(this.hands[0], tile) : [];
         if (canWin || canPong || canKong || chiOptions.length) {
+          // 玩家可胡时仍优先询问玩家。其余吃碰须先让过更高优先级的合法声明。
+          if (!canWin && this.resolveAiClaims(tile,index,canPong || canKong ? 'win' : 'pong')) {
+            return { ok:true,state:this.state() };
+          }
           this.pendingClaim = {
             tile,
             from: index,
@@ -2444,7 +2598,7 @@
       return { ok: true, state: this.state() };
     }
 
-    resolveAiClaims(tile, from) {
+    resolveAiClaims(tile, from, through = 'chi') {
       for (let index = 1; index < 4; index += 1) {
         if (index === from) continue;
         if (this.canWinWith(index, tile)) {
@@ -2453,10 +2607,17 @@
           return true;
         }
       }
+      if (through==='win') return false;
       // 先检查所有人的胡牌，避免前一家碰牌抢走后家的胡牌。
       for (let index = 1; index < 4; index += 1) {
         if (index === from) continue;
-        if (this.canKong(index, tile)) {
+        const fixed=this.melds[index].length;
+        const counts=mjCounts(this.hands[index]);
+        if (counts[tile.kind]<2) continue;
+        const before=mjShanten(counts,fixed);
+        const afterKong=counts.slice();
+        afterKong[tile.kind]-=3;
+        if (this.canKong(index,tile) && this.wall.length && mjShanten(afterKong,fixed+1)<=before) {
           let removed = 0;
           this.hands[index] = this.hands[index].filter((item) => {
             if (removed < 3 && item.kind === tile.kind) {
@@ -2475,10 +2636,7 @@
           return true;
         }
         if (this.canPong(index, tile)) {
-          const counts = mjCounts(this.hands[index]);
-          const before = mjShanten(counts, this.melds[index].length);
-          counts[tile.kind] -= 2;
-          if (mjShanten(counts, this.melds[index].length + 1) > before) continue;
+          if (claimDistance(this.hands[index],fixed,[tile,tile])>=before) continue;
           let removed = 0;
           this.hands[index] = this.hands[index].filter((item) => {
             if (removed < 2 && item.kind === tile.kind) {
@@ -2494,6 +2652,28 @@
           this.current = index;
           this.phase = 'discard';
           this.message = `${this.players[index]}碰了${tile.label}`;
+          return true;
+        }
+      }
+      if (through==='pong') return false;
+      // 仅下家能吃，而且必须让胡、杠、碰先处理。只看自己的手牌和这张公开弃牌。
+      const next=(from+1)%4;
+      if (next) {
+        const hand=this.hands[next], fixed=this.melds[next].length;
+        const options=mjChiOptions(hand,tile);
+        if (!options.length) return false;
+        let best=mjShanten(mjCounts(hand),fixed), chosen=null;
+        for (const pair of options) {
+          const after=claimDistance(hand,fixed,pair);
+          if (after<best) { best=after; chosen=pair; }
+        }
+        if (chosen) {
+          this.hands[next]=hand.filter(item=>!chosen.includes(item));
+          this.melds[next].push(chosen.concat(tile));
+          this.removeLastDiscard(tile);
+          this.current=next;
+          this.phase='discard';
+          this.message=this.players[next]+'吃了'+tile.label;
           return true;
         }
       }
@@ -2617,7 +2797,7 @@
     }
 
     claimWin() {
-      if (this.phase !== 'claim' || !this.pendingClaim) {
+      if (this.phase !== 'claim' || !this.pendingClaim?.canWin || !this.canWinWith(0,this.pendingClaim.tile)) {
         return { ok: false, message: '现在不能胡' };
       }
       const tile = this.pendingClaim.tile;
@@ -3132,6 +3312,7 @@
     handValue,
     evaluateThree,
     compareThree,
+    threePercentile,
     THREE_NAMES,
     makeDdzDeck,
     sortDdzCards,

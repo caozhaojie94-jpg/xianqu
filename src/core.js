@@ -410,80 +410,6 @@
     return false;
   }
 
-  function gomokuRunScore(length, openEnds) {
-    if (length >= 5) return 1e12;
-    if (length === 4) return openEnds === 2 ? 1e9 : openEnds === 1 ? 1e6 : 0;
-    if (length === 3) return openEnds === 2 ? 1e5 : openEnds === 1 ? 2e3 : 0;
-    if (length === 2) return openEnds === 2 ? 90 : openEnds === 1 ? 12 : 0;
-    return 0;
-  }
-
-  /**
-   * 棋盘静态评估。按连续棋子的长度和两端开放程度计分，
-   * 从挑战难度的搜索叶节点调用。
-   */
-  function evaluateBoardFor(board, aiPlayer) {
-    const opponent = aiPlayer === BLACK ? WHITE : BLACK;
-    let aiScore = 0;
-    let opponentScore = 0;
-    const dirs = [
-      [0, 1],
-      [1, 0],
-      [1, 1],
-      [1, -1]
-    ];
-
-    for (let row = 0; row < SIZE; row += 1) {
-      for (let col = 0; col < SIZE; col += 1) {
-        const player = board[row][col];
-        if (player === EMPTY) continue;
-        for (let d = 0; d < dirs.length; d += 1) {
-          const dr = dirs[d][0];
-          const dc = dirs[d][1];
-          const pr = row - dr;
-          const pc = col - dc;
-          if (inBounds(pr, pc) && board[pr][pc] === player) continue;
-
-          let length = 0;
-          let r = row;
-          let c = col;
-          while (inBounds(r, c) && board[r][c] === player) {
-            length += 1;
-            r += dr;
-            c += dc;
-          }
-          let openEnds = 0;
-          if (inBounds(pr, pc) && board[pr][pc] === EMPTY) openEnds += 1;
-          if (inBounds(r, c) && board[r][c] === EMPTY) openEnds += 1;
-          let value = gomokuRunScore(length, openEnds);
-          // 连子后隔一格仍有同色棋子，补上跳三和跳四的估值。
-          if (inBounds(r,c) && board[r][c] === EMPTY) {
-            let tail = 0;
-            while (inBounds(r+dr,c+dc) && board[r+dr][c+dc] === player) {
-              tail++;
-              r += dr; c += dc;
-            }
-            if (tail && length+tail >= 4) value += 1e6;
-            else if (tail && length+tail === 3 && inBounds(pr,pc) && !board[pr][pc] &&
-              inBounds(r+dr,c+dc) && !board[r+dr][c+dc]) value += 9e4;
-          }
-          if (player === aiPlayer) aiScore += value;
-          else opponentScore += value;
-        }
-      }
-    }
-
-    // 中心略重要，鼓励挑战难度主动争夺中央。
-    for (let row = 5; row <= 9; row += 1) {
-      for (let col = 5; col <= 9; col += 1) {
-        if (board[row][col] === aiPlayer) aiScore += 2;
-        else if (board[row][col] === opponent) opponentScore += 2;
-      }
-    }
-
-    return aiScore - opponentScore * 1.12;
-  }
-
   // 一个空点每个方向只需要看两边各四格。两位表示一格，3 表示边界。
   // 查表仍使用 PATTERNS 的原始棋形定义，黑白两种结果分开存放。
   function createGomokuSearch(board, aiPlayer, deadline, unsafe, master) {
@@ -497,6 +423,10 @@
     for (const pattern of PATTERNS) scoreByType[pattern.type] = pattern.score;
     const attack = new Float64Array(65536);
     const defense = new Float64Array(65536);
+    // 在候选点已经算好的棋形上评估先手、次强威胁与全局厚度。
+    // 避免到达每个叶节点时再遍历四个方向的整张棋盘。
+    const potential = new Float64Array(65536);
+    let leafScore = 0;
     const occupied = new Uint8Array(count);
     const center = new Float64Array(count);
     const table = new Map();
@@ -571,6 +501,7 @@
         if (type > strongest) strongest = type;
         if (type >= TYPE.openThree) threats++;
       }
+      potential[shape] = sum + (threats < 2 ? 0 : strongest >= TYPE.four ? 860000 : 190000);
       attack[shape] = 1 + sum * 1.08 + (strongest === TYPE.five ? 1e12 :
         strongest === TYPE.openFour ? 5e9 : 0) + (threats >= 2 ? 5e7 : 0);
       defense[shape] = 1 + sum * 0.92 + (strongest === TYPE.five ? 5e11 :
@@ -582,6 +513,7 @@
       const list = moves[ply] || (moves[ply] = new Int16Array(16));
       const values = scores[ply] || (scores[ply] = new Float64Array(16));
       let length = 0;
+      let first = 0, second = 0, rival = 0, backup = 0, balance = 0;
       for (let p = 0; p < count; p++) {
         if (!near[p] || occupied[p]) continue;
         if (!ply && unsafe.has(p)) continue;
@@ -592,6 +524,14 @@
         const b = turn === BLACK ? pair >>> 16 : pair & 65535;
         if (!attack[a]) cacheScore(a);
         if (!defense[b]) cacheScore(b);
+        if (limit === 1) {
+          const own = potential[a], other = potential[b];
+          balance += own-other;
+          if (own > first) { second = first; first = own; }
+          else if (own > second) second = own;
+          if (other > rival) { backup = rival; rival = other; }
+          else if (other > backup) backup = other;
+        }
         const value = attack[a] + defense[b] + center[p];
         if (length === limit && values[limit - 1] >= value) continue;
         let j = Math.min(length, limit - 1);
@@ -603,6 +543,10 @@
         list[j] = p;
         values[j] = value;
         if (length < limit) length++;
+      }
+      if (limit === 1) {
+        const pressure = first * 1.3 + second * .6 - rival - backup * .55 + balance * .16;
+        leafScore = turn === aiPlayer ? pressure : -pressure;
       }
       // 已有一步胜，或对手有唯一成五点时，别的分支都无需再走。
       if (length && values[0] >= 5e11) return 1;
@@ -652,7 +596,7 @@
               h1 ^ ZOBRIST.z1[row][col][turn-1], h2 ^ ZOBRIST.z2[row][col][turn-1]);
           } else if (danger >= 5e9) {
             value = maximizing ? -GOMOKU_SEARCH_WIN + ply+3 : GOMOKU_SEARCH_WIN - ply-3;
-          } else value = evaluateBoardFor(board, aiPlayer);
+          } else value = leafScore;
           toggle(pos, turn);
         } else {
           toggle(pos, turn);
@@ -697,13 +641,14 @@
       return { row: myWins[0][0], col: myWins[0][1] };
     }
 
-    // 对手下一手就能成五，必须先处理，不能用连续冲四对攻。
-    if (immediateWinningCells(board, opponent).length > 0) return null;
+    // 若对手只有一处成五点，封堵本身也可能形成下一手冲四。
+    const must = immediateWinningCells(board, opponent);
+    if (must.length > 1) return null;
 
     const ranked = rootMoves || rankMoves(board, player, () => 0.5);
     const forcing = ranked
       .filter(function (move) {
-        return move.attack.maxType >= TYPE.four;
+        return move.attack.maxType >= TYPE.four && (!must.length || move.defense.five);
       })
       .slice(0, 12);
 
@@ -753,12 +698,14 @@
     const opponent = player === BLACK ? WHITE : BLACK;
     const wins = immediateWinningCells(board, player);
     if (wins.length > 0) return { row: wins[0][0], col: wins[0][1] };
-    if (immediateWinningCells(board, opponent).length > 0) return null;
+    const must = immediateWinningCells(board, opponent);
+    if (must.length > 1) return null;
 
     const ranked = rootMoves || rankMoves(board, player, () => 0.5);
     const threats = ranked
       .filter(function (move) {
-        return move.attack.openFour || move.attack.maxType >= TYPE.four || move.attack.threats >= 2;
+        return (!must.length || move.defense.five) &&
+          (move.attack.maxType >= TYPE.four || move.attack.threats >= 2);
       })
       .slice(0, 10);
 
@@ -783,7 +730,8 @@
         replies = rankMoves(board, opponent, function () {
           return 0.5;
         })
-          .slice(0, 8)
+          // 高分防点以外，漏算反冲四会把假先手认成必胜。
+          .filter((reply,i) => i < 8 || reply.attack.maxType >= TYPE.four || reply.defense.openFour)
           .map(function (reply) {
             return [reply.row, reply.col];
           });
@@ -839,21 +787,27 @@
     if (master) {
       const opponent = 3 - player;
       const until = Date.now() + 210;
-      const threat = vcfSearch(board, opponent, 12, Math.min(until, Date.now()+60));
+      const threat = vcfSearch(board, opponent, 12, Math.min(until, Date.now()+60)) ||
+        (fork && vctSearch(board,opponent,6,Math.min(until,Date.now()+45)));
       if (threat) {
         const candidates = ranked.slice(0,16);
         const direct = ranked.find(m => m.row === threat.row && m.col === threat.col);
         if (direct && !candidates.includes(direct)) candidates.push(direct);
+        let safe;
         for (const m of candidates) {
           if (Date.now() >= until) break;
           board[m.row][m.col] = player;
-          const loses = vcfSearch(board,opponent,12,until);
+          const loses = vcfSearch(board,opponent,12,until) ||
+            (fork && vctSearch(board,opponent,6,until));
           board[m.row][m.col] = EMPTY;
           if (loses) unsafe.add(m.row*SIZE+m.col);
+          else if (Date.now() < until && !safe) safe = m;
         }
-        const safe = candidates.find(m => !unsafe.has(m.row*SIZE+m.col));
         if (safe) best = safe;
-        else unsafe.clear();
+        else if (direct) {
+          best = direct;
+          unsafe.delete(direct.row*SIZE+direct.col);
+        }
       }
     }
     // 从浅到深迭代。跳四和活四强制应答会在叶子继续搜索。
@@ -1930,6 +1884,7 @@
           if (!b.active) continue;
           const dx = b.x - a.x;
           const dy = b.y - a.y;
+          if (Math.abs(dx)>=radius*2 || Math.abs(dy)>=radius*2) continue;
           const distance = Math.hypot(dx, dy);
           const minDistance = radius * 2;
           if (distance === 0 || distance >= minDistance) continue;
@@ -2421,6 +2376,27 @@
       if (this.phase !== 'ball-in-hand') return;
       const r = this.ballRadius;
       const world = POOL_WORLD;
+      if (this.difficulty==='hard' || this.difficulty==='master') {
+        // 优先在目标球与袋口连线反向找自由球落点。斯诺克还要服从 D 区限制。
+        const targets=this.legalTargets();
+        const probe=Object.assign(Object.create(PoolGame.prototype),this,{cueBall:{...this.cueBall}});
+        let placement=null;
+        const consider=(px,py)=>{
+          if (!this.canPlaceCueBall(px,py)) return;
+          probe.cueBall.x=px; probe.cueBall.y=py;
+          const shot=probe.bestPotShot(targets);
+          if (shot && (!placement || shot.score>placement.score)) placement={px,py,score:shot.score};
+        };
+        if (this.mode==='snooker') {
+          for (let dx=0;dx<72;dx+=18) for(let dy=-63;dy<=63;dy+=18) consider(this.spotX.baulk-dx,(world.top+world.bottom)/2+dy);
+        } else {
+          for (const ball of targets) for (const hole of this.pockets) {
+            const dx=ball.x-hole.x,dy=ball.y-hole.y,dist=Math.hypot(dx,dy);
+            if (dist>0) for (const length of [5*r,9*r]) consider(ball.x+length*dx/dist,ball.y+length*dy/dist);
+          }
+        }
+        if (placement && this.placeCueBall(placement.px,placement.py)) return;
+      }
       let x;
       let y;
       if (this.mode === 'snooker') {
@@ -2459,7 +2435,7 @@
       return true;
     }
 
-    bestPotShot(targets) {
+    bestPotShot(targets, options) {
       let best = null;
       const r = this.ballRadius;
       for (let t = 0; t < targets.length; t += 1) {
@@ -2496,19 +2472,91 @@
             (1 / (1 + targetDistance / 340)) *
             Math.cos(cut) *
             (1 + (target.value || 1) / 20);
-          if (!best || score > best.score) {
-            best = {
-              score: score,
-              angle: Math.atan2(ghostY - cue.y, ghostX - cue.x),
-              power: clamp(34 + targetDistance / 18 + cueDistance / 28, 32, 82)
-            };
-          }
+          const candidate = {
+            score, angle:Math.atan2(ghostY-cue.y,ghostX-cue.x),
+            power:clamp(34+targetDistance/18+cueDistance/28,32,82)
+          };
+          if (options) options.push(candidate);
+          if (!best || score>best.score) best=candidate;
         }
       }
       return best;
     }
 
-    getAiShot() {
+    // 试杆和实战共用同一套 60 Hz 碰撞与判罚。隔离所有可变球位、分组、局分与音效事件。
+    previewShot(angle,power) {
+      const trial=Object.assign(Object.create(PoolGame.prototype),this,{
+        balls:this.balls.map(b=>({...b})),groups:{...this.groups},
+        snooker:{...this.snooker,scores:this.snooker.scores.slice(),breaks:this.snooker.breaks.slice()}
+      });
+      trial.cueBall=trial.getBall(0);
+      trial.shoot(angle,power);
+      const shot=trial.shot;
+      while (trial.phase==='rolling') trial.stepFrame();
+      const foul=trial.lastEvent?.foul;
+      if (trial.winner) return trial.winner==='ai' ? 100000 : -100000;
+      if (foul) return -5000-(shot.cuePotted ? 1500 : 0);
+      const follow=trial.bestPotShot(trial.legalTargets());
+      if (trial.turn==='ai') {
+        const gain=this.mode==='snooker' ? trial.snooker.scores[1]-this.snooker.scores[1] : shot.potted.length;
+        return 1200+gain*(this.mode==='snooker' ? 65 : 32)+(follow ? 95+follow.score*440 : 0);
+      }
+      // 交出球权时减少对手的直进机会，同时避免将母球留在目标球旁边。
+      const nearest=Math.min(1100,...trial.legalTargets().map(b=>Math.hypot(b.x-trial.cueBall.x,b.y-trial.cueBall.y)));
+      return (follow ? -120-500*follow.score : 50)+nearest/16;
+    }
+
+    planShot(targets,budget) {
+      const until=performance.now()+budget;
+      const options=[],cue=this.cueBall,r=this.ballRadius;
+      this.bestPotShot(targets,options);
+      options.sort((a,b)=>b.score-a.score);
+      const line=options.slice(0,this.difficulty==='master'?5:3);
+      const candidates=[];
+      const add=(angle,power)=>candidates.push({angle,power:clamp(power,20,88)});
+      // 先试不同线路，再比较力度。挡球时用一库解球，直线无望时保留薄切防守选择。
+      for (const m of line) add(m.angle,m.power);
+      for (const m of line) add(m.angle,m.power*.69);
+      const safety=[],kicks=[];
+      const w=POOL_WORLD;
+      for (const ball of targets) {
+        const dx=ball.x-cue.x,dy=ball.y-cue.y,dist=Math.hypot(dx,dy);
+        const aim=Math.atan2(dy,dx);
+        if (this.pathClear(cue.x,cue.y,ball.x,ball.y,[0,ball.id])) {
+          safety.push({aim,dist});
+        } else {
+          for (const [x,y] of [[2*(w.left+r)-ball.x,ball.y],[2*(w.right-r)-ball.x,ball.y],
+            [ball.x,2*(w.top+r)-ball.y],[ball.x,2*(w.bottom-r)-ball.y]]) {
+            const t=x===ball.x ? (y+ball.y-2*cue.y)/(2*(y-cue.y)) : (x+ball.x-2*cue.x)/(2*(x-cue.x));
+            const bx=cue.x+t*(x-cue.x),by=cue.y+t*(y-cue.y);
+            if (t<=0 || t>=1 || !this.pathClear(cue.x,cue.y,bx,by,[0]) ||
+                !this.pathClear(bx,by,ball.x,ball.y,[0,ball.id])) continue;
+            kicks.push({angle:Math.atan2(y-cue.y,x-cue.x),dist:Math.hypot(y-cue.y,x-cue.x)});
+          }
+        }
+      }
+      safety.sort((a,b)=>a.dist-b.dist);
+      for (const m of safety.slice(0,3)) {
+        add(m.aim,28+m.dist/42);
+        for (const sign of [-1,1]) add(m.aim+sign*Math.asin(1.48*r/Math.max(m.dist,2*r)),28+m.dist/48);
+      }
+      for (const m of kicks.sort((a,b)=>a.dist-b.dist).slice(0,4)) add(m.angle,42+m.dist/55);
+      for (const m of line) add(m.angle,m.power*.84);
+      const master=this.difficulty==='master';
+      const angleError=(this.random()*2-1)*(master ? .00012 : this.difficulty==='hard' ? .00055 : .0028);
+      const powerError=(this.random()*2-1)*(master ? 1 : this.difficulty==='hard' ? 3 : 5);
+      let best=null;
+      for (const m of candidates) {
+        if (best && performance.now()>=until) break;
+        const angle=m.angle+angleError, power=clamp(m.power+powerError,18,90);
+        const score=this.previewShot(angle,power)-power*.08;
+        if (!best || score>best.score) best={angle,power,score};
+        if (score>90000) break;
+      }
+      return best && best.score>-5000 ? {angle:best.angle,power:best.power} : null;
+    }
+
+    getAiShot(budget) {
       this.placeAiCueBall();
       if (this.phase !== 'aiming' || this.turn !== 'ai') return null;
       const targets = this.legalTargets();
@@ -2516,6 +2564,11 @@
         this.phase = 'over';
         this.winner = 'human';
         return null;
+      }
+      const limit=budget ?? ({normal:72,hard:170,master:355}[this.difficulty] || 0);
+      if (limit>0) {
+        const planned=this.planShot(targets,limit);
+        if (planned) return planned;
       }
       const best = this.bestPotShot(targets);
       const error = {
@@ -2684,7 +2737,7 @@
       return false;
     }
 
-    function chessMoves(b, side) {
+    function chessMoves(b, side, markChecks = false, capturesOnly = false) {
       const moves = [];
       for (let from = 0; from < 90; from++) {
         const piece = b[from];
@@ -2695,9 +2748,15 @@
           if (!inside(y,x)) return;
           const to = y*9+x, target = b[to];
           if (target * side > 0 || target === -side) return;
+          // 静态搜索仍保留一个合法着法，避免把无吃子的局面错判为困毙。
+          if (capturesOnly && !target && moves.length) return;
           b[from] = 0;
           b[to] = piece;
-          if (!checked(b,side)) moves.push({ from,to,piece,target,result: piece });
+          if (!checked(b,side)) {
+            const m = { from,to,piece,target,result: piece };
+            if (markChecks) m.check = checked(b,-side);
+            moves.push(m);
+          }
           b[from] = piece;
           b[to] = target;
         };
@@ -3000,17 +3059,20 @@
         const deadline=performance.now()+budget, timeout={};
         const unit=[0,30000,650,635,540,125,155,205,270,360,480,665,920];
         const maxPly=options.depth ?? (hidden ? [1,2,2,3] : [1,2,4,6])[tier];
+        // 翻棋中未翻出的雷只计数量。树上已翻明的雷可能被工兵拆掉，逐层重算。
+        const buried=v.alive.map((_,s)=>flip ? Math.max(0,3-v.losses[s][2]-
+          v.board.filter(p=>p===code(s,2)).length) : 0);
         let nodes=0;
         function orders(b,seat,ply) {
           const candidates=movesFor(mode,b,seat);
           const goals=[], flags=[], dangers=[], mobile=[];
-          const mines=v.alive.map((alive,s)=>alive ? (flip ? 3-v.losses[s][2] : 0) : 0);
+          const mines=buried.slice();
           const tools=mines.map(()=>0);
           for (let i=0; i<b.length; i++) {
             const p=b[i],r=rank(p);
             if (!r) continue;
             const s=owner(p);
-            if (r===2 && !flip) mines[s]++;
+            if (r===2) mines[s]++;
             if ((r===3 || r===4) && (flip || !map.forts.has(i))) tools[s]++;
           }
           for (let i=0; i<b.length; i++) {
@@ -3031,6 +3093,21 @@
             if (r>2 && !flip && map.forts.has(i)) return 24;
             return unit[r]+(r>=3 && r<=4 && tools[s]===1 ? 620 : 0);
           };
+          // 四国的第二名对手在第三手之后才行动。先检查他能否沿铁路反吃或直取己方、盟友的旗。
+          function farThreat(m) {
+            const enemy=(seat+3)%4;
+            if (!v.alive[enemy] || (rank(m.target)===1 && owner(m.target)===enemy)) return 0;
+            let cost=0;
+            for (const reply of movesFor(mode,play(b,m),enemy)) {
+              const p=reply.target;
+              if (!p || reply.result===p) continue;
+              if (rank(p)===1) return 12000;
+              if (reply.to!==m.to && !(rank(p)===2 && mines[owner(p)]===1)) continue;
+              const loss=value(p,reply.to)-(reply.result ? 0 : value(reply.piece,reply.from));
+              cost=Math.max(cost,loss);
+            }
+            return cost*.52;
+          }
           const choices=[];
           for (const m of candidates) {
             const {from,to,piece,target,result}=m;
@@ -3079,6 +3156,7 @@
                   }
                 }
               }
+              if (!ply && tier>=2 && multi(mode)) score-=farThreat(m);
               m.score=score;
             }
             choices.push(m);
@@ -3141,8 +3219,10 @@
           const root=orders(b,turn,0);
           if (!root.length) return null;
           if (!best) best=root[0];
-          const startDepth=hidden ? maxPly : 1;
-          for (let d=startDepth; d<=maxPly; d++) {
+          // 暗棋先覆盖几套可能的布阵，避免一套耗时很长的假想布局左右整步棋。
+          const startDepth=hidden ? (sampleIndex<3 ? Math.min(2,maxPly) : maxPly) : 1;
+          const endDepth=hidden ? startDepth : maxPly;
+          for (let d=startDepth; d<=endDepth; d++) {
             let high=-Infinity, pick=null;
             const batch=[];
             try {
@@ -3159,7 +3239,7 @@
               high=-Infinity;
               for (const [m,score] of batch) {
                 const id=m.from*200+m.to;
-                const sum=(scores.get(id)||0)+score;
+                const sum=(scores.get(id)||0)+score*(d===maxPly ? 2 : 1);
                 scores.set(id,sum);
                 if (sum>high) { high=sum; pick=m; }
               }
@@ -3209,6 +3289,8 @@
       const value = values[kind];
       let score = 0;
       const redFlag = chess ? -1 : b.indexOf(1), blueFlag = chess ? -1 : b.indexOf(-1);
+      let forces = 0;
+      if (chess) for (const p of b) if (Math.abs(p)>=4 && Math.abs(p)<=6) forces++;
       const noRedMines = !chess && !b.includes(2), noBlueMines = !chess && !b.includes(-2);
       for (let i = 0; i < b.length; i++) {
         if (!b[i]) continue;
@@ -3217,9 +3299,35 @@
         let v = value[type];
         if (chess) {
           const y = Math.floor(j/9), center = 4-Math.abs(4-j%9);
-          if (type === 7) v += y >= 5 ? 75+center*12-Math.abs(7-y)*8 : y*5;
-          if (type === 4) v += center*10+Math.min(y,9-y)*9;
-          if (type === 5 || type === 6) v += center*4+Math.min(y,7)*3;
+          if (type === 7) {
+            v += y >= 5 ? 75+center*12-Math.abs(7-y)*8 : y*5;
+            if (y === 9) v -= 65;
+            else if (y >= 5 && forces <= 5) v += 45;
+          }
+          if (type === 4) {
+            v += center*10+Math.min(y,9-y)*9 + (forces<=5 ? 36 : 0);
+            for (const [dr,dc] of orthogonal) {
+              if (inside(y+dr,j%9+dc) && b[i-side*(9*dr+dc)]) v -= 13;
+            }
+          }
+          if (type === 5 || type === 6) {
+            v += center*4+Math.min(y,7)*3;
+            // 车的通道与炮架。无炮架的残局不能直接套用开局子力。
+            if (type === 6 && forces<=5) v -= 36;
+            for (const [dr,dc] of orthogonal) {
+              let screen = false;
+              for (let a=y+dr,c=j%9+dc; inside(a,c); a+=dr,c+=dc) {
+                const target = b[side>0 ? 89-(a*9+c) : a*9+c];
+                if (!target) {
+                  if (!screen) v += type === 5 ? 4 : 1;
+                } else if (type === 6 && !screen) screen = true;
+                else {
+                  if (target*side<0) v += Math.abs(target)===1 ? 36 : 9;
+                  break;
+                }
+              }
+            }
+          }
         } else if (type > 2) {
           const target = side > 0 ? blueFlag : redFlag;
           const distance = Math.abs(Math.floor(i/5)-Math.floor(target/5))+Math.abs(i%5-target%5);
@@ -3243,28 +3351,47 @@
       const mate = 100000, timeout = {};
       const table = new Map(), path = new Set(), value = values[kind];
       const chess = kind === 'xiangqi';
-      const root = legal(kind,board,side);
+      const root = chess ? chessMoves(board,side,tier>=2) : legal(kind,board,side);
       if (!root.length) return null;
-      // 标准起手先出马护中卒，避免浅层搜索用炮换掉有车保护的马。
-      if (chess && tier >= 2 && side === -1 && history.length === 2 && !checked(board,side)) {
-        const start = initial(kind);
-        const first = chessMoves(start,1).find(m => key(play(start,m),-1) === key(board,-1));
-        if (first && !first.target) {
-          const right = first.from % 9 > 4;
-          const reply = root.find(m => m.from === (right ? 7 : 1) && m.to === (right ? 24 : 20));
-          if (reply) return { from: reply.from, to: reply.to };
+      // 只匹配完整棋盘的常规中炮、起马和挺兵布局。左右两路等价，偏离谱着立即回到搜索。
+      if (chess && tier>=2 && side===-1 && history.length<=6 && !checked(board,side)) {
+        const lines = [
+          [[70,67],[7,24],[88,69],[1,20],[89,88],[29,38]],
+          [[88,69],[7,24],[70,67],[1,20],[60,51],[29,38]],
+          [[60,51],[25,24]]
+        ];
+        for (const mirror of [false,true]) {
+          const sq = i => mirror ? i+8-2*(i%9) : i;
+          for (const line of lines) {
+            const b = initial(kind);
+            for (let i=0; i<line.length; i++) {
+              const [from,to] = line[i].map(sq);
+              if (i%2 && b.every((p,j)=>p===board[j]) && root.some(m=>m.from===from && m.to===to)) {
+                return {from,to};
+              }
+              b[to]=b[from];
+              b[from]=0;
+            }
+          }
         }
       }
+      const repetitions = new Map(), killers = [], priority = new Int32Array(90*90);
+      for (const p of history) repetitions.set(p,(repetitions.get(p)||0)+1);
       let best = root[0], nodes = 0;
       function search(b,turn,depth,ply,alpha,beta) {
         if ((++nodes & 63) === 0 && performance.now() > deadline) throw timeout;
         if (!b.includes(turn)) return -mate + ply;
         const position = key(b,turn);
-        if (ply && (path.has(position) || history.filter(k => k === position).length >= 2)) return 0;
+        if (ply && (path.has(position) || repetitions.get(position)>=2)) return 0;
         const cached = table.get(position);
-        if (cached && cached.depth >= depth) return cached.score;
+        if (cached && cached.depth>=depth) {
+          const s = cached.score;
+          if (!cached.bound || (cached.bound>0 ? s>=beta : s<=alpha)) return s;
+        }
         const inCheck = chess && checked(b,turn);
-        const moves = ply ? legal(kind,b,turn) : root;
+        const checks = tier>=2 && depth>=0;
+        const moves = !ply ? root : chess ? chessMoves(b,turn,checks,depth<=0 && !checks && !inCheck) :
+          legal(kind,b,turn);
         if (!moves.length) return -mate + ply;
         // 到达常规深度后先算完吃回和应将，再评估子力，减少贪吃失子。
         let score = -Infinity;
@@ -3280,23 +3407,34 @@
         const preferred = ply ? cached?.move : best;
         for (const m of moves) {
           const gain = m.result === m.target ? 0 : value[Math.abs(m.target)];
+          const id = m.from*90+m.to;
           m.order = (preferred?.from === m.from && preferred.to === m.to ? 1000000 : 0)
-            + (m.target ? gain*10 - value[Math.abs(m.piece)] : 0);
+            + (m.check ? 4200 : 0) + (m.target ? gain*10 - value[Math.abs(m.piece)] :
+              killers[ply]===id ? 1100 : Math.min(priority[id],900));
         }
         moves.sort((a,b) => b.order - a.order);
         const start = alpha;
         let move = null;
         path.add(position);
         for (const m of moves) {
-          if (depth <= 0 && !inCheck && !m.target) continue;
+          if (depth <= 0 && !inCheck && !m.target && !m.check) continue;
           const next = play(b,m);
           const current = -search(next,-turn,depth-1,ply+1,-beta,-alpha);
           if (current > score) { score = current; move = m; }
           alpha = Math.max(score,alpha);
-          if (alpha >= beta) break;
+          if (alpha >= beta) {
+            if (!m.target && depth>0) {
+              killers[ply] = m.from*90+m.to;
+              priority[killers[ply]] += depth*depth;
+            }
+            break;
+          }
         }
         path.delete(position);
-        if (score > start && score < beta && depth > 0) table.set(position,{ depth,score,move });
+        // 将杀距离与当前层数相关，避免异层复用。其余局面保留上下界及最佳着。
+        if (depth>0 && Math.abs(score)<mate-100 && (!cached || depth>=cached.depth)) {
+          table.set(position,{depth,score,move,bound:score<=start ? -1 : score>=beta ? 1 : 0});
+        }
         if (!ply && move) best = move;
         return score;
       }
@@ -3345,6 +3483,13 @@
     scanThreats: scanThreats,
     vcfSearch: vcfSearch,
     chooseMove: chooseMove,
+    poolWorkerSource() {
+      return `const rules = (${createLeisureCore.toString()})();
+        self.onmessage=({data})=>{
+          const game=Object.assign(Object.create(rules.PoolGame.prototype),data,{random:Math.random});
+          self.postMessage(game.getAiShot());
+        };`;
+    },
     // 单文件、file:// 与 WebView2 共用同一搜索实现，无须另载脚本。
     gomokuWorkerSource() {
       return `const rules = (${createLeisureCore.toString()})();

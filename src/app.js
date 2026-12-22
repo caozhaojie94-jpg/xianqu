@@ -42,6 +42,7 @@
     best: 'leisure.guess.best.v1',
     sound: 'leisure.guess.sound.v1',
     wins: 'leisure.gomoku.wins.v1',
+    matches: 'xianqu.matches.v1',
     difficulty: 'leisure.gomoku.difficulty.v1',
     xiangqi: 'xianqu.xiangqi.level.v1',
     junqi: 'xianqu.junqi.level.v1',
@@ -116,6 +117,22 @@
     }
   }
 
+  // 仅在本机按玩法、难度累计已完成对局。每组只留最后一局的末段公开坐标。
+  // 独立于筹码、称号和 AI 输入，切页、重试派奖和中途重开不重复计数。
+  function recordMatch(mode, level, winner, moves = []) {
+    const stats = readJsonStorage(STORAGE.matches, {});
+    if (Array.isArray(stats)) return;
+    const id = mode + '/' + level;
+    const prior = stats[id];
+    const total = name => Number.isSafeInteger(prior?.[name]) && prior[name] > 0 ? prior[name] : 0;
+    const entry = { win: total('win'), draw: total('draw'), loss: total('loss') };
+    entry[winner === 1 ? 'win' : winner === -1 ? 'loss' : 'draw']++;
+    if (moves.length) entry.last = moves.slice(-12).map(m =>
+      m.row === undefined ? [m.from, m.to] : [m.row, m.col]);
+    stats[id] = entry;
+    writeStorage(STORAGE.matches, JSON.stringify(stats));
+  }
+
   const WALLET_KEY = 'xianqu.chips.v2';
   const PROGRESS_KEY = 'xianqu.progress.v1';
   // 兼容仍在同一台电脑上的 v1.31。仅标记已完成，永远不执行或续跑旧清零流程。
@@ -123,7 +140,7 @@
   try {
     if (localStorage.getItem(COMPAT_EPOCH) !== 'done') localStorage.setItem(COMPAT_EPOCH, 'done');
   } catch { /* 旧版本的标记写入失败不影响读取现有存档。 */ }
-  try { localStorage.setItem('xianqu.data.version', '1.33.0'); } catch {}
+  try { localStorage.setItem('xianqu.data.version', '1.34.0'); } catch {}
 
   /* ------------------------------------------------------------------ */
   /* 玩家称号与挑战进度                                                  */
@@ -485,6 +502,7 @@
   let poolAnimationFrame = null;
   let poolLastTime = 0;
   let poolAiTimer = null;
+  let poolAiWorker = null;
   let poolActive = false;
   let poolResizeObserver = null;
   let poolResultShown = false;
@@ -1631,6 +1649,7 @@
       selected=-1;
       notice='';
       moves=f.actions(g);
+      if (g.result) recordMatch('junqi/'+mode,level,g.result.winner,g.recent);
       if (g.result?.winner===1) {
         recordWinProgress('junqi',WIN_POINTS.gomoku[level],level==='master');
         Sound.win();
@@ -1853,6 +1872,7 @@
       log.push(m);
       result = strategy.outcome(kind,board,turn,history,quiet);
       moves = result ? [] : strategy.legal(kind,board,turn);
+      if (result) recordMatch(kind,level,result.winner,log);
       if (result?.winner === 1) {
         recordWinProgress(kind, WIN_POINTS.gomoku[level], level === 'master');
         Sound.win();
@@ -2356,6 +2376,7 @@
 
   function finishGomokuGame() {
     const status = gomoku.status;
+    recordMatch('gomoku',gomoku.difficulty,status==='won' ? 1 : status==='lost' ? -1 : 0,gomoku.moves);
     if (status === 'won') {
       boardBanner.className = 'board-banner';
       bannerSymbol.textContent = '✦';
@@ -2925,6 +2946,10 @@
     else matchViews[activeGame]?.resume();
     minesClock.sync();
     puzzleClock.sync();
+    if (activeGame==='pool') {
+      if (paused) clearPoolAiTimer();
+      else schedulePoolAi();
+    }
     if (activeGame === 'gomoku' && gomoku.status === 'thinking') {
       if (paused) stopSearch();
       else scheduleAIMove();
@@ -3824,6 +3849,10 @@
   }
 
   function clearPoolAiTimer() {
+    poolAiWorker?.terminate();
+    poolAiWorker=null;
+    poolAiPreview=false;
+    poolThinking.hidden=true;
     if (poolAiTimer) {
       window.clearTimeout(poolAiTimer);
       poolAiTimer = null;
@@ -3964,13 +3993,34 @@
     if (!poolActive || !poolGame) return;
     if (poolGame.phase !== 'aiming' && poolGame.phase !== 'ball-in-hand') return;
     if (poolGame.turn !== 'ai') return;
-    if (poolAiTimer) return;
-    poolThinking.hidden = false;
-    poolAiTimer = window.setTimeout(() => {
-      poolAiTimer = null;
-      if (!poolActive || !poolGame || poolGame.turn !== 'ai') return;
-      if (poolGame.phase !== 'aiming' && poolGame.phase !== 'ball-in-hand') return;
-      const shot = poolGame.getAiShot();
+    if (windowPaused || poolAiTimer || poolAiWorker) return;
+    poolThinking.hidden=false;
+    const game=poolGame;
+    const current=()=>poolActive && !windowPaused && poolGame===game && game.turn==='ai';
+    game.placeAiCueBall();
+    let planned=null;
+    if (game.difficulty!=='easy') {
+      // 在原有瞄准间隔里做物理试杆。重开或切页后旧线程不能提交角度。
+      let url;
+      try {
+        url=URL.createObjectURL(new Blob([Core.poolWorkerSource()],{type:'text/javascript'}));
+        const worker=poolAiWorker=new Worker(url);
+        worker.onmessage=({data})=>{
+          if (poolAiWorker===worker && current()) planned=data;
+          worker.terminate();
+        };
+        worker.onerror=e=>{e.preventDefault(); worker.terminate();};
+        const {random,...state}=game;
+        worker.postMessage(state);
+      } catch { poolAiWorker?.terminate(); poolAiWorker=null; }
+      finally { if (url) URL.revokeObjectURL(url); }
+    }
+    poolAiTimer=window.setTimeout(()=>{
+      poolAiTimer=null;
+      poolAiWorker?.terminate();
+      poolAiWorker=null;
+      if (!current() || game.phase!=='aiming') return;
+      const shot=planned || game.getAiShot(0);
       if (!shot) {
         updatePoolUI();
         if (poolGame.phase === 'over') showPoolResult();
@@ -3982,7 +4032,7 @@
       poolAiTimer = window.setTimeout(() => {
         poolAiTimer = null;
         poolAiPreview = false;
-        if (!poolActive || !poolGame || poolGame.turn !== 'ai') return;
+        if (!current()) return;
         if (poolGame.phase !== 'aiming') return;
         poolGame.shoot(shot.angle, shot.power);
         poolThinking.hidden = true;
@@ -4109,6 +4159,8 @@
     if (!poolGame || poolGame.phase !== 'over' || poolResultShown) return;
     poolResultShown = true;
     const state = poolGame.getState();
+    if (state.mode !== 'practice') recordMatch('pool/'+state.mode,poolDifficultyValue,
+      state.winner==='human' ? 1 : state.winner==='ai' ? -1 : 0);
     let title = '本局结束';
     let text = '';
     let kind = 'info';

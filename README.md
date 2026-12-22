@@ -2,19 +2,23 @@
 
 闲趣把十四种单机游戏和本地 TXT 阅读器放进一个 Windows 程序。解压后双击即可运行，游戏、书籍和进度都留在本机。
 
-> **升级保留当前玩家数据。** 从 v1.32.0 或更早版本可直接升级到 v1.33.0。请从托盘退出旧版，不要先运行 v1.31.0 过渡。可用筹码、银行存款、负债、还款与信用、称号、战绩、未完牌局、挑战、书架和阅读进度沿用原存档。
+> **升级保留当前玩家数据。** 从 v1.33.0 或更早版本可直接升级到 v1.34.0。请从托盘退出旧版，不要先运行 v1.31.0 过渡。可用筹码、银行存款、负债、还款与信用、称号、战绩、未完牌局、挑战、书架和阅读进度沿用原存档。
 
-**[下载 v1.33.0 Windows 版](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.33.0/Xianqu-Desktop-v1.33.0-Windows.zip)** · [更新记录](CHANGELOG.md) · [深色外观预览](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.33.0/Xianqu-Dark.png)
+**[下载 v1.34.0 Windows 版](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.34.0/Xianqu-Desktop-v1.34.0-Windows.zip)** · [更新记录](CHANGELOG.md) · [深色外观预览](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.34.0/Xianqu-Dark.png)
 
 项目地址：<https://github.com/caozhaojie94-jpg/xianqu>
 
-![闲趣 v1.33.0 的今天首页](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.33.0/Xianqu-Home.png)
+![闲趣 v1.34.0 的今天首页](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.34.0/Xianqu-Home.png)
 
 ## 从「今天」开始
 
 首页列出十个常用入口，点「免费赢筹码」可以直接玩深海寻宝。有未完的普通牌局时，点「继续牌局」就能接着打，平时这里会显示闲趣杯进度。切到「最近打开」可以找到上次玩的游戏或书架。点击左上角折叠侧栏，在左下角「设置」调整外观、减弱动态效果或管理本机备份。
 
 升级前请先从托盘退出旧版，保留 `%LOCALAPPDATA%\XianQu`。TXT 书架、阅读进度、外观与音效沿用原设置。此后在同一存档中重开或覆盖安装都会保留新游戏进度。
+
+v1.34.0 保留原有四档难度。五子棋、象棋和军棋会更早防范反击，斗地主农民会配合收尾，麻将会权衡吃碰后的进张，炸金花会参考公开加注。台球对手在瞄准时试算白球停位与下一杆。发牌、奖励、借款和桌限沿用原规则。
+
+棋类和台球正式比赛按玩法与难度在本机累计胜平负。棋类每组只留最近一局最后最多 12 步公开坐标。这些数据只在本机保存，不上传，也不用于调整对手强度。
 
 ## 银行与胜局奖励
 
@@ -38,7 +42,7 @@
 
 **中国象棋** 红方先行，遵循蹩马腿、塞象眼、炮隔子吃、兵过河和将帅不得照面等规则。将死或困毙对手获胜。在同一方走棋的相同局面出现三次或连续 120 步无吃子时判和。
 
-![中国象棋](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.33.0/Xianqu-Chess.png)
+![中国象棋](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.34.0/Xianqu-Chess.png)
 
 ### 军棋的五种玩法
 
@@ -52,14 +56,14 @@
 | 四国军棋 | 下红、左蓝、上绿、右金顺时针行动，红绿对蓝金。使用暗棋规则，队友暗子也保密。 |
 | 四国明棋 | 同样的双人结盟规则，四军全部可见。鼠标指向棋子可在左上角放大查看。 |
 
-![四国明棋](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.33.0/Xianqu-FourOpen.png)
+![四国明棋](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.34.0/Xianqu-FourOpen.png)
 
 - **胜负**：排尽某一军三颗地雷后夺取军旗，或使其无合法行动，该军撤出。在暗棋里，有雷时两座大本营都受保护。四国两军结盟，不可互吃。红军先出局时你接管绿军。对方全部出局即获胜，全队胜利只发一次奖励。
 - **交战**：司令 ＞ 军长 ＞ 师长 ＞ 旅长 ＞ 团长 ＞ 营长 ＞ 连长 ＞ 排长 ＞ 工兵。大吃小，同级双方移除。工兵排雷并留下，炸弹与交战棋子一起移除，也能炸雷。其他棋子碰雷阵亡。
 - **行军**：公路一步，铁路直行多站，只有工兵能在铁路转弯。不可越子。行营可斜进斜出，营内不能被攻击。除翻棋外，进入大本营后不能移动。军旗和地雷固定。
 - **悔棋与和局**：轮到你时可悔一轮。翻子、暗棋交战或亮子、任一军出局后不可回退到之前。同一方行动的相同局面出现三次，或连续 120 步没有交战和翻子时判和。
 
-[双人明棋](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.33.0/Xianqu-Army.png) · [双人暗棋](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.33.0/Xianqu-Hidden.png) · [翻棋](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.33.0/Xianqu-Flip.png) · [四国军棋](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.33.0/Xianqu-Four.png)
+[双人明棋](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.34.0/Xianqu-Army.png) · [双人暗棋](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.34.0/Xianqu-Hidden.png) · [翻棋](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.34.0/Xianqu-Flip.png) · [四国军棋](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.34.0/Xianqu-Four.png)
 
 ## 深海寻宝
 
@@ -74,7 +78,7 @@
 
 免费开局，没有倒计时或每日次数限制，失败不扣筹码。退出后从同一入口继续，重新发牌或切换海域会开始新局。奖励可在「流水」查看。普通牌局未结束时请先完成牌局，参赛期间请先返回挑战页。
 
-![深海寻宝对局](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.33.0/Xianqu-Treasure.png)
+![深海寻宝对局](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.34.0/Xianqu-Treasure.png)
 
 ## 挑战与闲趣杯
 
@@ -102,7 +106,7 @@
 
 ## 牌桌与本机筹码
 
-![闲趣牌桌大厅](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.33.0/Xianqu-Lobby.png)
+![闲趣牌桌大厅](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.34.0/Xianqu-Lobby.png)
 
 五张常规牌桌都能中途续局。切到其他游戏或关闭窗口后，牌序、当前手牌、回合和投入都能保留。主动离桌会提示放弃代价，确认后已投入的筹码不退。骰宝在开骰前离桌会退回下注，开骰后立即结算。
 
@@ -154,7 +158,7 @@
 
 ## 单机台球
 
-![中八开球视角](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.33.0/Xianqu-Pool.png)
+![中八开球视角](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.34.0/Xianqu-Pool.png)
 
 想单练一杆时，选择「练习」里的直线、薄切或长台。每次从相同的球位出发，可以查看进球数和母球停点，回放上一杆的方向和力度。回放不增加练习次数，练习进球且母球未落袋可得筹码，不增加称号积分。
 
@@ -196,14 +200,14 @@
 ## 下载与运行
 
 1. 打开 [Releases](https://github.com/caozhaojie94-jpg/xianqu/releases/latest)；
-2. 下载 `Xianqu-Desktop-v1.33.0-Windows.zip` 并完整解压到一个文件夹。
+2. 下载 `Xianqu-Desktop-v1.34.0-Windows.zip` 并完整解压到一个文件夹。
 3. 确认已阅读升级说明，双击 `闲趣.exe`。
 
 直接下载：
 
-- [Xianqu-Desktop-v1.33.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.33.0/Xianqu-Desktop-v1.33.0-Windows.zip)
-- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.33.0/Xianqu.exe)
-- [SHA-256 校验值](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.33.0/SHA256SUMS.txt)
+- [Xianqu-Desktop-v1.34.0-Windows.zip](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.34.0/Xianqu-Desktop-v1.34.0-Windows.zip)
+- [Xianqu.exe](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.34.0/Xianqu.exe)
+- [SHA-256 校验值](https://github.com/caozhaojie94-jpg/xianqu/releases/download/v1.34.0/SHA256SUMS.txt)
 
 压缩包内只有两个文件：
 
@@ -276,14 +280,16 @@ leisure-games/
 ```powershell
 git clone https://github.com/caozhaojie94-jpg/xianqu.git
 cd xianqu
-node --test .\src\tests\casino.test.js .\src\tests\pool.test.js .\src\tests\gomoku.test.js .\src\tests\strategy.test.js .\src\tests\army.test.js
+node --test .\src\tests\casino.test.js .\src\tests\pool.test.js .\src\tests\gomoku.test.js .\src\tests\strategy.test.js .\src\tests\army.test.js .\src\tests\strength.test.js
 node .\build-web.js
 powershell -NoProfile -ExecutionPolicy Bypass -File .\desktop\build.ps1
 ```
 
-已安装 Playwright 和 Microsoft Edge 的开发环境还可运行 `node .\src\tests\browser.js` 检查银行存取、规则面板、对弈和胜局奖励、跨版本保留存档、写入失败重试、窗口互斥、局面与备份恢复、快速切章、零余额寻宝与奖励到账、台球回放、五子棋暂停与恢复、扫雷和数字华容道计时。测试使用隔离存档。
+已安装 Playwright 和 Microsoft Edge 的开发环境还可运行 `node .\src\tests\browser.js` 检查银行存取、规则面板、对弈和胜局奖励、跨版本保留存档、写入失败重试、窗口互斥、局面与备份恢复、快速切章、零余额寻宝与奖励到账、台球回放及后台试杆的取消与恢复、五子棋暂停与恢复、扫雷和数字华容道计时。测试使用隔离存档。
 
 军棋对测可运行 `node src/tests/army-arena.js open`。把 `open` 换成 `dark`、`flip`、`four`、`fourOpen` 可切换玩法。默认使用固定搜索深度，加入 `--full --pairs=2` 可用游戏内正式预算在两个开局交换先后手。
+
+准备可信的旧版源码后，可运行 `node src/tests/ai-arena.js ../xianqu-v133/src 1200` 对比同一批斗地主起手牌和台球散球局面。该脚本只运行模拟对局，不读取游戏存档。
 
 构建脚本会重新生成 `leisure-games.html`、`desktop/dist-single/闲趣.exe` 和根目录的 `闲趣桌面版-Windows.zip`。
 

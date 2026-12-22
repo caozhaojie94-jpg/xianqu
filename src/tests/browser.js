@@ -426,6 +426,59 @@ async function sports(p) {
   assert.equal(await account(p), credited);
 }
 
+async function poolWorker(p) {
+  await p.goto(url+'#pool');
+  await p.waitForSelector('#poolDifficulty');
+  // 从一局电脑先打的九球残局开始，只观察真实 Worker 返回与主线程击球。
+  await p.evaluate(()=>{
+    const proto=LeisureCore.PoolGame.prototype;
+    const {reset,shoot,getAiShot}=proto;
+    window.trial={shots:0,fallback:0,plans:0};
+    const Original=window.Worker;
+    window.Worker=class extends Original {
+      constructor(...args) {
+        super(...args);
+        this.addEventListener('message',({data})=>{
+          if (Number.isFinite(data?.angle)) trial.plans++;
+        });
+      }
+    };
+    proto.reset=function() {
+      reset.call(this);
+      this.turn='ai';
+      this.breakShot=false;
+      for (const b of this.balls) if (b.id!==0 && b.id!==9) b.active=false;
+      Object.assign(this.cueBall,{x:500,y:315});
+      Object.assign(this.getBall(9),{x:500,y:190});
+      return this;
+    };
+    proto.getAiShot=function(...args) { trial.fallback++; return getAiShot.apply(this,args); };
+    proto.shoot=function(...args) { trial.shots++; return shoot.apply(this,args); };
+    let hidden=false;
+    Object.defineProperty(document,'hidden',{get:()=>hidden});
+    window.hideGame=value=>{ hidden=value; document.dispatchEvent(new Event('visibilitychange')); };
+    document.querySelector('#poolView [data-mode="nine"]').click();
+    document.querySelector('#poolDifficulty [data-level="master"]').click();
+  });
+  await p.waitForFunction(()=>trial.plans>0);
+  await p.evaluate(()=>hideGame(true));
+  await p.waitForTimeout(1300);
+  assert.equal(await p.evaluate(()=>trial.shots),0);
+  await p.evaluate(()=>hideGame(false));
+  await p.waitForFunction(()=>trial.plans>1);
+  await nav(p,'home');
+  await p.waitForTimeout(1300);
+  assert.equal(await p.evaluate(()=>trial.shots),0);
+  await nav(p,'pool');
+  await p.waitForFunction(()=>trial.shots===1);
+  assert.equal(await p.evaluate(()=>trial.fallback),0);
+  await p.waitForFunction(()=>JSON.parse(localStorage.getItem('xianqu.matches.v1')||'{}')['pool/nine/master']?.loss===1);
+  await nav(p,'home');
+  await nav(p,'pool');
+  const entry=await p.evaluate(()=>JSON.parse(localStorage.getItem('xianqu.matches.v1'))['pool/nine/master']);
+  assert.deepEqual(entry,{win:0,loss:1,draw:0});
+}
+
 async function bank(p) {
   await p.goto(url+'#casino');
   await action(p,'loan');
@@ -650,6 +703,9 @@ async function prizes(p) {
     await nav(p,'home');
     await nav(p,game);
     assert.equal(JSON.parse(await account(p)).balance, game === 'junqi' ? 16000 : 22000);
+    const entry=await p.evaluate(id=>JSON.parse(localStorage.getItem('xianqu.matches.v1'))[id],
+      game==='junqi' ? 'junqi/open/master' : 'xiangqi/master');
+    assert.deepEqual(entry,{win:1,draw:0,loss:0,last:[[a,b]]});
   }
   await nav(p,'guess');
   let lo = 1, hi = 1000;
@@ -671,7 +727,7 @@ async function prizes(p) {
 async function run() {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   try {
-    for (const scenario of [preserveUpgrade, interruptedUpgrade, wallet, tables, shelf, treasure, pause, sports, bank, ruleSheets, strategy, armyModes, armyTeamPrize, prizes]) {
+    for (const scenario of [preserveUpgrade, interruptedUpgrade, wallet, tables, shelf, treasure, pause, sports, poolWorker, bank, ruleSheets, strategy, armyModes, armyTeamPrize, prizes]) {
       const context = await browser.newContext({ viewport: { width: 900, height: 600 }, reducedMotion: 'reduce' });
       await context.route('**/*', route => route.request().url().startsWith(url)
         ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }) : route.abort());
